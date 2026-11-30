@@ -1,0 +1,37 @@
+title: South Asian Competitive Arts Archive
+description: Results, awards and history of South Asian collegiate arts competitions.
+databases:
+  sacaa:
+    tables:
+      results:
+        description: Placements (1st/2nd/3rd) at every recorded event, newest first.
+      award_winners:
+        description: Every award with the winning people, team, song and primary sources.
+      team_summary:
+        description: Each team's recorded record across all competitions.
+      person_awards:
+        description: Awards won by each person.
+      event_designations:
+        description: Every event with the designations circuit managers have given it (e.g. ASA Bid). Curated in data/event_designations.csv.
+      circuit_manager_term:
+        description: Which manager ran which circuit, from start_season to end_season (blank end = still active).
+      designation:
+        description: Each circuit manager's own list of designations. Curated in data/designations.csv.
+      team_season:
+        description: A team in one season (Ekta's TeamInstance), from Ekta or from appearing in that season's results.
+      competition_circuit:
+        description: The circuits each competition belongs to.
+      ekta_links:
+        description: Which teams and competitions are linked to Ekta organizations, unlinked first. Fix matches with ekta_org_id in data/teams.csv or data/competitions.csv.
+      link:
+        description: Extra videos and pages for an event or a team's set (alternates, parts, livestreams, event pages). Curated in data/results/links.csv.
+      citations:
+        description: Every citation of a source, with the fact it backs. role 'primary' = original source; 'secondary' = a compilation such as the original ASA spreadsheet.
+      source:
+        description: Sources of information. Curated in data/sources.csv; URLs cited directly in data files are added automatically.
+      import_issue:
+        description: Data-quality warnings from the last build, each pointing at the file and line to fix.
+      team_alias:
+        description: Every spelling of a team name seen in the sources. Curated in data/teams.csv.
+      event:
+        description: One edition of a competition. season_inferred = 1 means the season was guessed from a bare year.

@@ -1,0 +1,448 @@
+-- South Asian Competitive Arts Archive schema.
+-- Almost every column is nullable on purpose: the source data is incomplete,
+-- and a partial fact (team X competed at Y) is still worth keeping.
+
+PRAGMA foreign_keys = ON;
+
+-- Every column named data_ref says where a record is defined in this repo
+-- ("data/results/awards.csv line 41", or "ekta <id>"): the place to edit it.
+-- Where a fact comes from is recorded separately, as citations of sources.
+
+-- A source of information: a video, results post, website, program, the
+-- original compiled spreadsheet, ... Curated in data/sources.csv; a URL cited
+-- directly in a data file is added here automatically (with no key).
+CREATE TABLE source (
+    id         INTEGER PRIMARY KEY,
+    key        TEXT UNIQUE,            -- short name used in data files: "asa-xlsx"
+    type       TEXT,                   -- video, social post, website, article, program, spreadsheet, ...
+    title      TEXT,
+    url        TEXT UNIQUE,
+    author     TEXT,                   -- person or organization that published it
+    published  TEXT,                   -- date, as precise as known
+    notes      TEXT,
+    CHECK (key IS NOT NULL OR url IS NOT NULL)
+);
+
+CREATE TABLE circuit (
+    id            INTEGER PRIMARY KEY,
+    name          TEXT NOT NULL UNIQUE,
+    slug          TEXT NOT NULL UNIQUE,
+    ekta_circuit  TEXT UNIQUE          -- Ekta's CircuitType value: aCappella, bollywood, ...
+);
+
+-- An organization that runs a circuit (e.g. ASA for a cappella).
+CREATE TABLE circuit_manager (
+    id            INTEGER PRIMARY KEY,
+    abbreviation  TEXT UNIQUE,
+    name          TEXT UNIQUE,
+    website       TEXT,
+    notes         TEXT,
+    CHECK (abbreviation IS NOT NULL OR name IS NOT NULL)
+);
+
+-- Which manager ran which circuit, and when. A manager can run several
+-- circuits or return after a gap (several rows), and terms may overlap.
+CREATE TABLE circuit_manager_term (
+    id                  INTEGER PRIMARY KEY,
+    circuit_id          INTEGER NOT NULL REFERENCES circuit(id),
+    circuit_manager_id  INTEGER NOT NULL REFERENCES circuit_manager(id),
+    start_season        TEXT,       -- "2016-17"; NULL = unknown
+    start_year          INTEGER,    -- 2016, for comparisons
+    end_season          TEXT,       -- NULL = still active
+    end_year            INTEGER,
+    notes               TEXT,
+    CHECK (start_year IS NULL OR end_year IS NULL OR start_year <= end_year)
+);
+
+-- A status a manager can give an event ("Bid", "Championship", ...).
+-- Each manager has its own list; two managers' "Bid" are different designations.
+CREATE TABLE designation (
+    id                  INTEGER PRIMARY KEY,
+    circuit_manager_id  INTEGER NOT NULL REFERENCES circuit_manager(id),
+    name                TEXT NOT NULL,
+    description         TEXT,
+    -- 1 = events with this designation are the manager's own competition for the
+    -- season, which Ekta marks `elevated` (e.g. ASA's national championship).
+    elevated            INTEGER NOT NULL DEFAULT 0 CHECK (elevated IN (0, 1)),
+    UNIQUE (circuit_manager_id, name),
+    UNIQUE (id, circuit_manager_id)     -- target for event_designation's composite key
+);
+
+CREATE UNIQUE INDEX one_elevated_designation_per_manager
+    ON designation(circuit_manager_id) WHERE elevated = 1;
+
+CREATE TABLE school (
+    id          INTEGER PRIMARY KEY,
+    short_name  TEXT NOT NULL UNIQUE,   -- as used in team names: TAMU, UCLA, ...
+    name        TEXT                    -- full name, to be filled in
+);
+
+-- A team's lasting identity (Ekta: an Organization with team instances).
+CREATE TABLE team (
+    id            INTEGER PRIMARY KEY,
+    name          TEXT NOT NULL,
+    circuit_id    INTEGER NOT NULL REFERENCES circuit(id),
+    school_id     INTEGER REFERENCES school(id),
+    founded_year  INTEGER,
+    ekta_org_id   TEXT UNIQUE,
+    notes         TEXT,
+    UNIQUE (name, circuit_id)
+);
+
+-- A team in one season (Ekta: a TeamInstance). Comes from Ekta, or is implied by
+-- the team appearing in that season's results.
+CREATE TABLE team_season (
+    id                 INTEGER PRIMARY KEY,
+    team_id            INTEGER NOT NULL REFERENCES team(id),
+    season             TEXT NOT NULL,          -- "2017-18"
+    season_start_year  INTEGER NOT NULL,       -- 2017
+    ekta_season        INTEGER GENERATED ALWAYS AS (season_start_year + 1) VIRTUAL,
+    name               TEXT,                   -- the team's name that season, if known
+    affiliation        TEXT,                   -- school as Ekta records it that season
+    ekta_oiid          TEXT UNIQUE,
+    source             TEXT NOT NULL,          -- 'ekta', 'results' or 'ekta+results'
+    UNIQUE (team_id, season_start_year)
+);
+
+-- Every spelling of a team name seen in a source, mapped to the team.
+CREATE TABLE team_alias (
+    alias    TEXT PRIMARY KEY,
+    team_id  INTEGER NOT NULL REFERENCES team(id)
+);
+
+-- A competition's lasting identity (Ekta: an Organization with competition instances).
+CREATE TABLE competition (
+    id           INTEGER PRIMARY KEY,
+    name         TEXT NOT NULL UNIQUE,
+    host         TEXT,
+    city         TEXT,
+    ekta_org_id  TEXT UNIQUE,
+    notes        TEXT
+);
+
+-- A competition can belong to several circuits (Ekta: circuitTypes).
+CREATE TABLE competition_circuit (
+    competition_id  INTEGER NOT NULL REFERENCES competition(id),
+    circuit_id      INTEGER NOT NULL REFERENCES circuit(id),
+    PRIMARY KEY (competition_id, circuit_id)
+);
+
+-- One edition of a competition (Ekta: a CompetitionInstance).
+CREATE TABLE event (
+    id                 INTEGER PRIMARY KEY,
+    name               TEXT NOT NULL,          -- "Anahat 2017-18"
+    competition_id     INTEGER NOT NULL REFERENCES competition(id),
+    season             TEXT,                   -- academic season, "2017-18"
+    season_start_year  INTEGER,                -- 2017
+    ekta_season        INTEGER GENERATED ALWAYS AS (season_start_year + 1) VIRTUAL,  -- Ekta numbers seasons by spring year: 2018
+    season_inferred    INTEGER NOT NULL DEFAULT 0,  -- 1 if season was guessed from a bare year
+    label              TEXT,                   -- distinguishes two editions in one season, e.g. "Non-Bid"
+    year               INTEGER,                -- calendar year, when known
+    date               TEXT,                   -- ISO date, when known
+    location           TEXT,
+    status             TEXT NOT NULL DEFAULT 'held' CHECK (status IN ('held', 'cancelled')),
+    theme              TEXT,
+    video_url          TEXT,                   -- full show / playlist
+    notes              TEXT,
+    data_ref           TEXT,
+    ekta_oiid          TEXT UNIQUE,
+    UNIQUE (competition_id, season, label)
+);
+
+-- Designations given to an event. At most one per manager per event; the
+-- composite key guarantees the designation belongs to that manager.
+CREATE TABLE event_designation (
+    id                  INTEGER PRIMARY KEY,
+    event_id            INTEGER NOT NULL REFERENCES event(id),
+    circuit_manager_id  INTEGER NOT NULL REFERENCES circuit_manager(id),
+    designation_id      INTEGER NOT NULL,
+    notes               TEXT,
+    data_ref            TEXT,       -- "data/event_designations.csv line 3", or "ekta label <id>"
+    UNIQUE (event_id, circuit_manager_id),
+    FOREIGN KEY (designation_id, circuit_manager_id) REFERENCES designation(id, circuit_manager_id)
+);
+
+-- A team's appearance at an event.
+CREATE TABLE performance (
+    id               INTEGER PRIMARY KEY,
+    event_id         INTEGER NOT NULL REFERENCES event(id),
+    team_id          INTEGER NOT NULL REFERENCES team(id),
+    placement        INTEGER,                -- 1, 2, 3 ... NULL = competed, unplaced or unknown
+    placement_label  TEXT,                   -- as displayed: "1st", "3rd (tie)", "Finalist"
+    set_theme        TEXT,
+    video_url        TEXT,
+    notes            TEXT,
+    data_ref         TEXT,
+    UNIQUE (event_id, team_id)
+);
+
+CREATE TABLE set_song (
+    id               INTEGER PRIMARY KEY,
+    performance_id   INTEGER NOT NULL REFERENCES performance(id),
+    position         INTEGER,
+    title            TEXT NOT NULL,
+    original_artist  TEXT,
+    language         TEXT,
+    notes            TEXT
+);
+
+CREATE TABLE person (
+    id     INTEGER PRIMARY KEY,
+    name   TEXT NOT NULL UNIQUE,
+    notes  TEXT
+);
+
+-- Soloists, choreographers, directors, etc. credited on a performance.
+CREATE TABLE performance_credit (
+    performance_id  INTEGER NOT NULL REFERENCES performance(id),
+    person_id       INTEGER NOT NULL REFERENCES person(id),
+    role            TEXT NOT NULL,
+    PRIMARY KEY (performance_id, person_id, role)
+);
+
+-- Judges, emcees, etc. at an event.
+CREATE TABLE event_role (
+    event_id   INTEGER NOT NULL REFERENCES event(id),
+    person_id  INTEGER NOT NULL REFERENCES person(id),
+    role       TEXT NOT NULL,
+    PRIMARY KEY (event_id, person_id, role)
+);
+
+CREATE TABLE award_category (
+    id    INTEGER PRIMARY KEY,
+    name  TEXT NOT NULL UNIQUE,             -- normalized: "Outstanding Arrangement"
+    kind  TEXT NOT NULL CHECK (kind IN ('individual', 'team')),
+    description  TEXT
+);
+
+CREATE TABLE award (
+    id              INTEGER PRIMARY KEY,
+    event_id        INTEGER NOT NULL REFERENCES event(id),
+    category_id     INTEGER NOT NULL REFERENCES award_category(id),
+    label           TEXT,                   -- award name as printed by this competition
+    team_id         INTEGER REFERENCES team(id),
+    performance_id  INTEGER REFERENCES performance(id),
+    song_title      TEXT,
+    video_url       TEXT,
+    raw_text        TEXT,                   -- original cell text, for review
+    needs_review    INTEGER NOT NULL DEFAULT 0,
+    notes           TEXT,
+    data_ref        TEXT
+);
+
+-- Extra videos and pages for an event, optionally for one team's set:
+-- alternate recordings, multi-part uploads, livestreams, event pages.
+CREATE TABLE link (
+    id          INTEGER PRIMARY KEY,
+    event_id    INTEGER NOT NULL REFERENCES event(id),
+    team_id     INTEGER REFERENCES team(id),
+    kind        TEXT NOT NULL,          -- video, alternate, part, livestream, event page, ...
+    url         TEXT NOT NULL,
+    notes       TEXT,
+    data_ref    TEXT
+);
+
+-- Where a fact comes from. role 'primary' is the original source (the video,
+-- the results post); 'secondary' is a compilation it was taken from (e.g. the
+-- original ASA spreadsheet). locator pinpoints the spot: a timestamp, a page,
+-- a spreadsheet cell.
+CREATE TABLE citation (
+    id         INTEGER PRIMARY KEY,
+    entity     TEXT NOT NULL CHECK (entity IN ('event', 'performance', 'award', 'link', 'event_designation')),
+    entity_id  INTEGER NOT NULL,
+    role       TEXT NOT NULL CHECK (role IN ('primary', 'secondary')),
+    source_id  INTEGER NOT NULL REFERENCES source(id),
+    locator    TEXT,
+    data_ref   TEXT
+);
+
+CREATE TABLE award_person (
+    award_id   INTEGER NOT NULL REFERENCES award(id),
+    person_id  INTEGER NOT NULL REFERENCES person(id),
+    PRIMARY KEY (award_id, person_id)
+);
+
+-- Problems found while importing, so they can be reviewed and fixed at the source.
+CREATE TABLE import_issue (
+    id          INTEGER PRIMARY KEY,
+    data_ref    TEXT,
+    severity    TEXT NOT NULL CHECK (severity IN ('error', 'warning', 'info')),
+    kind        TEXT NOT NULL,
+    message     TEXT NOT NULL,
+    raw         TEXT
+);
+
+CREATE INDEX idx_performance_team ON performance(team_id);
+CREATE INDEX idx_team_season_team ON team_season(team_id);
+CREATE INDEX idx_award_event ON award(event_id);
+CREATE INDEX idx_link_event ON link(event_id);
+CREATE INDEX idx_citation_entity ON citation(entity, entity_id);
+CREATE INDEX idx_award_team ON award(team_id);
+CREATE INDEX idx_award_person_person ON award_person(person_id);
+
+-- ---------------------------------------------------------------- views
+
+CREATE VIEW results AS
+SELECT
+    c.name               AS competition,
+    e.season,
+    e.label,
+    p.placement,
+    p.placement_label,
+    t.name               AS team,
+    s.short_name         AS school,
+    p.video_url,
+    (SELECT group_concat(coalesce(s.key, s.url) || coalesce(' ' || ci.locator, ''), '; ')
+       FROM citation ci JOIN source s ON s.id = ci.source_id
+      WHERE ci.entity = 'performance' AND ci.entity_id = p.id AND ci.role = 'primary')  AS primary_sources,
+    e.id                 AS event_id,
+    t.id                 AS team_id
+FROM performance p
+JOIN event e        ON e.id = p.event_id
+JOIN competition c  ON c.id = e.competition_id
+JOIN team t         ON t.id = p.team_id
+LEFT JOIN school s  ON s.id = t.school_id
+WHERE p.placement IS NOT NULL
+ORDER BY e.season_start_year DESC, c.name, p.placement;
+
+CREATE VIEW award_winners AS
+SELECT
+    c.name               AS competition,
+    e.season,
+    ac.name              AS category,
+    a.label              AS award_as_printed,
+    (SELECT group_concat(pe.name, ', ')
+       FROM award_person ap JOIN person pe ON pe.id = ap.person_id
+      WHERE ap.award_id = a.id)  AS people,
+    t.name               AS team,
+    a.song_title,
+    a.video_url,
+    (SELECT group_concat(coalesce(s.key, s.url) || coalesce(' ' || ci.locator, ''), '; ')
+       FROM citation ci JOIN source s ON s.id = ci.source_id
+      WHERE ci.entity = 'award' AND ci.entity_id = a.id AND ci.role = 'primary')  AS primary_sources,
+    a.notes,
+    a.data_ref,
+    a.id                 AS award_id
+FROM award a
+JOIN event e           ON e.id = a.event_id
+JOIN competition c     ON c.id = e.competition_id
+JOIN award_category ac ON ac.id = a.category_id
+LEFT JOIN team t       ON t.id = a.team_id
+ORDER BY e.season_start_year DESC, c.name, ac.name;
+
+CREATE VIEW team_summary AS
+SELECT
+    t.name                                             AS team,
+    s.short_name                                       AS school,
+    count(DISTINCT p.event_id)                         AS events_recorded,
+    sum(p.placement = 1)                               AS first_place,
+    sum(p.placement = 2)                               AS second_place,
+    sum(p.placement = 3)                               AS third_place,
+    (SELECT count(*) FROM award a WHERE a.team_id = t.id)  AS awards,
+    min(e.season)                                      AS first_season,
+    max(e.season)                                      AS last_season,
+    t.id                                               AS team_id
+FROM team t
+LEFT JOIN school s       ON s.id = t.school_id
+LEFT JOIN performance p  ON p.team_id = t.id
+LEFT JOIN event e        ON e.id = p.event_id
+GROUP BY t.id
+ORDER BY first_place DESC, second_place DESC, third_place DESC, awards DESC;
+
+-- Every event with its designations, one row per (event, manager).
+-- Events with no designation are still listed, with NULL manager columns.
+CREATE VIEW event_designations AS
+SELECT
+    e.name               AS event,
+    c.name               AS competition,
+    e.season,
+    e.label,
+    cm.abbreviation      AS circuit_manager,
+    d.name               AS designation,
+    d.description,
+    ed.notes,
+    ed.data_ref,
+    e.id                 AS event_id,
+    cm.id                AS circuit_manager_id,
+    d.id                 AS designation_id
+FROM event e
+JOIN competition c            ON c.id = e.competition_id
+LEFT JOIN event_designation ed ON ed.event_id = e.id
+LEFT JOIN circuit_manager cm   ON cm.id = ed.circuit_manager_id
+LEFT JOIN designation d        ON d.id = ed.designation_id
+ORDER BY e.season_start_year DESC, e.name, cm.abbreviation;
+
+CREATE VIEW person_awards AS
+SELECT
+    pe.name              AS person,
+    c.name               AS competition,
+    e.season,
+    ac.name              AS category,
+    t.name               AS team,
+    a.song_title,
+    pe.id                AS person_id
+FROM award_person ap
+JOIN person pe         ON pe.id = ap.person_id
+JOIN award a           ON a.id = ap.award_id
+JOIN event e           ON e.id = a.event_id
+JOIN competition c     ON c.id = e.competition_id
+JOIN award_category ac ON ac.id = a.category_id
+LEFT JOIN team t       ON t.id = a.team_id
+ORDER BY pe.name, e.season_start_year;
+
+-- Which teams and competitions are linked to Ekta, unlinked ones first.
+CREATE VIEW ekta_links AS
+SELECT * FROM (
+    SELECT 'team' AS kind, t.name, ci.name AS circuits, t.ekta_org_id,
+           (SELECT count(*) FROM performance p WHERE p.team_id = t.id) AS results_recorded,
+           (SELECT count(*) FROM team_season ts WHERE ts.team_id = t.id AND ts.ekta_oiid IS NOT NULL) AS ekta_seasons
+    FROM team t JOIN circuit ci ON ci.id = t.circuit_id
+    UNION ALL
+    SELECT 'competition', c.name,
+           (SELECT group_concat(ci.name, ', ') FROM competition_circuit cc
+              JOIN circuit ci ON ci.id = cc.circuit_id WHERE cc.competition_id = c.id),
+           c.ekta_org_id,
+           (SELECT count(*) FROM performance p JOIN event e ON e.id = p.event_id WHERE e.competition_id = c.id),
+           (SELECT count(*) FROM event e WHERE e.competition_id = c.id AND e.ekta_oiid IS NOT NULL)
+    FROM competition c
+)
+ORDER BY ekta_org_id IS NOT NULL, kind, name;
+
+-- Every citation, with a readable description of the fact it backs.
+CREATE VIEW citations AS
+SELECT
+    ci.entity,
+    CASE ci.entity
+        WHEN 'event'       THEN e.name
+        WHEN 'performance' THEN pe.name || ': ' || pt.name || coalesce(', ' || p.placement_label, '')
+        WHEN 'award'       THEN ae.name || ': ' || ac.name || coalesce(' - ' || at.name, '')
+        WHEN 'link'        THEN le.name || ': ' || l.kind || coalesce(' - ' || lt.name, '')
+        WHEN 'event_designation' THEN de.name || ': ' || d.name
+    END                  AS fact,
+    ci.role,
+    s.key                AS source_key,
+    s.type               AS source_type,
+    s.title              AS source_title,
+    s.url                AS source_url,
+    ci.locator,
+    ci.data_ref,
+    ci.entity_id,
+    s.id                 AS source_id,
+    ci.id                AS citation_id
+FROM citation ci
+JOIN source s                ON s.id = ci.source_id
+LEFT JOIN event e            ON ci.entity = 'event' AND e.id = ci.entity_id
+LEFT JOIN performance p      ON ci.entity = 'performance' AND p.id = ci.entity_id
+LEFT JOIN event pe           ON pe.id = p.event_id
+LEFT JOIN team pt            ON pt.id = p.team_id
+LEFT JOIN award a            ON ci.entity = 'award' AND a.id = ci.entity_id
+LEFT JOIN event ae           ON ae.id = a.event_id
+LEFT JOIN award_category ac  ON ac.id = a.category_id
+LEFT JOIN team at            ON at.id = a.team_id
+LEFT JOIN link l             ON ci.entity = 'link' AND l.id = ci.entity_id
+LEFT JOIN event le           ON le.id = l.event_id
+LEFT JOIN team lt            ON lt.id = l.team_id
+LEFT JOIN event_designation ed ON ci.entity = 'event_designation' AND ed.id = ci.entity_id
+LEFT JOIN event de           ON de.id = ed.event_id
+LEFT JOIN designation d      ON d.id = ed.designation_id
+ORDER BY ci.entity, ci.entity_id, ci.role;
