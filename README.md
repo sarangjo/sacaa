@@ -45,11 +45,14 @@ Each file identifies an event by `competition`, `season` and `label`. `season` i
 
 Every row has two citation columns (see [Sources](#sources)): `source` for the primary source and `secondary_source` for a compilation it was taken from.
 
-- **`events.csv`**: one row per event. Every event used in the other files must be listed here. Columns: `year` (calendar year, when known), `date`, `location`, `status` (`held` or `cancelled`), `video_url` (full show or playlist), `notes`.
+- **`events.csv`**: one row per event. Every event used in the other files must be listed here. Columns: `date` (written `YYYY-MM-DD`, e.g. `2016-11-19`; a date outside the season gets a warning), `location`, `status` (`held` or `cancelled`), `video_url` (full show or playlist), `notes`.
 - **`placements.csv`**: one row per placing team, with `placement` as a number. Two teams with the same placement are a tie.
 - **`awards.csv`**: one row per award winner:
   - `category` must be in `data/award_categories.csv`. `award_as_printed` is the competition's own wording, if it differs.
   - `people` is `;`-separated. `team`, `song`, `video_url` and `notes` are optional, but each row needs at least a team, people or a song.
+  - `whole_team` = `yes` means the award went to the whole team, even though its category usually goes to a person (e.g. an "Outstanding Male Solo" given to the whole team). Such a row needs a `team` and no `people`.
+  - A blank `people` on an individual award means the winner's name isn't known.
+
 - **`links.csv`**: extra videos and pages, for the whole event or for one `team`. `kind` is one of: `video`, `alternate`, `part` (with the part number in `notes`), `livestream`, `event page`.
 
 Team names go through `data/teams.csv` (names and aliases); competition names go through `data/competitions.csv` (names and aliases). An unknown team, competition, category or event stops the build with the file and line number, so typos can't quietly create new records.

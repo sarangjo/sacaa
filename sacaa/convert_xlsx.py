@@ -21,12 +21,12 @@ from . import build, xlsx_legacy
 DEFAULT_XLSX = build.ROOT / "ASA Competition Results.xlsx"
 # Every row cites the spreadsheet as its secondary source; primary sources ('source') start blank.
 FILES = {
-    "events.csv": ["competition", "season", "label", "year", "date", "location", "status", "video_url",
+    "events.csv": ["competition", "season", "label", "date", "location", "status", "video_url",
                    "notes", "source", "secondary_source"],
     "placements.csv": ["competition", "season", "label", "placement", "team", "video_url", "notes",
                        "source", "secondary_source"],
     "awards.csv": ["competition", "season", "label", "category", "award_as_printed", "people", "team",
-                   "song", "video_url", "notes", "source", "secondary_source"],
+                   "whole_team", "song", "video_url", "notes", "source", "secondary_source"],
     "links.csv": ["competition", "season", "label", "team", "kind", "url", "notes", "source",
                   "secondary_source"],
 }
@@ -49,9 +49,9 @@ def convert(xlsx: Path, out: Path, force: bool = False) -> sqlite3.Connection:
     v = lambda x: "" if x is None else x  # noqa: E731
     key_cols = "c.name, e.season, e.label"
 
-    events = [[c, s, v(lab), v(y), v(d), v(loc), st, v(url), v(notes), *origin(ref)]
-              for c, s, lab, y, d, loc, st, url, notes, ref in db.execute(
-                  f"SELECT {key_cols}, e.year, e.date, e.location, e.status, e.video_url, e.notes, e.data_ref"
+    events = [[c, s, v(lab), v(d), v(loc), st, v(url), v(notes), *origin(ref)]
+              for c, s, lab, d, loc, st, url, notes, ref in db.execute(
+                  f"SELECT {key_cols}, e.date, e.location, e.status, e.video_url, e.notes, e.data_ref"
                   f" FROM event e JOIN competition c ON c.id = e.competition_id ORDER BY {EVENT_ORDER}")]
     placements = [[c, s, v(lab), p, t, v(url), v(notes), *origin(ref)]
                   for c, s, lab, p, t, url, notes, ref in db.execute(
@@ -68,7 +68,7 @@ def convert(xlsx: Path, out: Path, force: bool = False) -> sqlite3.Connection:
         people = "; ".join(n for n, in db.execute(
             "SELECT p.name FROM award_person ap JOIN person p ON p.id = ap.person_id"
             " WHERE ap.award_id = ? ORDER BY ap.rowid", (award_id,)))
-        awards.append([c, s, v(lab), cat, printed if printed != cat else "", people, v(t), v(song), v(url),
+        awards.append([c, s, v(lab), cat, printed if printed != cat else "", people, v(t), "", v(song), v(url),
                        v(notes), *origin(ref)])
     links = [[c, s, v(lab), v(t), kind, url, v(notes), *origin(ref)]
              for c, s, lab, t, kind, url, notes, ref in db.execute(

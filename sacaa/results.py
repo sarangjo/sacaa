@@ -17,6 +17,8 @@ column (a compilation the row was taken from); see build.cite for the format.
 
 from __future__ import annotations
 
+import datetime as dt
+import re
 from collections import Counter
 
 from .build import Ctx, cite, csv_season, read_csv, squash
@@ -29,6 +31,24 @@ def ordinal(n: int) -> str:
     if n in ORDINALS:
         return ORDINALS[n]
     return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+
+
+def parse_date(ctx: Ctx, value: str, start_year: int, name: str, where: str) -> str | None:
+    """Dates are written YYYY-MM-DD. A date outside its season (July 1 to June 30)
+    is probably a typo, so it gets a warning."""
+    if not value:
+        return None
+    try:
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+            raise ValueError
+        d = dt.date.fromisoformat(value)
+    except ValueError:
+        raise SystemExit(f"{where}: date {value!r} should be written YYYY-MM-DD, e.g. 2016-11-19") from None
+    if not dt.date(start_year, 7, 1) <= d <= dt.date(start_year + 1, 6, 30):
+        ctx.issue(where, "warning", "date_outside_season",
+                  f"{name}: date {value} is outside the {start_year}-{(start_year + 1) % 100:02d} season "
+                  "(July 1 to June 30).")
+    return value
 
 
 def rows(name: str):
@@ -67,14 +87,12 @@ def load_events(ctx: Ctx) -> dict:
         status = row["status"] or "held"
         if status not in STATUSES:
             raise SystemExit(f"{where}: status must be one of {', '.join(STATUSES)}")
-        year = row["year"] or None
-        if year is not None and not year.isdigit():
-            raise SystemExit(f"{where}: year {year!r} should be a number")
         name = f"{comp} {season}" + (f" ({label})" if label else "")
+        date = parse_date(ctx, row["date"], start_year, name, where)
         event_id = ctx.db.execute(
-            "INSERT INTO event (name, competition_id, season, season_start_year, label, year, date,"
-            " location, status, video_url, notes, data_ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (name, comp_id, season, start_year, label, year, row["date"] or None, row["location"] or None,
+            "INSERT INTO event (name, competition_id, season, season_start_year, label, date,"
+            " location, status, video_url, notes, data_ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (name, comp_id, season, start_year, label, date, row["location"] or None,
              status, row["video_url"] or None, row["notes"] or None, where),
         ).lastrowid
         cite(ctx, "event", event_id, row, where)
@@ -142,18 +160,25 @@ def load_awards(ctx: Ctx, events: dict):
         team_id = team_for(ctx, row["team"], circuits, where) if row["team"] else None
         if not (people or team_id or row["song"]):
             raise SystemExit(f"{where}: an award needs at least a team, people or a song")
+        # whole_team: the award went to the whole team, even if its category usually goes to a person.
+        whole_team = (row.get("whole_team") or "").strip().lower()
+        if whole_team not in ("", "yes"):
+            raise SystemExit(f"{where}: whole_team should be 'yes' or blank")
+        whole_team = whole_team == "yes"
+        if whole_team and (not team_id or people):
+            raise SystemExit(f"{where}: a whole_team award needs a team and no people")
         perf_id = ctx.performance(event_id, team_id, where) if team_id else None
         award_id = ctx.db.execute(
-            "INSERT INTO award (event_id, category_id, label, team_id, performance_id, song_title,"
-            " video_url, notes, data_ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO award (event_id, category_id, label, team_id, performance_id, whole_team, song_title,"
+            " video_url, notes, data_ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (event_id, ctx.category_ids[category], row["award_as_printed"] or category, team_id, perf_id,
-             row["song"] or None, row["video_url"] or None, row["notes"] or None, where),
+             int(whole_team), row["song"] or None, row["video_url"] or None, row["notes"] or None, where),
         ).lastrowid
         cite(ctx, "award", award_id, row, where)
         for name in people:
             ctx.db.execute("INSERT OR IGNORE INTO award_person (award_id, person_id) VALUES (?, ?)",
                            (award_id, ctx.person(name)))
-        if ctx.category_kind[category] == "individual" and not people:
+        if ctx.category_kind[category] == "individual" and not people and not whole_team:
             ctx.issue(where, "info", "award_missing_person",
                       f"{row['award_as_printed'] or category}: no winner name recorded.")
 

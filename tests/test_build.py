@@ -104,7 +104,7 @@ def test_citations(data):
     sources = data / "sources.csv"
     sources.write_text(sources.read_text() + "anahat-2013-video,video,Anahat 2013 full show,https://youtu.be/anahat13,,,\n")
     awards = data / "results" / "awards.csv"
-    row = "Jeena,2017-18,,Outstanding Male Solo,,Madhav Nandan,CWRU Dhamakapella,,,,,asa-xlsx Jeena!E2"
+    row = "Jeena,2017-18,,Outstanding Male Solo,,Madhav Nandan,CWRU Dhamakapella,,,,,,asa-xlsx Jeena!E2"
     assert row in awards.read_text()
     awards.write_text(awards.read_text().replace(row, row.replace(
         ",,asa-xlsx Jeena!E2", ",anahat-2013-video 1:02:03; https://instagram.com/p/xyz,asa-xlsx Jeena!E2")))
@@ -133,7 +133,9 @@ def test_unknown_source_key_stops_the_build(data):
     ("placements.csv", "Jeena,2017-18,,1,", "Jeena,2017-18,,first,", "placement should be a whole number"),
     ("awards.csv", "Jeena,2017-18,,Outstanding Male Solo,", "Jeena,2017-18,,Best Male Solo,", "unknown award category"),
     ("events.csv", "Jeena,2018-19,,", "Jeena,2017-18,,", "listed twice"),
-    ("events.csv", "Jeena,2017-18,,,,,held,", "Jeena,2017-18,,,,,postponed,", "status must be one of"),
+    ("events.csv", "Jeena,2017-18,,,,held,", "Jeena,2017-18,,,,postponed,", "status must be one of"),
+    ("events.csv", "Jeena,2017-18,,,,held,", "Jeena,2017-18,,11/19/2017,,held,", "should be written YYYY-MM-DD"),
+    ("events.csv", "Jeena,2017-18,,,,held,", "Jeena,2017-18,,2018-02-30,,held,", "should be written YYYY-MM-DD"),
 ])
 def test_bad_results_rows_stop_the_build(data, file, find, replace, message):
     path = data / "results" / file
@@ -211,3 +213,39 @@ def test_ekta_snapshot(data):
     assert ("ekta_unknown_circuit", "data/ekta/org_instances.csv line 16") in issues
     hint = one(db, "SELECT message FROM import_issue WHERE kind = 'ekta_unmatched' AND message LIKE 'Jeena %'")
     assert "Jeena A Cappella (org_jee)" in hint
+
+
+def test_event_dates(data):
+    events = data / "results" / "events.csv"
+    text = events.read_text()
+    text = text.replace("Jeena,2017-18,,,,held,", "Jeena,2017-18,,2018-02-17,,held,", 1)
+    text = text.replace("Jeena,2018-19,,,,held,", "Jeena,2018-19,,2081-02-16,,held,", 1)   # typo'd year
+    events.write_text(text)
+    db = build(data)
+    assert one(db, "SELECT date FROM event WHERE name = 'Jeena 2017-18'") == "2018-02-17"
+    assert db.execute("SELECT kind FROM import_issue WHERE message LIKE 'Jeena 2018-19:%'").fetchall() == [
+        ("date_outside_season",)]
+
+
+def test_whole_team_award(data):
+    awards = data / "results" / "awards.csv"
+    row = "Gathe Raho,2013-14,,Outstanding Male Solo,,,CMU Deewane,,"
+    assert row in awards.read_text()
+    awards.write_text(awards.read_text().replace(row, "Gathe Raho,2013-14,,Outstanding Male Solo,,,CMU Deewane,yes,"))
+    db = build(data)
+    assert db.execute("SELECT people, team FROM award_winners WHERE competition = 'Gathe Raho' AND season = '2013-14'"
+                      " AND category = 'Outstanding Male Solo'").fetchone() == ("(whole team)", "CMU Deewane")
+    # Not reported as a missing winner name.
+    assert one(db, "SELECT count(*) FROM import_issue WHERE kind = 'award_missing_person'"
+                   " AND data_ref LIKE 'data/results/awards.csv line 134'") == 0
+
+
+@pytest.mark.parametrize("replacement, message", [
+    ("Gathe Raho,2013-14,,Outstanding Male Solo,,Someone,CMU Deewane,yes,", "needs a team and no people"),
+    ("Gathe Raho,2013-14,,Outstanding Male Solo,,,CMU Deewane,true,", "should be 'yes' or blank"),
+])
+def test_bad_whole_team_rows(data, replacement, message):
+    awards = data / "results" / "awards.csv"
+    awards.write_text(awards.read_text().replace("Gathe Raho,2013-14,,Outstanding Male Solo,,,CMU Deewane,,", replacement))
+    with pytest.raises(SystemExit, match=message):
+        build(data)

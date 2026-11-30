@@ -137,7 +137,6 @@ CREATE TABLE event (
     ekta_season        INTEGER GENERATED ALWAYS AS (season_start_year + 1) VIRTUAL,  -- Ekta numbers seasons by spring year: 2018
     season_inferred    INTEGER NOT NULL DEFAULT 0,  -- 1 if season was guessed from a bare year
     label              TEXT,                   -- distinguishes two editions in one season, e.g. "Non-Bid"
-    year               INTEGER,                -- calendar year, when known
     date               TEXT,                   -- ISO date, when known
     location           TEXT,
     status             TEXT NOT NULL DEFAULT 'held' CHECK (status IN ('held', 'cancelled')),
@@ -222,6 +221,7 @@ CREATE TABLE award (
     label           TEXT,                   -- award name as printed by this competition
     team_id         INTEGER REFERENCES team(id),
     performance_id  INTEGER REFERENCES performance(id),
+    whole_team      INTEGER NOT NULL DEFAULT 0 CHECK (whole_team IN (0, 1)),  -- 1 = given to the whole team, even if the category is usually individual
     song_title      TEXT,
     video_url       TEXT,
     raw_text        TEXT,                   -- original cell text, for review
@@ -311,9 +311,10 @@ SELECT
     e.season,
     ac.name              AS category,
     a.label              AS award_as_printed,
+    CASE WHEN a.whole_team THEN '(whole team)' ELSE
     (SELECT group_concat(pe.name, ', ')
        FROM award_person ap JOIN person pe ON pe.id = ap.person_id
-      WHERE ap.award_id = a.id)  AS people,
+      WHERE ap.award_id = a.id) END  AS people,
     t.name               AS team,
     a.song_title,
     a.video_url,

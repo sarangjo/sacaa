@@ -100,7 +100,6 @@ class Season:
     start_year: int | None
     label: str | None = None
     inferred: bool = False
-    year: int | None = None
 
 
 def parse_season(v) -> Season | None:
@@ -124,7 +123,7 @@ def parse_season(v) -> Season | None:
             return None
         year, label = int(m.group(1)), m.group(2)
     # A bare year: these competitions are held in the spring, so 2022 -> 2021-22.
-    return Season(f"{year - 1}-{year % 100:02d}", year - 1, label=label, inferred=True, year=year)
+    return Season(f"{year - 1}-{year % 100:02d}", year - 1, label=label, inferred=True)
 
 
 @dataclass
@@ -265,10 +264,10 @@ def import_sheet(ctx: Ctx, ws, comp_name: str):
         name = f"{comp_name} {season.season}" + (f" ({season.label})" if season.label else "")
         event_id = db.execute(
             "INSERT INTO event (name, competition_id, season, season_start_year, season_inferred,"
-            " label, year, location, video_url, data_ref)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " label, location, video_url, data_ref)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (name, comp_id, season.season, season.start_year, int(season.inferred), season.label,
-             season.year, location, event_video, ref(season_cell)),
+             location, event_video, ref(season_cell)),
         ).lastrowid
 
         recorded = 0
