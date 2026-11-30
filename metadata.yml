@@ -28,7 +28,7 @@ databases:
       designation:
         description: Each circuit manager's own list of designations. Curated in data/designations.csv.
       team_season:
-        description: A team in one season (Ekta's TeamInstance), from Ekta or from appearing in that season's results.
+        description: A team in one season, from appearing in that season's results. (Ekta's per-season team instances are compressed into the team.)
       competition_circuit:
         description: The circuits each competition belongs to.
       ekta_links:
@@ -43,9 +43,11 @@ databases:
         label_column: short_name
         description: Schools (universities), shared by teams and competitions, with campus coordinates for the map. Curated in data/schools.csv.
       competition:
-        description: Competitions, with their type (competition or championship), the school they're held at and the organization that hosts them. Curated in data/competitions.csv.
+        description: Competitions, with their type (competition or championship), the school they're held at and the organization that hosts them. Curated in data/competitions.csv; website and contact details come from Ekta.
       import_issue:
         description: Data-quality warnings from the last build, each pointing at the file and line to fix.
+      team:
+        description: Teams. Names and schools are curated in data/teams.csv; the other details come from the team's latest season in Ekta (data/ekta/clean/teams.csv).
       team_alias:
         description: Every spelling of a team name seen in the sources. Curated in data/teams.csv.
       event:

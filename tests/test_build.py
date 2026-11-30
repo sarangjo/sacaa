@@ -49,7 +49,7 @@ def test_results_import(data):
     assert one(db, "SELECT count(*) FROM link") == 23
     assert one(db, "SELECT count(*) FROM team") == 51
     assert db.execute("SELECT season, ekta_season FROM event WHERE name = 'Anahat 2005-06'").fetchone() == ("2005-06", 2006)
-    assert one(db, "SELECT count(*) FROM team_season WHERE source = 'results'") > 0
+    assert one(db, "SELECT count(*) FROM team_season") > 0
     assert one(db, "SELECT status FROM event WHERE name = 'All-American Awaaz 2019-20'") == "cancelled"
     assert {r[0] for r in db.execute("SELECT placement_label FROM results WHERE competition = 'Anahat'"
                                      " AND season = '2012-13' AND placement = 3")} == {"3rd (tie)"}
@@ -66,7 +66,7 @@ def test_results_import(data):
 def test_designations_per_event(data):
     (data / "event_designations.csv").write_text(
         HEADER_ED + "Anahat,2022,Non-Bid,ASA,Bid,bare year + label\nAnahat,2023-24,,ASA,Bid,\n"
-                    "A3,2018-19,,ASA,Championship,\nA3,2018-19,,ASA,Championship,\n")
+                    "Jeena,2018-19,,ASA,Bid,\nJeena,2018-19,,ASA,Bid,\n")
     db = build(data)
     assert db.execute("SELECT designation FROM event_designations WHERE event = 'Anahat 2021-22 (Non-Bid)'").fetchone() == ("Bid",)
     kinds = {r[0] for r in db.execute("SELECT kind FROM import_issue WHERE kind LIKE 'designation%'")}
@@ -74,7 +74,7 @@ def test_designations_per_event(data):
 
 
 @pytest.mark.parametrize("rows, message", [
-    ("A3,2018-19,,ASA,Championship,\nA3,2018-19,,ASA,Bid,\n", "only one per manager"),
+    ("Jeena,2018-19,,ASA,Bid,\nJeena,2018-19,,ASA,Non-Bid,\n", "only one per manager"),
     ("A3,2018-19,,ASA,Qualifier,\n", "has no designation 'Qualifier'"),
     ("Anahatt,2018-19,,ASA,Bid,\n", "unknown competition 'Anahatt'"),
     ("A3,18-19,,ASA,Bid,\n", "should look like 2016-17"),
@@ -95,9 +95,8 @@ def test_renaming_a_competition(data):
     comps.write_text(comps.read_text().replace("Jeena,Jeena Nationals,,", "Jeena,Jeena Nationals,Jeena,"))
     db = build(data)
     assert one(db, "SELECT count(*) FROM event WHERE name LIKE 'Jeena Nationals %'") == 6
-    # The earlier rename (A3 -> All-American Awaaz, alias A3) keeps its designations.
-    assert one(db, "SELECT count(*) FROM event_designations WHERE competition = 'All-American Awaaz'"
-                   " AND designation = 'Championship'") == 7
+    # The earlier rename (A3 -> All-American Awaaz, alias A3): the results files still say A3.
+    assert one(db, "SELECT count(*) FROM event WHERE name LIKE 'All-American Awaaz %'") == 7
 
 
 def test_citations(data):
@@ -149,38 +148,49 @@ def test_bad_results_rows_stop_the_build(data, file, find, replace, message):
 
 # ---------------------------------------------------------------- Ekta snapshot
 
-EKTA_OIS = """oiid,organization_id,org_type,season,circuits,name,affiliation,city,state,country,founded_year,website,elevated,published,label_ids
-oi_hum25,org_hum,team,2025,aCappella,Hum A Cappella,UT Austin,,,,,,,1,
-oi_dha1,org_dha1,team,2026,aCappella,Dhamakapella,CWRU,,,,,,,1,
-oi_dha2,org_dha2,team,2026,aCappella,Dhamakapella,Case Western,,,,,,,1,
-oi_new,org_new,team,2027,aCappella,Brand New Gaana,,,,,,,,1,
-oi_rawu,org_rawu,team,2027,raas,UW Awaaz,UW,,,,,,,1,
-oi_swa,org_swaram,team,2027,aCappella,Texas Swaram,Texas A&M,,,,,,,1,
-oi_aaa17,org_aaa,competition,2017,aCappella,All-American Awaaz,,,,,,,1,1,
-oi_aaa18,org_aaa,competition,2018,aCappella,All-American Awaaz,,,,,,,,1,
-oi_aaa27,org_aaa,competition,2027,aCappella,All-American Awaaz,,,,,,,1,1,
-oi_ana23,org_ana,competition,2023,aCappella,Anahat,,,,,,,,1,
-oi_ana27,org_ana,competition,2027,aCappella,Anahat,,,,,,,,1,lab_bid;lab_wild
-oi_meh27,org_meh,competition,2027,aCappella;bollywood,Mehfil@UCSB,,,,,,,,1,
-oi_jee27,org_jee,competition,2027,aCappella,Jeena A Cappella,,,,,,,,1,
-oi_raas,org_raas,competition,2027,raas,Raas All-Stars,,,,,,,1,1,
-oi_bad,org_bad,team,2027,kpop,Mystery Team,,,,,,,,1,
+EKTA_OIS = """oiid,organization_id,org_type,season,circuits,name,affiliation,city,state,country,founded_year,website,elevated,published,label_ids,gender,date,venue,address,competition_type,host,email,instagram
+oi_hum20,org_hum,team,2020,aCappella,Hum,UT,Austin,TX,,2008,,,1,,mixed,,,,,,old@example.edu,
+oi_hum25,org_hum,team,2025,aCappella,Hum A Cappella,UT Austin,Austin,TX,US,,https://hum.example,,1,,mixed,,,,,,hum@example.edu,@uthum
+oi_dha1,org_dha1,team,2026,aCappella,Dhamakapella,CWRU,,,,,,,1,,,,,,,
+oi_dha2,org_dha2,team,2026,aCappella,Dhamakapella,Case Western,,,,,,,1,,,,,,,
+oi_new,org_new,team,2027,aCappella,Brand New Gaana,Rice,,,,,,,1,,allFemale,,,,,
+oi_rawu,org_rawu,team,2027,raas,UW Awaaz,UW,,,,,,,1,,,,,,,
+oi_swa,org_swaram,team,2027,aCappella,Texas Swaram,Texas A&M,,,,,,,1,,,,,,,
+oi_aaa17,org_aaa,competition,2017,aCappella,All-American Awaaz,,,,,,,1,1,,,,,,,
+oi_aaa18,org_aaa,competition,2018,aCappella,All-American Awaaz,,,,,,,,1,,,2018-03-04,,,inPerson,
+oi_aaa27,org_aaa,competition,2027,aCappella,All-American Awaaz,,Atlanta,GA,US,,,1,1,,,2/20/2027,Fox Theatre,,inPerson,ASA
+oi_ana23,org_ana,competition,2023,aCappella,Anahat,UC Berkeley,Berkeley,CA,US,,https://anahat.example,1,1,,,2023-02-18T00:00:00.000Z,Zellerbach Hall,,inPerson,Indus,anahat@example.edu,@anahat
+oi_ana27,org_ana,competition,2027,aCappella,Anahat,,,,,,,,1,lab_bid;lab_wild,,,,,virtual,
+oi_meh27,org_meh,competition,2027,aCappella;bollywood,Mehfil@UCSB,,,,,,,,1,,,sometime in spring,,,,
+oi_jee27,org_jee,competition,2027,aCappella,Jeena A Cappella,,,,,,,,1,,,,,,,
+oi_raas,org_raas,competition,2027,raas,Raas All-Stars,,,,,,,1,1,,,,,,,
+oi_bad,org_bad,team,2027,kpop,Mystery Team,,,,,,,,1,,,,,,,
+oi_test,org_test,competition,2027,aCappella,Test Competition Please Ignore,,,,,,,,,,,,,,,
 """
 EKTA_LABELS = """label_id,owner_ciid,circuit,name,description
 lab_bid,oi_aaa27,aCappella,Bid,
 lab_wild,oi_aaa27,aCappella,Wildcard,
 """
+FIXES_HEADER = "action,target,field,value,notes\n"
+
+
+def ekta_data(data, fixes=""):
+    raw = data / "ekta" / "raw"
+    raw.mkdir(parents=True, exist_ok=True)
+    (raw / "org_instances.csv").write_text(EKTA_OIS)
+    (raw / "labels.csv").write_text(EKTA_LABELS)
+    (data / "ekta" / "fixes.csv").write_text(FIXES_HEADER + fixes)
 
 
 def test_ekta_snapshot(data):
-    (data / "ekta").mkdir()
-    (data / "ekta" / "org_instances.csv").write_text(EKTA_OIS)
-    (data / "ekta" / "labels.csv").write_text(EKTA_LABELS)
+    ekta_data(data)
     teams = data / "teams.csv"
     teams.write_text(teams.read_text().replace("TAMU Swaram,TAMU,Swaram; Swaram A Cappella,",
                                                "TAMU Swaram,TAMU,Swaram; Swaram A Cappella,org_swaram"))
     comps = data / "competitions.csv"
     comps.write_text(comps.read_text().replace("ASA national championship,", "ASA national championship,org_aaa"))
+    events = data / "results" / "events.csv"
+    events.write_text(events.read_text().replace('A3,2017-18,,,"Chicago, IL",', 'A3,2017-18,,2018-03-03,"Chicago, IL",'))
     db = build(data)
     q = lambda sql: db.execute(sql).fetchall()  # noqa: E731
 
@@ -192,28 +202,96 @@ def test_ekta_snapshot(data):
     assert {r[0] for r in q("SELECT name FROM team WHERE ekta_org_id IN ('org_dha1', 'org_dha2')")} == {
         "Dhamakapella (2)", "Dhamakapella (3)"}
     assert q("SELECT c.name FROM team t JOIN circuit c ON c.id = t.circuit_id WHERE t.ekta_org_id = 'org_rawu'") == [("Raas",)]
-    # Seasons line up (Ekta 2025 = 2024-25) and keep Ekta's name/affiliation for that season.
-    assert q("SELECT season, name, affiliation, source FROM team_season WHERE ekta_oiid = 'oi_hum25'") == [
-        ("2024-25", "Hum A Cappella", "UT Austin", "ekta")]
+    # A team's Ekta seasons are compressed into one record with its latest season's details;
+    # SACAA's own school and Ekta's older details aren't overwritten by blanks.
+    assert q("SELECT gender, affiliation, website, founded_year, ekta_first_season, ekta_last_season,"
+             " (SELECT short_name FROM school WHERE id = school_id) FROM team WHERE name = 'UT Hum'") == [
+        ("mixed", "UT Austin", "https://hum.example", None, "2019-20", "2024-25", "UT")]
+    assert one(db, "SELECT count(*) FROM team_alias WHERE alias = 'Hum'") == 1         # older name -> alias
+    # An Ekta-only team gets its school from its affiliation.
+    assert q("SELECT gender, (SELECT short_name FROM school WHERE id = school_id) FROM team"
+             " WHERE name = 'Brand New Gaana'") == [("all-female", "Rice")]
+    assert one(db, "SELECT count(*) FROM team_season") == one(
+        db, "SELECT count(DISTINCT p.team_id || '/' || e.season) FROM performance p JOIN event e ON e.id = p.event_id")
+
     # Competitions: spreadsheet events get linked, new seasons are created, circuits merged.
     assert one(db, "SELECT ekta_oiid FROM event WHERE name = 'Anahat 2022-23'") == "oi_ana23"
     assert one(db, "SELECT ekta_oiid FROM event WHERE name = 'All-American Awaaz 2026-27'") == "oi_aaa27"
     assert {r[0] for r in q("SELECT ci.name FROM competition_circuit cc JOIN circuit ci ON ci.id = cc.circuit_id"
                             " JOIN competition c ON c.id = cc.competition_id WHERE c.name = 'Mehfil@UCSB'")} == {
         "A Cappella", "Fusion"}
-    # Elevated -> ASA Championship; labels owned by the elevated competition -> ASA designations.
-    assert q("SELECT designation, data_ref FROM event_designations WHERE event = 'All-American Awaaz 2026-27'") == [
-        ("Championship", "ekta oi_aaa27 (elevated)")]
-    assert q("SELECT designation FROM event_designations WHERE event = 'Anahat 2026-27'") == [("Bid",)]
+    # Ekta fills in date, location and format where events.csv is blank, and the host where competitions.csv is.
+    assert q("SELECT date, location, format FROM event WHERE name = 'Anahat 2022-23'") == [
+        ("2023-02-18", "Zellerbach Hall, Berkeley, CA", "in-person")]
+    assert q("SELECT date, location, format FROM event WHERE name = 'All-American Awaaz 2026-27'") == [
+        ("2027-02-20", "Fox Theatre, Atlanta, GA", "in-person")]
+    assert q("SELECT location, format FROM event WHERE name = 'Anahat 2026-27'") == [(None, "virtual")]
+    assert one(db, "SELECT host FROM competition WHERE name = 'Anahat'") == "Indus"
+    # Contact details: a team's from its latest season; a competition's from the latest season that has them.
+    assert q("SELECT email, instagram FROM team WHERE name = 'UT Hum'") == [("hum@example.edu", "@uthum")]
+    assert q("SELECT website, email, instagram FROM competition WHERE name = 'Anahat'") == [
+        ("https://anahat.example", "anahat@example.edu", "@anahat")]
+    # ... but events.csv wins when the two disagree.
+    assert one(db, "SELECT date FROM event WHERE name = 'All-American Awaaz 2017-18'") == "2018-03-03"
+    # Labels -> designations of the manager running that circuit that season.
+    assert q("SELECT designation, data_ref FROM event_designations WHERE event = 'Anahat 2026-27'") == [
+        ("Bid", "ekta label lab_bid")]
+    # Ekta's elevated flag isn't a designation; it's checked against the competition type.
+    assert q("SELECT designation FROM event_designations WHERE event = 'All-American Awaaz 2026-27'") == [(None,)]
+    assert one(db, "SELECT type FROM competition WHERE name = 'Raas All-Stars'") == "championship"   # Ekta-only, elevated
 
     issues = {(k, r) for k, r in q("SELECT kind, data_ref FROM import_issue WHERE kind LIKE 'ekta%'")}
     assert ("ekta_ambiguous", "data/teams.csv") in issues
-    assert ("ekta_elevated_mismatch", "ekta oi_aaa18") in issues     # CSV says championship, Ekta doesn't
-    assert ("ekta_elevated_no_manager", "ekta oi_raas") in issues    # nobody manages raas yet
+    assert ("ekta_possible_duplicate", "ekta org org_dha2") in issues or ("ekta_possible_duplicate", "ekta org org_dha1") in issues
+    assert ("ekta_event_differs", "ekta oi_aaa18") in issues
+    assert ("ekta_bad_date", "ekta oi_meh27") in issues
+    # Elevated vs championship: only the two seasons where they disagree are flagged.
+    assert {(k, r) for k, r in issues if "elevated" in k} == {
+        ("ekta_championship_not_elevated", "ekta oi_aaa18"),     # a championship Ekta doesn't elevate
+        ("ekta_elevated_not_championship", "ekta oi_ana23")}     # Ekta elevates a non-championship
     assert ("ekta_label_unknown", "ekta label lab_wild") in issues
-    assert ("ekta_unknown_circuit", "data/ekta/org_instances.csv line 16") in issues
+    assert ("ekta_unknown_circuit", "ekta org org_bad") in issues
     hint = one(db, "SELECT message FROM import_issue WHERE kind = 'ekta_unmatched' AND message LIKE 'Jeena %'")
     assert "Jeena A Cappella (org_jee)" in hint
+    # The cleaned snapshot is written out for review.
+    clean = data / "ekta" / "clean"
+    assert {f.name for f in clean.iterdir()} == {"teams.csv", "competitions.csv", "events.csv", "labels.csv"}
+    assert "org_hum" in (clean / "teams.csv").read_text()
+
+
+def test_ekta_fixes(data):
+    ekta_data(data, "merge,org_dha2,,org_dha1,duplicate\n"
+                    "drop,org_test,,,test data\n"
+                    "set,oi_meh27,date,2027-03-06,\n"
+                    "move,oi_new,,org_split,belongs to its own team\n"
+                    "set,org_hum,name,UT Hum A Cappella,\n"
+                    "drop,oi_gone,,,already fixed in Ekta\n")
+    db = build(data)
+    q = lambda sql: db.execute(sql).fetchall()  # noqa: E731
+    # Merged: one Dhamakapella org, so CWRU Dhamakapella now matches it.
+    assert one(db, "SELECT ekta_org_id FROM team WHERE name = 'CWRU Dhamakapella'") == "org_dha1"
+    assert one(db, "SELECT count(*) FROM team WHERE ekta_org_id = 'org_dha2'") == 0
+    kinds = {k for k, in q("SELECT kind FROM import_issue WHERE kind LIKE 'ekta%'")}
+    assert "ekta_possible_duplicate" not in kinds
+    assert "ekta_duplicate_season" in kinds                 # both Dhamakapella instances are 2025-26
+    assert "ekta_bad_date" not in kinds
+    assert ("data/ekta/fixes.csv line 7",) in q("SELECT data_ref FROM import_issue WHERE kind = 'ekta_fix_unused'")
+    assert one(db, "SELECT count(*) FROM competition WHERE name LIKE 'Test Competition%'") == 0
+    assert one(db, "SELECT date FROM event WHERE name = 'Mehfil@UCSB 2026-27'") == "2027-03-06"
+    assert one(db, "SELECT ekta_org_id FROM team WHERE name = 'Brand New Gaana'") == "org_split"
+    assert one(db, "SELECT count(*) FROM team_alias WHERE alias = 'UT Hum A Cappella'") == 1
+
+
+@pytest.mark.parametrize("fix, message", [
+    ("rename,org_hum,,x,\n", "action must be one of"),
+    ("merge,org_hum,,,\n", "needs a value"),
+    ("set,oi_hum25,organization_id,org_x,\n", "can't set 'organization_id'"),
+    ("set,oi_hum25,colour,red,\n", "can't set 'colour'"),
+])
+def test_bad_ekta_fixes(data, fix, message):
+    ekta_data(data, fix)
+    with pytest.raises(SystemExit, match=message):
+        build(data)
 
 
 def test_event_dates(data):
@@ -302,16 +380,6 @@ def test_championship_tallies_are_separate(data):
     assert one(db, "SELECT count(*) FROM import_issue WHERE kind LIKE '%championship%'") == 0
 
 
-def test_championship_and_designation_must_agree(data):
-    eds = data / "event_designations.csv"
-    eds.write_text(eds.read_text().replace("A3,2018-19,,ASA,Championship,,,\n", "")
-                   + "Anahat,2018-19,,ASA,Championship,,,\n")
-    db = build(data)
-    assert set(db.execute("SELECT kind, message LIKE 'All-American Awaaz 2018-19%' OR message LIKE 'Anahat 2018-19%'"
-                          " FROM import_issue WHERE kind LIKE '%championship%'").fetchall()) == {
-        ("championship_not_designated", 1), ("designation_not_championship", 1)}
-
-
 def test_bad_competition_type(data):
     comps = data / "competitions.csv"
     comps.write_text(comps.read_text().replace("A3,championship,", "A3,national,"))
@@ -371,3 +439,22 @@ def test_team_history(data):
     s2122 = [r[1] for r in rows if r[0] == "2021-22"]
     assert s2122[-1] == "All-American Awaaz" and s2122[0] != "All-American Awaaz"
     assert one(db, "SELECT count(*) FROM team_history WHERE team IS NULL") == 0
+
+
+def test_ekta_matches_by_school(data):
+    """Ekta often leaves the school out of team names; the school links them instead."""
+    raw = data / "ekta" / "raw"
+    raw.mkdir(parents=True)
+    (raw / "org_instances.csv").write_text(
+        "oiid,organization_id,org_type,season,circuits,name,affiliation,elevated,published,label_ids\n"
+        "oi_dil,org_dil,team,2025,aCappella,Dil Se,UC Berkeley,,1,\n"
+        "oi_ano,org_ano,team,2025,aCappella,Anokha A Cappella,University of Maryland,,1,\n"
+        "oi_asli,org_asli,team,2025,aCappella,Asli Baat,UCLA,,1,\n")          # right name, wrong school
+    schools = data / "schools.csv"
+    schools.write_text(schools.read_text().replace("\nUMD,,", "\nUMD,\"University of Maryland, College Park\","))
+    db = build(data)
+    assert one(db, "SELECT ekta_org_id FROM team WHERE name = 'UCB Dil Se'") == "org_dil"
+    # "University of Maryland" is the start of exactly one school's full name; "A Cappella" is ignored.
+    assert one(db, "SELECT ekta_org_id FROM team WHERE name = 'UMD Anokha'") == "org_ano"
+    assert one(db, "SELECT ekta_org_id FROM team WHERE name = 'USC Asli Baat'") is None
+    assert one(db, "SELECT count(*) FROM import_issue WHERE kind = 'ekta_matched_by_school'") == 2

@@ -6,19 +6,58 @@ How the archive's data is organized and built. Keep this up to date as the proje
 
 [Ekta](https://github.com/ekta-app/ekta) is the base for teams, competitions and seasons. The archive's results, awards and history attach to Ekta's records.
 
-1. Export a snapshot. This is read-only, and only public fields are requested (names, seasons, circuits, affiliations, `elevated`, labels); users, contact details and join codes are never fetched:
+Ekta's data needs cleaning before it can be used: some organizations are duplicated, and some instances are attached to the wrong organization. So it comes in three steps, each its own set of CSVs under `data/ekta/`:
+
+| Step | Where | What it is | Edit it? |
+|---|---|---|---|
+| Export | `raw/` | Ekta's organization instances and labels, exactly as fetched | No: re-export |
+| Fixes | `fixes.csv` | Your corrections to the export | **Yes** |
+| Clean | `clean/` | The export with the fixes applied: one row per team, per competition, per competition season | No: generated |
+
+1. **Export a snapshot.** This is read-only. Only public fields are requested: names, seasons, circuits, affiliations, locations, `elevated` and labels; each organization's own contact details (`info.contact`: email, Facebook, Instagram, Twitter, Snapchat, TikTok); team details (gender, colors, logo, website, founded year, music links); competition details (date, venue, format, host, livestream). Long free text (bios and blurbs) is left out for now. Users, memberships, payment and registration details, and join codes are never fetched.
 
    ```bash
    EKTA_MONGO_URI="mongodb://..." uv run --extra ekta python -m sacaa.ekta_export
    ```
 
-   This writes `data/ekta/org_instances.csv` and `data/ekta/labels.csv`.
-2. Rebuild. When `data/ekta/` exists, the build:
-   - matches SACAA teams and competitions to Ekta organizations by any name they've used;
-   - creates the Ekta organizations that have no match;
-   - turns each Ekta instance into a `team_season` or `event`;
-   - gives `elevated` competitions their manager's elevated designation, and turns Ekta labels into designations.
-3. Review the `ekta_*` entries in the import report, and the `ekta_links` view. To fix a match, set `ekta_org_id` in `data/teams.csv` or `data/competitions.csv` to the right organization ID, or to `none` for a team or competition that isn't in Ekta.
+   To export only some circuits, add `--circuit` with Ekta's circuit type (`aCappella`, `bollywood`, `raas`, `bhangra`, `classical`), repeated for several:
+
+   ```bash
+   EKTA_MONGO_URI="mongodb://..." uv run --extra ekta python -m sacaa.ekta_export --circuit aCappella
+   ```
+
+   A team is included if its circuit matches. A competition is included if any of its circuits matches, and keeps all of them (Mehfil@UCSB stays "A Cappella; Fusion"). Labels come along with the competition seasons they belong to.
+
+   This writes `data/ekta/raw/` and then runs the cleaning step, printing what needs attention.
+2. **Fix what's wrong** in `data/ekta/fixes.csv`, then re-run the cleaning step to check (no Ekta access needed):
+
+   ```bash
+   uv run python -m sacaa.ekta_clean
+   ```
+
+   Each row is one fix, with the columns `action`, `target`, `field`, `value`, `notes`. Targets are Ekta IDs, either an organization ID or an organization instance ID (both appear in the clean files and in the messages).
+
+   | Action | Target | Value | Use it when |
+   |---|---|---|---|
+   | `merge` | organization | organization to keep | Two organizations are the same team or competition. All the target's instances move to the one you keep. |
+   | `move` | instance | organization | An instance is attached to the wrong organization. A value that isn't an existing ID splits the instance off into a new organization. |
+   | `drop` | instance or organization | | Test data or junk. |
+   | `set` | instance or organization | new value, with the column name in `field` | A field is wrong, e.g. `set,<id>,date,2023-02-18,`. On an organization, it changes every instance. |
+
+   Fixes are applied in that order (merges, then moves, drops, sets). A fix whose target is no longer in the export (because it was fixed in Ekta itself) is reported as `ekta_fix_unused` and otherwise ignored.
+
+   The cleaning step reports:
+   - `ekta_possible_duplicate`: organizations of the same type and circuit that share a name, with a ready-to-paste `merge` line. It warns when their seasons overlap, since they may be two different teams.
+   - `ekta_similar_names`: near-identical names.
+   - `ekta_duplicate_season`: one organization with two instances in the same season. It keeps the newest; `drop` or `move` the other.
+   - `ekta_bad_date` and `ekta_date_outside_season`: dates that can't be read or don't fit their season, often a sign of an instance in the wrong season or organization.
+3. **Rebuild.** The build re-runs the cleaning step every time, so `clean/` never goes stale. Then it:
+   - matches SACAA teams and competitions to Ekta organizations by any name they've used, and creates the Ekta organizations that have no match. A team with no exact match is also linked to an Ekta team at the same school whose name ends with its own, or the reverse, ignoring a trailing "A Cappella": UCB Dil Se and "Dil Se", or Raagapella and "Stanford Raagapella". Each of these is listed as `ekta_matched_by_school` so you can check it. The school comes from Ekta's affiliation: a school's short or full name in `schools.csv`, or the one school whose full name starts with it ("University of Maryland" → University of Maryland, College Park). Matches are saved in the database (`team.ekta_org_id`, the `ekta_links` view), not in your CSVs; fill in `ekta_org_id` yourself only to fix one;
+   - **teams:** compresses each Ekta team's seasons into one `team`, with the details of its latest season (affiliation, city/state, gender, colors, logo, website, founded year, Spotify/YouTube/Apple Music/SoundCloud/Amazon Music links, and contact details: email, Facebook, Instagram, Twitter, Snapchat, TikTok) and its first and last Ekta seasons. Ekta's other names become aliases. Where `teams.csv` already gives a school or founded year, that wins; otherwise the school is filled in when the affiliation matches a school's short or full name in `schools.csv`;
+   - **competitions:** fills the `host` and `school` where `competitions.csv` leaves them blank, and sets the `website` and contact details, each from the latest season that has it;
+   - **events:** turns each competition season into an `event`, filling `date`, `location` (venue plus address, or city and state) and `format` where `results/events.csv` leaves them blank. Where both give a date or format and they differ, `events.csv` wins and the report shows `ekta_event_differs`;
+   - **championships and designations:** Ekta's `elevated` flag marks a national championship, so it's checked against the competition's `type`. The report warns when Ekta elevates a season of a competition that isn't a `championship` (`ekta_elevated_not_championship`), or doesn't elevate a championship's season (`ekta_championship_not_elevated`). Ekta labels (e.g. "A3 Bid Competition") become designations of the circuit manager running that circuit that season, matched by name to `designations.csv`; a label with no matching designation is reported as `ekta_label_unknown`.
+4. **Review** the `ekta_*` entries in the import report, and the `ekta_links` view. To fix a match, set `ekta_org_id` in `data/teams.csv` or `data/competitions.csv` to the right organization ID, or to `none` for a team or competition that isn't in Ekta. Problems in Ekta's own data belong in `fixes.csv`.
 
 Seasons: Ekta numbers a season by its spring year (2027 = 2026-27). SACAA's `event` and `team_season` tables have an `ekta_season` column with that number.
 
@@ -67,14 +106,13 @@ A **primary source** is where a fact was originally published: the competition's
 - **`teams.csv`** has one row per team, with its `school` and every other spelling of its name in `aliases` (separated by `;`). To rename a team, change `name` and add the old name to `aliases`; no results need to change. The optional `ekta_org_id` column pins a match to Ekta.
 - **`competitions.csv`** has one row per competition: its `type`, its circuit(s) (several separated by `;`), the `school` it's held at, the `host` organization that puts it on (optional), and any other names in `aliases`. To rename a competition, change `name` and add the old name to `aliases`.
   - `type` is `championship` for a circuit's national championship (All-American Awaaz), and `competition` or blank for everything else. Team records count competition and championship results separately and never add them together (see `team_summary`). It applies to every season of the competition.
-  - A championship should also carry its manager's elevated designation (e.g. ASA `Championship`) in `event_designations.csv`. The import report warns when the two disagree: a championship event without the designation (`championship_not_designated`), or the designation on a competition that isn't a championship (`designation_not_championship`).
   - The `sheet` column is only used by the one-off spreadsheet conversion. The optional `ekta_org_id` column pins a match to Ekta.
 - **`award_categories.csv`** lists the award categories, each `individual` or `team`.
 - **`circuits.csv`** lists the circuits, with each one's Ekta `CircuitType` value in `ekta_circuit`.
 - **`circuit_managers.csv`** records which organization managed which circuit, and when. It has one row per manager per circuit per term:
   - Seasons are written as in the results files. A blank `start_season` means the start isn't known; a blank `end_season` means the manager is still active.
   - Rows that share an abbreviation are the same manager, and terms may overlap.
-- **`designations.csv`** lists each manager's own designations (e.g. ASA: `Bid`, `Championship`). Designation names only need to be unique within one manager. Mark at most one per manager `elevated` = `yes`: the designation for the manager's own competition, which Ekta flags `elevated`. Ekta labels are matched to designations by name.
+- **`designations.csv`** lists each manager's own designations (e.g. ASA: `A3 Bid Competition`). Designation names only need to be unique within one manager. Ekta labels are matched to designations by name, so use Ekta's wording to import a label. Being a national championship isn't a designation: it's the competition's `type`.
 - **`event_designations.csv`** has one row per designation given to a specific event, identified the same way as in the results files, with `source` and `secondary_source` columns like the results files:
   - An event can hold designations from several managers, but only one from each. A conflict stops the build.
   - The import report warns about rows whose event isn't in `results/events.csv` or Ekta, and about designations outside the manager's term.
@@ -108,9 +146,9 @@ Only records whose school has coordinates are shown. All-American Awaaz moves ev
 
 `circuit` → `competition` (a `competition` or a `championship`, in one or more circuits via `competition_circuit`) → `event` (one season's edition) → `performance` (a team at an event, with its placement) → `award`, credited to a team and/or `person` through `award_person`.
 
-`team` is a team's lasting identity; `team_season` is the team in one season, with that season's name and affiliation. This mirrors Ekta's organizations and their per-season instances; `ekta_org_id` and `ekta_oiid` hold the matching Ekta IDs.
+`team` is a team's lasting identity, with the details of its latest Ekta season. `team_season` records the seasons a team appears in the results. For now, Ekta's per-season team instances are compressed into the team rather than kept season by season. Competitions do keep their seasons: each Ekta competition instance is an `event`. `ekta_org_id` and `ekta_oiid` hold the matching Ekta IDs.
 
-`circuit_manager` is linked to circuits for a span of seasons through `circuit_manager_term`. Each manager has its own `designation`s, and `event_designation` links events to them, at most one per manager per event. Unlike in Ekta, a manager (e.g. ASA) is its own lasting organization rather than its championship competition; the designation marked `elevated` says which event is its competition each season. The `event_designations` view lists every event with its designations. A competition's `type` and the elevated designation say the same thing in two places: the type drives the separate tallies, and the designation records whose championship it is and links to Ekta. A competition created from Ekta becomes a `championship` if Ekta ever marks it `elevated`.
+`circuit_manager` is linked to circuits for a span of seasons through `circuit_manager_term`. Each manager has its own `designation`s, and `event_designation` links events to them, at most one per manager per event. Unlike in Ekta, a manager (e.g. ASA) is its own lasting organization rather than its championship competition. The `event_designations` view lists every event with its designations. A national championship is a competition with `type` = `championship`, which corresponds to Ekta's `elevated`; a competition created from Ekta becomes a `championship` if Ekta ever marks it `elevated`.
 
 `link` holds extra videos and pages for an event or a team's set.
 

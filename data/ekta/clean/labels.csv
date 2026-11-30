@@ -1,0 +1,17 @@
+label_id,owner_ciid,circuit,name,description
+5fd7e94d7eca200004fe8612,5f2a638c0a7e31000405a303,aCappella,A3 Bid Competition,
+60087d5f9dc70e0004092ba8,5f2a638c0a7e31000405a303,aCappella,Series 1,
+60087d5f9dc70e0004092ba9,5f2a638c0a7e31000405a303,aCappella,Series 2,
+6178af370f9ef10004ad7d54,616f943c54a66e000468c389,aCappella,A3 Bid Competition,Official bid competition for A3 2022
+61835bcb7b1c3e000403b0c9,616f943c54a66e000468c389,aCappella,ASA Non-Bid Event,ASA-affiliated Non-Bid Event
+6335c43a5bb58b00049e8d2a,62f87980c3c5e42a6454f1c6,aCappella,A3 Bid Competition,
+6335ec005bb58b00049e8d71,62f87980c3c5e42a6454f1c6,aCappella,ASA Affiliated Event,
+651e4a57e44b3a00020272c2,64e52309aedf8e0ba85ee5de,aCappella,ASA Affiliated Showcase,
+651e4b35e44b3a00020272ca,64e52309aedf8e0ba85ee5de,aCappella,ASA Official Competition,
+6524d761238a39000221dee6,64e52309aedf8e0ba85ee5de,aCappella,Wave 1,
+6525e223ee4e720002895583,64e52309aedf8e0ba85ee5de,aCappella,Wave 2,
+67048344f578ec000251aacb,66e0e7fc508947be7850fa90,aCappella,Showcase,Showcase
+67048344f578ec000251aaca,66e0e7fc508947be7850fa90,aCappella,Wave 1 Comp,Wave 1 Competition
+67048344f578ec000251aac9,66e0e7fc508947be7850fa90,aCappella,Wave 2 Comp,Wave 2 Competition
+68dc58d9e91e4c2534cd8f34,68b7f9d0c456d46f49847e21,aCappella,Wave 1,
+68dc58d9e91e4c2534cd8f32,68b7f9d0c456d46f49847e21,aCappella,Wave 2,

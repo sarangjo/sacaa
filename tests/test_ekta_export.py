@@ -17,11 +17,19 @@ def test_export_only_public_fields(tmp_path, monkeypatch):
     db.organizationinstances.insert_many([
         {"organizationId": ObjectId(), "season": 2027, "orgType": "team", "circuitType": "aCappella",
          "joinCode": "SECRETCODE", "published": True,
-         "info": {"name": "TAMU Swaram", "affiliation": "Texas A&M University",
-                  "contact": {"email": "secret@example.edu"}, "location": {"city": "College Station"}}},
+         "circuitData": {"spotify": "https://open.spotify.com/artist/swaram"},
+         "info": {"name": "TAMU Swaram", "affiliation": "Texas A&M University", "gender": "mixed",
+                  "bio": "Texas A&M's South Asian a cappella team.", "primaryColor": "#500000",
+                  "contact": {"email": "swaram@example.edu", "instagram": "@tamuswaram"},
+                  "favorites": {"snack": "secret snack"}, "location": {"city": "College Station"}}},
         {"_id": ci, "organizationId": ObjectId(), "season": 2027, "orgType": "competition",
          "circuitTypes": ["aCappella", "bollywood"], "elevated": True, "labels": [label], "joinCode": "SECRET2",
-         "info": {"name": "All-American Awaaz", "regPayment": "venmo @secret"}},
+         "circuitData": [{"soundEngineer": "secret engineer"}],
+         "info": {"name": "All-American Awaaz", "regPayment": "venmo @secret", "date": "2027-03-06",
+                  "contact": {"email": "info@example.org", "tiktok": "@aaa"},
+                  "venue": {"name": "Fox Theatre", "address": "660 Peachtree St NE", "capacity": 4665},
+                  "competitionType": "inPerson", "hostOrganization": "ASA", "regFee": "secret fee",
+                  "hotelLink": "https://secret-hotel.example"}},
     ])
     db.labels.insert_one({"_id": label, "ownerCiid": ci, "info": {"name": "Bid", "badge": "s3://private"}})
     db.users.insert_one({"info": {"email": "user@example.edu"}})
@@ -34,9 +42,58 @@ def test_export_only_public_fields(tmp_path, monkeypatch):
     ex.main()
 
     text = (tmp_path / "org_instances.csv").read_text() + (tmp_path / "labels.csv").read_text()
-    for private in ("SECRET", "secret@", "venmo", "user@", "s3://"):
+    for private in ("SECRET", "secret", "venmo", "user@", "s3://", "4665"):
         assert private not in text
     rows = list(csv.DictReader((tmp_path / "org_instances.csv").open()))
     comp = next(r for r in rows if r["org_type"] == "competition")
     assert comp["circuits"] == "aCappella;bollywood" and comp["elevated"] == "1"
     assert comp["label_ids"] == str(label)
+    assert (comp["date"], comp["venue"], comp["address"], comp["competition_type"], comp["host"]) == (
+        "2027-03-06", "Fox Theatre", "660 Peachtree St NE", "inPerson", "ASA")
+    team = next(r for r in rows if r["org_type"] == "team")
+    assert (team["gender"], team["primary_color"], team["spotify"]) == (
+        "mixed", "#500000", "https://open.spotify.com/artist/swaram")
+    assert "bio" not in team and "Texas A&M's South Asian" not in text     # long text is left out for now
+    # Organizations' own public contact details are exported.
+    assert (team["email"], team["instagram"]) == ("swaram@example.edu", "@tamuswaram")
+    assert (comp["email"], comp["tiktok"]) == ("info@example.org", "@aaa")
+
+
+def run_export(monkeypatch, client, out, *flags):
+    pymongo = pytest.importorskip("pymongo")
+    monkeypatch.setattr(pymongo, "MongoClient", lambda uri: client)
+    monkeypatch.setattr(mongomock.MongoClient, "get_default_database", lambda self: self["ekta"], raising=False)
+    monkeypatch.setenv("EKTA_MONGO_URI", "mongodb://fake")
+    monkeypatch.setattr(sys, "argv", ["ekta_export", "--out", str(out), *flags])
+    ex.main()
+    return (list(csv.DictReader((out / "org_instances.csv").open())),
+            list(csv.DictReader((out / "labels.csv").open())))
+
+
+def test_export_one_circuit(tmp_path, monkeypatch):
+    client = mongomock.MongoClient()
+    db = client["ekta"]
+    both, fusion = ObjectId(), ObjectId()
+    db.organizationinstances.insert_many([
+        {"organizationId": ObjectId(), "season": 2027, "orgType": "team", "circuitType": "aCappella",
+         "info": {"name": "TAMU Swaram"}},
+        {"organizationId": ObjectId(), "season": 2027, "orgType": "team", "circuitType": "raas",
+         "info": {"name": "UW Awaaz"}},
+        {"_id": both, "organizationId": ObjectId(), "season": 2027, "orgType": "competition",
+         "circuitTypes": ["bollywood", "aCappella"], "info": {"name": "Mehfil@UCSB"}},
+        {"_id": fusion, "organizationId": ObjectId(), "season": 2027, "orgType": "competition",
+         "circuitTypes": ["bollywood"], "info": {"name": "Bollywood Berkeley"}},
+    ])
+    db.labels.insert_many([{"ownerCiid": both, "info": {"name": "Bid"}},
+                           {"ownerCiid": fusion, "info": {"name": "Fusion Bid"}}])
+
+    rows, labels = run_export(monkeypatch, client, tmp_path / "acap", "--circuit", "aCappella")
+    assert {r["name"]: r["circuits"] for r in rows} == {
+        "TAMU Swaram": "aCappella", "Mehfil@UCSB": "bollywood;aCappella"}   # a competition keeps all its circuits
+    assert [label["name"] for label in labels] == ["Bid"]
+
+    rows, labels = run_export(monkeypatch, client, tmp_path / "all")
+    assert len(rows) == 4 and len(labels) == 2
+
+    with pytest.raises(SystemExit):
+        run_export(monkeypatch, client, tmp_path / "bad", "--circuit", "acapella")

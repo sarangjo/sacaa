@@ -1,4 +1,4 @@
-"""Build sacaa.db from the CSVs in data/ (and an Ekta snapshot in data/ekta/, if present).
+"""Build sacaa.db from the CSVs in data/ (and the Ekta export in data/ekta/, if present).
 
 The database is rebuilt from scratch on every run, so fixes belong in
 data/*.csv, never in the .db file itself.
@@ -88,7 +88,6 @@ class Ctx:
     circuit_by_ekta: dict[str, int] = field(default_factory=dict)
     ekta_override: dict[tuple[str, int], str] = field(default_factory=dict)  # ('team'|'competition', id) -> org id / 'none'
     assigned: dict[tuple[int, int], tuple[int, str]] = field(default_factory=dict)  # (event, manager) -> (designation, ref)
-    elevated_designation: dict[int, int] = field(default_factory=dict)  # manager -> designation
     # Filled in by sacaa.ekta when an Ekta snapshot is present.
     team_by_org: dict[str, int] = field(default_factory=dict)
     comp_by_org: dict[str, int] = field(default_factory=dict)
@@ -401,16 +400,10 @@ def seed_designations(ctx: Ctx):
         if k in ctx.designation_ids:
             raise SystemExit(f"{where}: {row['circuit_manager']} already has a designation "
                              f"{row['designation']!r}")
-        elevated = row.get("elevated", "").lower() in ("yes", "y", "1", "true")
-        if elevated and mgr_id in ctx.elevated_designation:
-            raise SystemExit(f"{where}: {row['circuit_manager']} already has an elevated designation; "
-                             "only one designation per manager can mark its own competition")
         ctx.designation_ids[k] = ctx.db.execute(
-            "INSERT INTO designation (circuit_manager_id, name, description, elevated) VALUES (?, ?, ?, ?)",
-            (mgr_id, row["designation"], row["description"] or None, int(elevated)),
+            "INSERT INTO designation (circuit_manager_id, name, description) VALUES (?, ?, ?)",
+            (mgr_id, row["designation"], row["description"] or None),
         ).lastrowid
-        if elevated:
-            ctx.elevated_designation[mgr_id] = ctx.designation_ids[k]
 
 
 def in_term(ctx: Ctx, mgr_id: int, circuit_ids, start_year: int | None) -> bool:
@@ -529,46 +522,13 @@ def add_competition(ctx: Ctx, name: str, circuits: str, notes: str | None, where
 def add_result_team_seasons(ctx: Ctx):
     """A team that appears in a season's results existed that season."""
     ctx.db.execute(
-        "INSERT INTO team_season (team_id, season, season_start_year, source)"
-        " SELECT DISTINCT p.team_id, e.season, e.season_start_year, 'results'"
+        "INSERT OR IGNORE INTO team_season (team_id, season, season_start_year)"
+        " SELECT DISTINCT p.team_id, e.season, e.season_start_year"
         " FROM performance p JOIN event e ON e.id = p.event_id"
-        " WHERE e.season_start_year IS NOT NULL"
-        " ON CONFLICT (team_id, season_start_year) DO UPDATE SET source = 'ekta+results'"
-        " WHERE source = 'ekta'")
-
-
-def check_championships(ctx: Ctx):
-    """A championship-type competition and its manager's elevated designation
-    (e.g. ASA Championship) say the same thing in two places; flag disagreements."""
-    for event_id, event_name, ref, managers in ctx.db.execute(
-            "SELECT e.id, e.name, e.data_ref, group_concat(DISTINCT t.circuit_manager_id)"
-            " FROM event e JOIN competition c ON c.id = e.competition_id"
-            " JOIN competition_circuit cc ON cc.competition_id = c.id"
-            " LEFT JOIN circuit_manager_term t ON t.circuit_id = cc.circuit_id"
-            "  AND (t.start_year IS NULL OR e.season_start_year >= t.start_year)"
-            "  AND (t.end_year IS NULL OR e.season_start_year <= t.end_year)"
-            " WHERE c.type = 'championship' AND NOT EXISTS (SELECT 1 FROM event_designation ed"
-            "  JOIN designation d ON d.id = ed.designation_id WHERE ed.event_id = e.id AND d.elevated = 1)"
-            " GROUP BY e.id ORDER BY e.id").fetchall():
-        mgrs = [ctx.manager_names[int(m)] for m in (managers or "").split(",")
-                if m and int(m) in ctx.elevated_designation]
-        if mgrs:
-            ctx.issue(ref, "warning", "championship_not_designated",
-                      f"{event_name} is a championship, but has no {' or '.join(mgrs)} championship designation "
-                      "(see data/event_designations.csv).")
-    for ed_ref, event_name, mgr, des in ctx.db.execute(
-            "SELECT ed.data_ref, e.name, cm.abbreviation, d.name FROM event_designation ed"
-            " JOIN designation d ON d.id = ed.designation_id AND d.elevated = 1"
-            " JOIN circuit_manager cm ON cm.id = ed.circuit_manager_id"
-            " JOIN event e ON e.id = ed.event_id JOIN competition c ON c.id = e.competition_id"
-            " WHERE c.type != 'championship' ORDER BY ed.id"):
-        ctx.issue(ed_ref, "warning", "designation_not_championship",
-                  f"{event_name} has {mgr}'s {des!r} designation, but its competition isn't a championship "
-                  "(set type = championship in data/competitions.csv).")
+        " WHERE e.season_start_year IS NOT NULL")
 
 
 def post_checks(ctx: Ctx):
-    check_championships(ctx)
     names = [r[0] for r in ctx.db.execute("SELECT name FROM person ORDER BY name")]
     for i, a in enumerate(names):
         for b in names[i + 1:]:
@@ -672,7 +632,7 @@ def populate(db: sqlite3.Connection):
     results.load_results(ctx)
 
     if snapshot:
-        ekta.link_seasons(ctx, snapshot)
+        ekta.link_events(ctx, snapshot)
     add_result_team_seasons(ctx)
     assign_designations(ctx)
     if snapshot:

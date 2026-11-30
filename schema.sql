@@ -54,22 +54,16 @@ CREATE TABLE circuit_manager_term (
     CHECK (start_year IS NULL OR end_year IS NULL OR start_year <= end_year)
 );
 
--- A status a manager can give an event ("Bid", "Championship", ...).
+-- A status a manager can give an event ("Bid", ...).
 -- Each manager has its own list; two managers' "Bid" are different designations.
 CREATE TABLE designation (
     id                  INTEGER PRIMARY KEY,
     circuit_manager_id  INTEGER NOT NULL REFERENCES circuit_manager(id),
     name                TEXT NOT NULL,
     description         TEXT,
-    -- 1 = events with this designation are the manager's own competition for the
-    -- season, which Ekta marks `elevated` (e.g. ASA's national championship).
-    elevated            INTEGER NOT NULL DEFAULT 0 CHECK (elevated IN (0, 1)),
     UNIQUE (circuit_manager_id, name),
     UNIQUE (id, circuit_manager_id)     -- target for event_designation's composite key
 );
-
-CREATE UNIQUE INDEX one_elevated_designation_per_manager
-    ON designation(circuit_manager_id) WHERE elevated = 1;
 
 -- Teams and competitions both point here, so a school is the same record
 -- wherever it appears. Curated in data/schools.csv.
@@ -85,29 +79,49 @@ CREATE TABLE school (
 );
 
 -- A team's lasting identity (Ekta: an Organization with team instances).
+-- The details below come from the team's latest Ekta season (data/ekta/clean/teams.csv);
+-- each Ekta team's seasons are compressed into this one record.
 CREATE TABLE team (
-    id            INTEGER PRIMARY KEY,
-    name          TEXT NOT NULL,
-    circuit_id    INTEGER NOT NULL REFERENCES circuit(id),
-    school_id     INTEGER REFERENCES school(id),
-    founded_year  INTEGER,
-    ekta_org_id   TEXT UNIQUE,
-    notes         TEXT,
+    id                 INTEGER PRIMARY KEY,
+    name               TEXT NOT NULL,
+    circuit_id         INTEGER NOT NULL REFERENCES circuit(id),
+    school_id          INTEGER REFERENCES school(id),
+    affiliation        TEXT,          -- school as Ekta writes it
+    city               TEXT,
+    state              TEXT,
+    country            TEXT,
+    founded_year       INTEGER,
+    gender             TEXT CHECK (gender IN ('all-female', 'all-male', 'mixed')),
+    website            TEXT,
+    logo               TEXT,          -- image URL
+    primary_color      TEXT,
+    secondary_color    TEXT,
+    spotify            TEXT,
+    youtube            TEXT,
+    apple_music        TEXT,
+    soundcloud         TEXT,
+    amazon_music       TEXT,
+    email              TEXT,          -- the team's own public contact (Ekta info.contact)
+    facebook           TEXT,
+    instagram          TEXT,
+    twitter            TEXT,
+    snapchat           TEXT,
+    tiktok             TEXT,
+    ekta_org_id        TEXT UNIQUE,
+    ekta_first_season  TEXT,          -- first and last seasons the team is in Ekta
+    ekta_last_season   TEXT,
+    notes              TEXT,
     UNIQUE (name, circuit_id)
 );
 
--- A team in one season (Ekta: a TeamInstance). Comes from Ekta, or is implied by
--- the team appearing in that season's results.
+-- A team in one season, implied by the team appearing in that season's results.
+-- (Ekta's per-season team instances are compressed into the team for now.)
 CREATE TABLE team_season (
     id                 INTEGER PRIMARY KEY,
     team_id            INTEGER NOT NULL REFERENCES team(id),
     season             TEXT NOT NULL,          -- "2017-18"
     season_start_year  INTEGER NOT NULL,       -- 2017
     ekta_season        INTEGER GENERATED ALWAYS AS (season_start_year + 1) VIRTUAL,
-    name               TEXT,                   -- the team's name that season, if known
-    affiliation        TEXT,                   -- school as Ekta records it that season
-    ekta_oiid          TEXT UNIQUE,
-    source             TEXT NOT NULL,          -- 'ekta', 'results' or 'ekta+results'
     UNIQUE (team_id, season_start_year)
 );
 
@@ -127,6 +141,13 @@ CREATE TABLE competition (
     school_id    INTEGER REFERENCES school(id),   -- the university it's held at
     host         TEXT,                            -- the organization that puts it on
     city         TEXT,
+    website      TEXT,                            -- from Ekta, with the contact details below
+    email        TEXT,
+    facebook     TEXT,
+    instagram    TEXT,
+    twitter      TEXT,
+    snapchat     TEXT,
+    tiktok       TEXT,
     ekta_org_id  TEXT UNIQUE,
     notes        TEXT
 );
@@ -612,7 +633,7 @@ CREATE VIEW ekta_links AS
 SELECT * FROM (
     SELECT 'team' AS kind, t.name, ci.name AS circuits, t.ekta_org_id,
            (SELECT count(*) FROM performance p WHERE p.team_id = t.id) AS results_recorded,
-           (SELECT count(*) FROM team_season ts WHERE ts.team_id = t.id AND ts.ekta_oiid IS NOT NULL) AS ekta_seasons
+           t.ekta_first_season || coalesce(' to ' || nullif(t.ekta_last_season, t.ekta_first_season), '') AS ekta_seasons
     FROM team t JOIN circuit ci ON ci.id = t.circuit_id
     UNION ALL
     SELECT 'competition', c.name,
@@ -620,7 +641,8 @@ SELECT * FROM (
               JOIN circuit ci ON ci.id = cc.circuit_id WHERE cc.competition_id = c.id),
            c.ekta_org_id,
            (SELECT count(*) FROM performance p JOIN event e ON e.id = p.event_id WHERE e.competition_id = c.id),
-           (SELECT count(*) FROM event e WHERE e.competition_id = c.id AND e.ekta_oiid IS NOT NULL)
+           (SELECT min(e.season) || ' to ' || max(e.season) || ' (' || count(*) || ')'
+              FROM event e WHERE e.competition_id = c.id AND e.ekta_oiid IS NOT NULL)
     FROM competition c
 )
 ORDER BY ekta_org_id IS NOT NULL, kind, name;

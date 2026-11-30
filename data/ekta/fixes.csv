@@ -1,0 +1,11 @@
+action,target,field,value,notes
+set,68c754d5529532666c898251,date,2026-02-21,Fix Jeena invalid date
+merge,5fd7e3fa7eca200004fe85fb,,61846851a0dff00004af5811,Merge Anahat
+merge,5fd7e3cc7eca200004fe85f7,,632f77ec92e6b40004f15fcd,Merge Steel City Sapna
+merge,5fe2972058cadc0004cfa554,,6341ce3a17ed800004ab2f8d,Merge Raaga at UCR
+drop,6acefc886b11bf8bf42e978d,,,Drop ASA Feedback Round
+set,6a8a17355e9051fe32e24821,name,All-American Awaaz,Undo temporary ASA rename for 2026–27 season
+merge,652327cea80e6400023e8ee1,,5fe2972058cadc0004cfa553,Merge RAAG with Rutgers Raag
+drop,652327cea80e6400023e8ee2,,,Prefer RAAG over Rutgers Raag 2024
+drop,66ea089e3babe10002fb29b5,,,Prefer RAAG over Rutgers Raag 2025
+drop,68dbeecfe91e4c2534cd76bb,,,Prefer RAAG over Rutgers Raag 2026
