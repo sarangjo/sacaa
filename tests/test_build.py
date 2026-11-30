@@ -1,0 +1,213 @@
+"""End-to-end tests.
+
+Most tests build from a frozen copy of the data in tests/fixtures/data/, so editing
+data/ doesn't break them; test_live_data_builds checks the real data/.
+"""
+
+import shutil
+import sqlite3
+from pathlib import Path
+
+import pytest
+
+import sacaa.build as b
+
+FIXTURE = Path(__file__).parent / "fixtures" / "data"
+
+HEADER_ED = "competition,season,label,circuit_manager,designation,notes\n"
+
+
+@pytest.fixture
+def data(tmp_path, monkeypatch):
+    d = tmp_path / "data"
+    shutil.copytree(FIXTURE, d)
+    monkeypatch.setattr(b, "DATA", d)
+    return d
+
+
+def build(data: Path) -> sqlite3.Connection:
+    db_path = data.parent / "t.db"
+    b.build(db_path, data.parent / "report.md")
+    return sqlite3.connect(db_path)
+
+
+def one(db, sql):
+    return db.execute(sql).fetchone()[0]
+
+
+def test_live_data_builds(tmp_path):
+    """The real data/ builds with no errors (warnings are fine)."""
+    b.build(tmp_path / "t.db", tmp_path / "report.md")
+    db = sqlite3.connect(tmp_path / "t.db")
+    assert one(db, "SELECT count(*) FROM import_issue WHERE severity = 'error'") == 0
+
+
+def test_results_import(data):
+    db = build(data)
+    assert one(db, "SELECT count(*) FROM event") == 79
+    assert one(db, "SELECT count(*) FROM award") == 279
+    assert one(db, "SELECT count(*) FROM link") == 23
+    assert one(db, "SELECT count(*) FROM team") == 51
+    assert db.execute("SELECT season, ekta_season FROM event WHERE name = 'Anahat 2005-06'").fetchone() == ("2005-06", 2006)
+    assert one(db, "SELECT count(*) FROM team_season WHERE source = 'results'") > 0
+    assert one(db, "SELECT status FROM event WHERE name = 'All-American Awaaz 2019-20'") == "cancelled"
+    assert {r[0] for r in db.execute("SELECT placement_label FROM results WHERE competition = 'Anahat'"
+                                     " AND season = '2012-13' AND placement = 3")} == {"3rd (tie)"}
+    # Results that only existed as comments in the original spreadsheet.
+    assert db.execute("SELECT people, team FROM award_winners WHERE competition = 'All-American Awaaz' AND season = '2016-17'"
+                      " AND category = 'Outstanding Vocal Percussion'").fetchone() == ("Souvik Ghosh", "MIT Ohms")
+    # Two songs, two teams, no names: each team gets its own song.
+    assert db.execute("SELECT team, song_title FROM award_winners WHERE competition = 'Anahat' AND season = '2019-20'"
+                      " AND category LIKE '%Arrangement' ORDER BY team").fetchall() == [
+        ("CMU Saans", "Aaja Nachle/Please Don't Stop the Music"),
+        ("USC Asli Baat", "Isn't It Lovely/Is Pal Main Hoon")]
+
+
+def test_designations_per_event(data):
+    (data / "event_designations.csv").write_text(
+        HEADER_ED + "Anahat,2022,Non-Bid,ASA,Bid,bare year + label\nAnahat,2023-24,,ASA,Bid,\n"
+                    "A3,2018-19,,ASA,Championship,\nA3,2018-19,,ASA,Championship,\n")
+    db = build(data)
+    assert db.execute("SELECT designation FROM event_designations WHERE event = 'Anahat 2021-22 (Non-Bid)'").fetchone() == ("Bid",)
+    kinds = {r[0] for r in db.execute("SELECT kind FROM import_issue WHERE kind LIKE 'designation%'")}
+    assert kinds == {"designation_no_event", "designation_duplicate"}
+
+
+@pytest.mark.parametrize("rows, message", [
+    ("A3,2018-19,,ASA,Championship,\nA3,2018-19,,ASA,Bid,\n", "only one per manager"),
+    ("A3,2018-19,,ASA,Qualifier,\n", "has no designation 'Qualifier'"),
+    ("Anahatt,2018-19,,ASA,Bid,\n", "unknown competition 'Anahatt'"),
+    ("A3,18-19,,ASA,Bid,\n", "should look like 2016-17"),
+])
+def test_bad_designation_rows_stop_the_build(data, rows, message):
+    (data / "event_designations.csv").write_text(HEADER_ED + rows)
+    with pytest.raises(SystemExit, match=message):
+        build(data)
+    assert not (data.parent / "t.db.tmp").exists()          # failed builds clean up
+
+
+def test_renaming_a_competition(data):
+    comps = data / "competitions.csv"
+    comps.write_text(comps.read_text().replace("Jeena,Jeena,,", "Jeena,Jeena Nationals,,"))
+    with pytest.raises(SystemExit, match="unknown competition 'Jeena'"):
+        build(data)
+    # Keeping the old name as an alias means no other file needs to change.
+    comps.write_text(comps.read_text().replace("Jeena,Jeena Nationals,,", "Jeena,Jeena Nationals,Jeena,"))
+    db = build(data)
+    assert one(db, "SELECT count(*) FROM event WHERE name LIKE 'Jeena Nationals %'") == 6
+    # The earlier rename (A3 -> All-American Awaaz, alias A3) keeps its designations.
+    assert one(db, "SELECT count(*) FROM event_designations WHERE competition = 'All-American Awaaz'"
+                   " AND designation = 'Championship'") == 7
+
+
+def test_citations(data):
+    sources = data / "sources.csv"
+    sources.write_text(sources.read_text() + "anahat-2013-video,video,Anahat 2013 full show,https://youtu.be/anahat13,,,\n")
+    awards = data / "results" / "awards.csv"
+    row = "Jeena,2017-18,,Outstanding Male Solo,,Madhav Nandan,CWRU Dhamakapella,,,,,asa-xlsx Jeena!E2"
+    assert row in awards.read_text()
+    awards.write_text(awards.read_text().replace(row, row.replace(
+        ",,asa-xlsx Jeena!E2", ",anahat-2013-video 1:02:03; https://instagram.com/p/xyz,asa-xlsx Jeena!E2")))
+    db = build(data)
+    cites = db.execute("SELECT role, source_key, source_url, locator FROM citations"
+                       " WHERE fact = 'Jeena 2017-18: Outstanding Male Solo - CWRU Dhamakapella' ORDER BY citation_id").fetchall()
+    assert cites == [("primary", "anahat-2013-video", "https://youtu.be/anahat13", "1:02:03"),
+                     ("primary", None, "https://instagram.com/p/xyz", None),      # a bare URL becomes a source
+                     ("secondary", "asa-xlsx", None, "Jeena!E2")]
+    assert one(db, "SELECT primary_sources FROM award_winners WHERE competition = 'Jeena' AND season = '2017-18'"
+                   " AND category = 'Outstanding Male Solo'") == "anahat-2013-video 1:02:03; https://instagram.com/p/xyz"
+    # Every converted row still points back to its spreadsheet cell.
+    assert one(db, "SELECT count(*) FROM citation WHERE role = 'secondary'") == 79 + 206 + 279 + 23
+
+
+def test_unknown_source_key_stops_the_build(data):
+    events = data / "results" / "events.csv"
+    events.write_text(events.read_text().replace(",asa-xlsx Jeena!A2", ",asa-xlxs Jeena!A2", 1))
+    with pytest.raises(SystemExit, match="'asa-xlxs' is neither a key in data/sources.csv nor a URL"):
+        build(data)
+
+
+@pytest.mark.parametrize("file, find, replace, message", [
+    ("placements.csv", "Jeena,2017-18,,1,CWRU Dhamakapella", "Jeena,2017-18,,1,CWRU Dhamakapela", "unknown team 'CWRU Dhamakapela'"),
+    ("placements.csv", "Jeena,2017-18,,1,", "Jeena,2016-17,,1,", "isn't in data/results/events.csv"),
+    ("placements.csv", "Jeena,2017-18,,1,", "Jeena,2017-18,,first,", "placement should be a whole number"),
+    ("awards.csv", "Jeena,2017-18,,Outstanding Male Solo,", "Jeena,2017-18,,Best Male Solo,", "unknown award category"),
+    ("events.csv", "Jeena,2018-19,,", "Jeena,2017-18,,", "listed twice"),
+    ("events.csv", "Jeena,2017-18,,,,,held,", "Jeena,2017-18,,,,,postponed,", "status must be one of"),
+])
+def test_bad_results_rows_stop_the_build(data, file, find, replace, message):
+    path = data / "results" / file
+    text = path.read_text()
+    assert find in text
+    path.write_text(text.replace(find, replace, 1))
+    with pytest.raises(SystemExit, match=message):
+        build(data)
+
+
+# ---------------------------------------------------------------- Ekta snapshot
+
+EKTA_OIS = """oiid,organization_id,org_type,season,circuits,name,affiliation,city,state,country,founded_year,website,elevated,published,label_ids
+oi_hum25,org_hum,team,2025,aCappella,Hum A Cappella,UT Austin,,,,,,,1,
+oi_dha1,org_dha1,team,2026,aCappella,Dhamakapella,CWRU,,,,,,,1,
+oi_dha2,org_dha2,team,2026,aCappella,Dhamakapella,Case Western,,,,,,,1,
+oi_new,org_new,team,2027,aCappella,Brand New Gaana,,,,,,,,1,
+oi_rawu,org_rawu,team,2027,raas,UW Awaaz,UW,,,,,,,1,
+oi_swa,org_swaram,team,2027,aCappella,Texas Swaram,Texas A&M,,,,,,,1,
+oi_aaa17,org_aaa,competition,2017,aCappella,All-American Awaaz,,,,,,,1,1,
+oi_aaa18,org_aaa,competition,2018,aCappella,All-American Awaaz,,,,,,,,1,
+oi_aaa27,org_aaa,competition,2027,aCappella,All-American Awaaz,,,,,,,1,1,
+oi_ana23,org_ana,competition,2023,aCappella,Anahat,,,,,,,,1,
+oi_ana27,org_ana,competition,2027,aCappella,Anahat,,,,,,,,1,lab_bid;lab_wild
+oi_meh27,org_meh,competition,2027,aCappella;bollywood,Mehfil@UCSB,,,,,,,,1,
+oi_jee27,org_jee,competition,2027,aCappella,Jeena A Cappella,,,,,,,,1,
+oi_raas,org_raas,competition,2027,raas,Raas All-Stars,,,,,,,1,1,
+oi_bad,org_bad,team,2027,kpop,Mystery Team,,,,,,,,1,
+"""
+EKTA_LABELS = """label_id,owner_ciid,circuit,name,description
+lab_bid,oi_aaa27,aCappella,Bid,
+lab_wild,oi_aaa27,aCappella,Wildcard,
+"""
+
+
+def test_ekta_snapshot(data):
+    (data / "ekta").mkdir()
+    (data / "ekta" / "org_instances.csv").write_text(EKTA_OIS)
+    (data / "ekta" / "labels.csv").write_text(EKTA_LABELS)
+    teams = data / "teams.csv"
+    teams.write_text(teams.read_text().replace("TAMU Swaram,TAMU,Swaram; Swaram A Cappella,",
+                                               "TAMU Swaram,TAMU,Swaram; Swaram A Cappella,org_swaram"))
+    comps = data / "competitions.csv"
+    comps.write_text(comps.read_text().replace("ASA national championship,", "ASA national championship,org_aaa"))
+    db = build(data)
+    q = lambda sql: db.execute(sql).fetchall()  # noqa: E731
+
+    # Matched by an alias, by a pinned id; ambiguous matches are left alone and flagged.
+    assert one(db, "SELECT ekta_org_id FROM team WHERE name = 'UT Hum'") == "org_hum"
+    assert one(db, "SELECT ekta_org_id FROM team WHERE name = 'TAMU Swaram'") == "org_swaram"
+    assert one(db, "SELECT ekta_org_id FROM team WHERE name = 'CWRU Dhamakapella'") is None
+    # Ekta-only teams are created, never reusing a SACAA name or alias in the same circuit.
+    assert {r[0] for r in q("SELECT name FROM team WHERE ekta_org_id IN ('org_dha1', 'org_dha2')")} == {
+        "Dhamakapella (2)", "Dhamakapella (3)"}
+    assert q("SELECT c.name FROM team t JOIN circuit c ON c.id = t.circuit_id WHERE t.ekta_org_id = 'org_rawu'") == [("Raas",)]
+    # Seasons line up (Ekta 2025 = 2024-25) and keep Ekta's name/affiliation for that season.
+    assert q("SELECT season, name, affiliation, source FROM team_season WHERE ekta_oiid = 'oi_hum25'") == [
+        ("2024-25", "Hum A Cappella", "UT Austin", "ekta")]
+    # Competitions: spreadsheet events get linked, new seasons are created, circuits merged.
+    assert one(db, "SELECT ekta_oiid FROM event WHERE name = 'Anahat 2022-23'") == "oi_ana23"
+    assert one(db, "SELECT ekta_oiid FROM event WHERE name = 'All-American Awaaz 2026-27'") == "oi_aaa27"
+    assert {r[0] for r in q("SELECT ci.name FROM competition_circuit cc JOIN circuit ci ON ci.id = cc.circuit_id"
+                            " JOIN competition c ON c.id = cc.competition_id WHERE c.name = 'Mehfil@UCSB'")} == {
+        "A Cappella", "Fusion"}
+    # Elevated -> ASA Championship; labels owned by the elevated competition -> ASA designations.
+    assert q("SELECT designation, data_ref FROM event_designations WHERE event = 'All-American Awaaz 2026-27'") == [
+        ("Championship", "ekta oi_aaa27 (elevated)")]
+    assert q("SELECT designation FROM event_designations WHERE event = 'Anahat 2026-27'") == [("Bid",)]
+
+    issues = {(k, r) for k, r in q("SELECT kind, data_ref FROM import_issue WHERE kind LIKE 'ekta%'")}
+    assert ("ekta_ambiguous", "data/teams.csv") in issues
+    assert ("ekta_elevated_mismatch", "ekta oi_aaa18") in issues     # CSV says championship, Ekta doesn't
+    assert ("ekta_elevated_no_manager", "ekta oi_raas") in issues    # nobody manages raas yet
+    assert ("ekta_label_unknown", "ekta label lab_wild") in issues
+    assert ("ekta_unknown_circuit", "data/ekta/org_instances.csv line 16") in issues
+    hint = one(db, "SELECT message FROM import_issue WHERE kind = 'ekta_unmatched' AND message LIKE 'Jeena %'")
+    assert "Jeena A Cappella (org_jee)" in hint
