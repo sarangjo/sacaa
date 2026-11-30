@@ -76,8 +76,9 @@ A **primary source** is where a fact was originally published: the competition's
 
 ### Reference data: `data/*.csv`
 
-- **`teams.csv`** has one row per team, with every other spelling of its name in `aliases` (separated by `;`). To rename a team, change `name` and add the old name to `aliases`; no results need to change. The optional `ekta_org_id` column pins a match to Ekta.
-- **`competitions.csv`** has one row per competition, with its circuit(s) (several separated by `;`) and any other names in `aliases`. To rename a competition, change `name` and add the old name to `aliases`. The `sheet` column is only used by the one-off spreadsheet conversion. The optional `ekta_org_id` column pins a match to Ekta.
+- **`schools.csv`** lists the schools (universities) by `short_name` (TAMU, UCLA, ...), with an optional full `name`. Both `teams.csv` and `competitions.csv` refer to schools by short name, and both point to the same school record, so a school is the same wherever it appears. A school that isn't listed here stops the build.
+- **`teams.csv`** has one row per team, with its `school` and every other spelling of its name in `aliases` (separated by `;`). To rename a team, change `name` and add the old name to `aliases`; no results need to change. The optional `ekta_org_id` column pins a match to Ekta.
+- **`competitions.csv`** has one row per competition: its circuit(s) (several separated by `;`), the `school` it's held at, the `host` organization that puts it on (optional), and any other names in `aliases`. To rename a competition, change `name` and add the old name to `aliases`. The `sheet` column is only used by the one-off spreadsheet conversion. The optional `ekta_org_id` column pins a match to Ekta.
 - **`award_categories.csv`** lists the award categories, each `individual` or `team`.
 - **`circuits.csv`** lists the circuits, with each one's Ekta `CircuitType` value in `ekta_circuit`.
 - **`circuit_managers.csv`** records which organization managed which circuit, and when. It has one row per manager per circuit per term:

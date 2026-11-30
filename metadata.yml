@@ -29,6 +29,11 @@ databases:
         description: Every citation of a source, with the fact it backs. role 'primary' = original source; 'secondary' = a compilation such as the original ASA spreadsheet.
       source:
         description: Sources of information. Curated in data/sources.csv; URLs cited directly in data files are added automatically.
+      school:
+        label_column: short_name
+        description: Schools (universities), shared by teams and competitions. Curated in data/schools.csv.
+      competition:
+        description: Competitions, with the school they're held at and the organization that hosts them. Curated in data/competitions.csv.
       import_issue:
         description: Data-quality warnings from the last build, each pointing at the file and line to fix.
       team_alias:

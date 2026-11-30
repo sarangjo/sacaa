@@ -83,6 +83,7 @@ class Ctx:
     competition_keys: dict[str, str] = field(default_factory=dict)   # name/alias key -> competition name
     competition_aliases: dict[int, list[str]] = field(default_factory=dict)
     source_by_key: dict[str, int] = field(default_factory=dict)     # casefolded key -> source id
+    school_by_key: dict[str, int] = field(default_factory=dict)     # short name key -> school id
     source_by_url: dict[str, int] = field(default_factory=dict)
     circuit_by_ekta: dict[str, int] = field(default_factory=dict)
     ekta_override: dict[tuple[str, int], str] = field(default_factory=dict)  # ('team'|'competition', id) -> org id / 'none'
@@ -202,13 +203,18 @@ def seed(ctx: Ctx):
     seed_circuit_managers(ctx)
     seed_designations(ctx)
 
+    for n, row in enumerate(read_csv("schools.csv"), start=2):
+        if not row["short_name"]:
+            raise SystemExit(f"data/schools.csv line {n}: short_name is blank")
+        if key(row["short_name"]) in ctx.school_by_key:
+            raise SystemExit(f"data/schools.csv line {n}: school {row['short_name']!r} is listed twice")
+        ctx.school_by_key[key(row["short_name"])] = db.execute(
+            "INSERT INTO school (short_name, name, notes) VALUES (?, ?, ?)",
+            (row["short_name"], row["name"] or None, row["notes"] or None)).lastrowid
+
     a_cappella = ctx.circuit_by_name[A_CAPPELLA]
-    for row in read_csv("teams.csv"):
-        school_id = None
-        if row["school"]:
-            db.execute("INSERT OR IGNORE INTO school (short_name) VALUES (?)", (row["school"],))
-            school_id = db.execute(
-                "SELECT id FROM school WHERE short_name = ?", (row["school"],)).fetchone()[0]
+    for n, row in enumerate(read_csv("teams.csv"), start=2):
+        school_id = school_for(ctx, row["school"], f"data/teams.csv line {n}")
         team_id = db.execute(
             "INSERT INTO team (name, circuit_id, school_id) VALUES (?, ?, ?)",
             (row["name"], a_cappella, school_id),
@@ -231,6 +237,15 @@ def seed(ctx: Ctx):
             "INSERT INTO award_category (name, kind, description) VALUES (?, ?, ?)",
             (row["name"], row["kind"], row["description"] or None)).lastrowid
         ctx.category_kind[row["name"]] = row["kind"]
+
+
+def school_for(ctx: Ctx, short_name: str, where: str) -> int | None:
+    """Look up a school in data/schools.csv by its short name (blank = none)."""
+    if not short_name:
+        return None
+    if (school_id := ctx.school_by_key.get(key(short_name))) is None:
+        raise SystemExit(f"{where}: unknown school {short_name!r}; add it to data/schools.csv")
+    return school_id
 
 
 def seed_sources(ctx: Ctx):
@@ -451,7 +466,7 @@ def assign_designations(ctx: Ctx):
 
 
 def add_competition(ctx: Ctx, name: str, circuits: str, notes: str | None, where: str,
-                    ekta_org_id: str = "", aliases: str = "") -> int:
+                    ekta_org_id: str = "", aliases: str = "", school: str = "", host: str = "") -> int:
     """circuits: one circuit name, or several separated by ';'. aliases: other names
     (e.g. a former name) that other files may use for this competition, ';'-separated."""
     names = [c.strip() for c in circuits.split(";") if c.strip()]
@@ -465,7 +480,8 @@ def add_competition(ctx: Ctx, name: str, circuits: str, notes: str | None, where
         if key(n) in ctx.competition_keys:
             raise SystemExit(f"{where}: {n!r} is already a name or alias of {ctx.competition_keys[key(n)]!r}")
     comp_id = ctx.db.execute(
-        "INSERT INTO competition (name, notes) VALUES (?, ?)", (name, notes or None)).lastrowid
+        "INSERT INTO competition (name, school_id, host, notes) VALUES (?, ?, ?, ?)",
+        (name, school_for(ctx, school, where), host or None, notes or None)).lastrowid
     circuit_ids = tuple(dict.fromkeys(ctx.circuit_by_name[c] for c in names))
     for c in circuit_ids:
         ctx.db.execute("INSERT INTO competition_circuit VALUES (?, ?)", (comp_id, c))
@@ -581,7 +597,8 @@ def setup(db: sqlite3.Connection) -> Ctx:
     seed(ctx)
     for n, row in enumerate(read_csv("competitions.csv"), start=2):
         add_competition(ctx, row["name"], row["circuit"], row["notes"], f"data/competitions.csv line {n}",
-                        row.get("ekta_org_id", ""), row.get("aliases", ""))
+                        row.get("ekta_org_id", ""), row.get("aliases", ""),
+                        row.get("school", ""), row.get("host", ""))
     return ctx
 
 

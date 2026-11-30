@@ -249,3 +249,24 @@ def test_bad_whole_team_rows(data, replacement, message):
     awards.write_text(awards.read_text().replace("Gathe Raho,2013-14,,Outstanding Male Solo,,,CMU Deewane,,", replacement))
     with pytest.raises(SystemExit, match=message):
         build(data)
+
+
+def test_competition_school_and_host(data):
+    comps = data / "competitions.csv"
+    comps.write_text(comps.read_text().replace("Anahat,Anahat,,A Cappella,,,", "Anahat,Anahat,,A Cappella,UC Berkeley,Indus,"))
+    db = build(data)
+    # The competition and the team share one school record.
+    assert db.execute("SELECT c.host, c.school_id = t.school_id FROM competition c, team t"
+                      " WHERE c.name = 'Anahat' AND t.name = 'UCB Dil Se'").fetchone() == ("Indus", 1)
+
+
+@pytest.mark.parametrize("file, find, replace", [
+    ("competitions.csv", "Anahat,Anahat,,A Cappella,,,", "Anahat,Anahat,,A Cappella,Berkeley,,"),
+    ("teams.csv", "BU Suno,BU,", "BU Suno,Boston U,"),
+])
+def test_unknown_school_stops_the_build(data, file, find, replace):
+    path = data / file
+    assert find in path.read_text()
+    path.write_text(path.read_text().replace(find, replace, 1))
+    with pytest.raises(SystemExit, match="unknown school .*add it to data/schools.csv"):
+        build(data)

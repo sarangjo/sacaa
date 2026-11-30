@@ -71,10 +71,13 @@ CREATE TABLE designation (
 CREATE UNIQUE INDEX one_elevated_designation_per_manager
     ON designation(circuit_manager_id) WHERE elevated = 1;
 
+-- Teams and competitions both point here, so a school is the same record
+-- wherever it appears. Curated in data/schools.csv.
 CREATE TABLE school (
     id          INTEGER PRIMARY KEY,
-    short_name  TEXT NOT NULL UNIQUE,   -- as used in team names: TAMU, UCLA, ...
-    name        TEXT                    -- full name, to be filled in
+    short_name  TEXT NOT NULL UNIQUE,   -- as used in data files and team names: TAMU, UCLA, ...
+    name        TEXT,                   -- full name
+    notes       TEXT
 );
 
 -- A team's lasting identity (Ekta: an Organization with team instances).
@@ -114,7 +117,8 @@ CREATE TABLE team_alias (
 CREATE TABLE competition (
     id           INTEGER PRIMARY KEY,
     name         TEXT NOT NULL UNIQUE,
-    host         TEXT,
+    school_id    INTEGER REFERENCES school(id),   -- the university it's held at
+    host         TEXT,                            -- the organization that puts it on
     city         TEXT,
     ekta_org_id  TEXT UNIQUE,
     notes        TEXT

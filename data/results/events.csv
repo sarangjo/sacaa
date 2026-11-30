@@ -1,10 +1,13 @@
 competition,season,label,date,location,status,video_url,notes,source,secondary_source
-Jeena,2017-18,,,,held,https://www.youtube.com/watch?v=k7jCFx5c8BM,,,asa-xlsx Jeena!A2
-Jeena,2018-19,,,,held,https://www.youtube.com/watch?v=nCarY-N8vWs,,,asa-xlsx Jeena!A3
-Jeena,2019-20,,,,held,https://www.youtube.com/watch?v=rD2GQ5mLFuI,,,asa-xlsx Jeena!A4
-Jeena,2020-21,,,,held,https://youtu.be/uodD5kVVFBU,,,asa-xlsx Jeena!A5
-Jeena,2021-22,,,,held,,,,asa-xlsx Jeena!A6
-Jeena,2022-23,,,,held,,,,asa-xlsx Jeena!A7
+Jeena,2017-18,,2017-11-11,"Hogg Memorial Auditorium, 2300 Whitis Ave, Austin, TX 78705",held,https://www.youtube.com/watch?v=k7jCFx5c8BM,,https://www.facebook.com/events/252431298617543/,asa-xlsx Jeena!A2
+Jeena,2018-19,,2018-11-10,"Hogg Memorial Auditorium, 2300 Whitis Ave, Austin, TX 78705",held,https://www.youtube.com/watch?v=nCarY-N8vWs,,https://www.facebook.com/events/2127236187489964/,asa-xlsx Jeena!A3
+Jeena,2019-20,,2019-11-16,"Hogg Memorial Auditorium, 2300 Whitis Ave, Austin, TX 78705",held,https://www.youtube.com/watch?v=rD2GQ5mLFuI,,https://www.facebook.com/events/472536296940967/,asa-xlsx Jeena!A4
+Jeena,2020-21,,2021-02-27,,held,https://youtu.be/uodD5kVVFBU,,,asa-xlsx Jeena!A5
+Jeena,2021-22,,2022-02-05,"WCP Auditorium, 2201 Speedway, Austin, TX 78712",held,https://www.youtube.com/watch?v=KELY2TfMZDA,,https://www.instagram.com/p/CXZ1BakFozX/,asa-xlsx Jeena!A6
+Jeena,2022-23,,2023-01-21,"Union Theater, 2308 Whitis Ave, Austin, TX 78712",held,,,https://liberalarts.utexas.edu/southasia/events/texas-isa-presents-jeena-2023,asa-xlsx Jeena!A7
+Jeena,2023-24,,,,held,,,,
+Jeena,2024-25,,,,held,,,,
+Jeena,2025-26,,,,held,,,,
 Anahat,2005-06,,,,held,,,,asa-xlsx Anahat!A2
 Anahat,2006-07,,,,held,,,,asa-xlsx Anahat!A3
 Anahat,2007-08,,,,held,,,,asa-xlsx Anahat!A4
@@ -70,7 +73,7 @@ Awaazein,2022-23,,,,held,,,,asa-xlsx Awaazein!A9
 Yaadein,2014-15,,,,held,,,,asa-xlsx Yaadein!A2
 Yaadein,2015-16,,,,held,,,,asa-xlsx Yaadein!A3
 Yaadein,2016-17,,,,held,,,,asa-xlsx Yaadein!A4
-Yaadein,2017-18,,,,held,https://www.facebook.com/desiacappella/videos/1107891012699970/,,,asa-xlsx Yaadein!A5
+Yaadein,2017-18,,2018-04-07,,held,https://www.facebook.com/desiacappella/videos/1107891012699970/,,,asa-xlsx Yaadein!A5
 A3,2016-17,,,"New York, NY",held,https://www.youtube.com/watch?v=APzYVfk-KdM,,,asa-xlsx A3!A2
 A3,2017-18,,,"Chicago, IL",held,https://www.youtube.com/watch?v=Q-QLPQd1Xc4,,,asa-xlsx A3!A3
 A3,2018-19,,,"Washington, DC",held,https://www.youtube.com/playlist?list=PLYRoJKGkHl_Cfhky0Y_9Ac3iHGvpXdxPe,,,asa-xlsx A3!A4
