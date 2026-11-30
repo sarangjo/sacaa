@@ -69,7 +69,7 @@ Everything under `data/` is the source of truth; edit those files (in a text edi
 
 Each file identifies an event by `competition` and `season`: one event per competition per season. `season` is written `2016-17`, or as a bare year read as the spring of a season (`2017` means 2016-17). What kind of event it was (e.g. a non-bid edition) is a designation, recorded in `event_designations.csv` or by an Ekta label.
 
-Every row has two citation columns (see [Sources](#sources)): `source` for the primary source and `secondary_source` for a compilation it was taken from.
+Every row has two citation columns (see [Sources](#sources)): `source` for the primary source and `secondary_source` for a compilation it was taken from. `links.csv` has only `secondary_source`: a link's URL is its own source.
 
 - **`events.csv`**: one row per event. An event used in the other files must be listed here or exist in Ekta: if Ekta has the competition's season, placements, awards and links attach to it with no row needed here. Add a row when the event isn't in Ekta, or to record something Ekta doesn't have (it fills in only what you leave blank). Columns: `date` (written `YYYY-MM-DD`, e.g. `2016-11-19`; a date outside the season gets a warning), `location` (where it was held; blank for a virtual event), `format` (`in-person`, `virtual` or `hybrid`; blank if unknown, matching Ekta's competition types), `status` (`held` or `cancelled`), `video_url` (full show or playlist), `notes`.
 - **`placements.csv`**: one row per placing team, with `placement` as a number. Two teams with the same placement are a tie.
@@ -121,7 +121,7 @@ A **primary source** is where a fact was originally published: the competition's
 ### Generated
 
 - **`sacaa.db`**: the database, rebuilt on every run.
-- **`reports/data_report.md`**: data-quality warnings, each pointing at the file and line to fix (also available as the `import_issue` table), how many records cite a primary source, and the events with no results or no awards.
+- **`reports/data_report.md`**: data-quality warnings, each pointing at the file and line to fix (also available as the `import_issue` table), how many records cite a primary source, and the events with no results, no awards or no date.
 
 ### Other
 

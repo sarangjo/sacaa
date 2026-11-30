@@ -10,6 +10,10 @@ drop,652327cea80e6400023e8ee2,,,Prefer RAAG over Rutgers Raag 2024
 drop,66ea089e3babe10002fb29b5,,,Prefer RAAG over Rutgers Raag 2025
 drop,68dbeecfe91e4c2534cd76bb,,,Prefer RAAG over Rutgers Raag 2026
 set,68f7f35c62d5edeeb8505d42,affiliation,Northeastern University,Fix university typo
-drop,690274b272deaeb38ac122b3,,,Drop useless "Raor" team
-drop,68d59ddcd49fa901914a409c,,,Drop useless "Scram" team
-drop,688a477b3ca32900029219f8,,,Drop useless "On a Side Note" team
+drop,690274b272deaeb38ac122b3,,,"Drop useless ""Raor"" team"
+drop,68d59ddcd49fa901914a409c,,,"Drop useless ""Scram"" team"
+drop,688a477b3ca32900029219f8,,,"Drop useless ""On a Side Note"" team"
+drop,66ea09313babe10002fb29c3,,,Alankara was not hosted in 2025
+drop,66ea09313babe10002fb29bc,,,Anahat didn't happen 2024-25
+drop,66ea09313babe10002fb29be,,,Sangeet Saagar didn't happen 2024-25
+drop,650d11d153778600021f5add,,,Steel City Sapna didn't happen 2023-24

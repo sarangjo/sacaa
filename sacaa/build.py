@@ -575,7 +575,7 @@ def write_report(db: sqlite3.Connection, path: Path):
             "How many records cite a primary source (the `source` column of the data files).", "",
             "| Records | Total | With a primary source |", "|---|---|---|"]
     for entity, label, table in (("event", "Events", "event"), ("performance", "Placements", "performance"),
-                                 ("award", "Awards", "award"), ("link", "Links", "link"),
+                                 ("award", "Awards", "award"),
                                  ("event_designation", "Designations", "event_designation")):
         where = " WHERE placement IS NOT NULL" if table == "performance" else ""
         total = q(f"SELECT count(*) FROM {table}{where}")[0][0]
@@ -587,6 +587,13 @@ def write_report(db: sqlite3.Connection, path: Path):
         "SELECT name FROM event e WHERE status = 'held' AND NOT EXISTS"
         " (SELECT 1 FROM performance p WHERE p.event_id = e.id)"
         " AND NOT EXISTS (SELECT 1 FROM award a WHERE a.event_id = e.id) ORDER BY name")] or ["- (none)"]
+    out += ["", "## Events with no date", "",
+            "After combining data/results/events.csv and Ekta. Add the date to events.csv (a new row if "
+            "the event only comes from Ekta), or correct it in Ekta or data/ekta/fixes.csv.", ""]
+    out += [f"- {n}" + (" (cancelled)" if st == "cancelled" else "")
+            + (f" — `{ref}`" if ref.startswith("data/") else " — Ekta only" if ref.startswith("ekta") else "")
+            for n, st, ref in q("SELECT name, status, coalesce(data_ref, '') FROM event WHERE date IS NULL"
+                                " ORDER BY name")] or ["- (none)"]
     out += ["", "## Events with placements but no awards", "",
             "(Events with no awards and no placements are listed above.)", ""]
     out += [f"- {n}" for n, in q(

@@ -11,8 +11,9 @@ create a new team.
 - awards.csv      one row per award winner: category, people (';'-separated), team, song
 - links.csv       extra videos and pages: alternates, parts, livestreams, event pages
 
-Every file has a `source` column (the primary source) and a `secondary_source`
-column (a compilation the row was taken from); see build.cite for the format.
+Every file has a `secondary_source` column (a compilation the row was taken from)
+and, except links.csv, a `source` column (the primary source); a link's URL is its
+own source. See build.cite for the format.
 """
 
 from __future__ import annotations

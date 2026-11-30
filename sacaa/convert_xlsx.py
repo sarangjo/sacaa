@@ -27,8 +27,7 @@ FILES = {
                        "source", "secondary_source"],
     "awards.csv": ["competition", "season", "category", "award_as_printed", "people", "team",
                    "whole_team", "song", "video_url", "notes", "source", "secondary_source"],
-    "links.csv": ["competition", "season", "team", "kind", "url", "notes", "source",
-                  "secondary_source"],
+    "links.csv": ["competition", "season", "team", "kind", "url", "notes", "secondary_source"],
 }
 SPREADSHEET_KEY = "asa-xlsx"   # its entry in data/sources.csv
 EVENT_ORDER = "c.id, e.season_start_year, e.id"
@@ -70,7 +69,7 @@ def convert(xlsx: Path, out: Path, force: bool = False) -> sqlite3.Connection:
             " WHERE ap.award_id = ? ORDER BY ap.rowid", (award_id,)))
         awards.append([c, s, cat, printed if printed != cat else "", people, v(t), "", v(song), v(url),
                        v(notes), *origin(ref)])
-    links = [[c, s, v(t), kind, url, v(notes), *origin(ref)]
+    links = [[c, s, v(t), kind, url, v(notes), origin(ref)[1]]
              for c, s, t, kind, url, notes, ref in db.execute(
                  f"SELECT {key_cols}, t.name, l.kind, l.url, l.notes, l.data_ref FROM link l"
                  " JOIN event e ON e.id = l.event_id JOIN competition c ON c.id = e.competition_id"
