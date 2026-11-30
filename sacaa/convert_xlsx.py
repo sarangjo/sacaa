@@ -21,17 +21,17 @@ from . import build, xlsx_legacy
 DEFAULT_XLSX = build.ROOT / "ASA Competition Results.xlsx"
 # Every row cites the spreadsheet as its secondary source; primary sources ('source') start blank.
 FILES = {
-    "events.csv": ["competition", "season", "label", "date", "location", "format", "status", "video_url",
+    "events.csv": ["competition", "season", "date", "location", "format", "status", "video_url",
                    "notes", "source", "secondary_source"],
-    "placements.csv": ["competition", "season", "label", "placement", "team", "video_url", "notes",
+    "placements.csv": ["competition", "season", "placement", "team", "video_url", "notes",
                        "source", "secondary_source"],
-    "awards.csv": ["competition", "season", "label", "category", "award_as_printed", "people", "team",
+    "awards.csv": ["competition", "season", "category", "award_as_printed", "people", "team",
                    "whole_team", "song", "video_url", "notes", "source", "secondary_source"],
-    "links.csv": ["competition", "season", "label", "team", "kind", "url", "notes", "source",
+    "links.csv": ["competition", "season", "team", "kind", "url", "notes", "source",
                   "secondary_source"],
 }
 SPREADSHEET_KEY = "asa-xlsx"   # its entry in data/sources.csv
-EVENT_ORDER = "c.id, e.season_start_year, coalesce(e.label, ''), e.id"
+EVENT_ORDER = "c.id, e.season_start_year, e.id"
 
 
 def convert(xlsx: Path, out: Path, force: bool = False) -> sqlite3.Connection:
@@ -47,20 +47,20 @@ def convert(xlsx: Path, out: Path, force: bool = False) -> sqlite3.Connection:
     # (primary source, secondary source) for a row taken from spreadsheet cell `ref`
     origin = lambda ref: ["", f"{SPREADSHEET_KEY} {ref}" if ref else ""]  # noqa: E731
     v = lambda x: "" if x is None else x  # noqa: E731
-    key_cols = "c.name, e.season, e.label"
+    key_cols = "c.name, e.season"
 
-    events = [[c, s, v(lab), v(d), v(loc), "", st, v(url), v(notes), *origin(ref)]
-              for c, s, lab, d, loc, st, url, notes, ref in db.execute(
+    events = [[c, s, v(d), v(loc), "", st, v(url), v(notes), *origin(ref)]
+              for c, s, d, loc, st, url, notes, ref in db.execute(
                   f"SELECT {key_cols}, e.date, e.location, e.status, e.video_url, e.notes, e.data_ref"
                   f" FROM event e JOIN competition c ON c.id = e.competition_id ORDER BY {EVENT_ORDER}")]
-    placements = [[c, s, v(lab), p, t, v(url), v(notes), *origin(ref)]
-                  for c, s, lab, p, t, url, notes, ref in db.execute(
+    placements = [[c, s, p, t, v(url), v(notes), *origin(ref)]
+                  for c, s, p, t, url, notes, ref in db.execute(
                       f"SELECT {key_cols}, p.placement, t.name, p.video_url, p.notes, p.data_ref"
                       " FROM performance p JOIN event e ON e.id = p.event_id"
                       " JOIN competition c ON c.id = e.competition_id JOIN team t ON t.id = p.team_id"
                       f" WHERE p.placement IS NOT NULL ORDER BY {EVENT_ORDER}, p.placement, p.id")]
     awards = []
-    for award_id, c, s, lab, cat, printed, t, song, url, notes, ref in db.execute(
+    for award_id, c, s, cat, printed, t, song, url, notes, ref in db.execute(
             f"SELECT a.id, {key_cols}, ac.name, a.label, t.name, a.song_title, a.video_url, a.notes, a.data_ref"
             " FROM award a JOIN event e ON e.id = a.event_id JOIN competition c ON c.id = e.competition_id"
             " JOIN award_category ac ON ac.id = a.category_id LEFT JOIN team t ON t.id = a.team_id"
@@ -68,10 +68,10 @@ def convert(xlsx: Path, out: Path, force: bool = False) -> sqlite3.Connection:
         people = "; ".join(n for n, in db.execute(
             "SELECT p.name FROM award_person ap JOIN person p ON p.id = ap.person_id"
             " WHERE ap.award_id = ? ORDER BY ap.rowid", (award_id,)))
-        awards.append([c, s, v(lab), cat, printed if printed != cat else "", people, v(t), "", v(song), v(url),
+        awards.append([c, s, cat, printed if printed != cat else "", people, v(t), "", v(song), v(url),
                        v(notes), *origin(ref)])
-    links = [[c, s, v(lab), v(t), kind, url, v(notes), *origin(ref)]
-             for c, s, lab, t, kind, url, notes, ref in db.execute(
+    links = [[c, s, v(t), kind, url, v(notes), *origin(ref)]
+             for c, s, t, kind, url, notes, ref in db.execute(
                  f"SELECT {key_cols}, t.name, l.kind, l.url, l.notes, l.data_ref FROM link l"
                  " JOIN event e ON e.id = l.event_id JOIN competition c ON c.id = e.competition_id"
                  f" LEFT JOIN team t ON t.id = l.team_id ORDER BY {EVENT_ORDER}, l.id")]

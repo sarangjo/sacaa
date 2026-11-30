@@ -1,49 +1,70 @@
-short_name,name,city,state,latitude,longitude,notes
-BU,Boston University,Boston,MA,42.3505,-71.1054,
-CMU,Carnegie Mellon University,Pittsburgh,PA,40.4433,-79.9436,
-Cornell,Cornell University,Ithaca,NY,42.4534,-76.4735,
-CWRU,Case Western Reserve University,Cleveland,OH,41.5043,-81.6084,
-Drexel,Drexel University,Philadelphia,PA,39.9566,-75.1899,
-Emory,Emory University,Atlanta,GA,33.7925,-84.324,
-GT,Georgia Institute of Technology,Atlanta,GA,33.7756,-84.3963,
-Iowa,University of Iowa,Iowa City,IA,41.6627,-91.5549,
-JHU,Johns Hopkins University,Baltimore,MD,39.3299,-76.6205,
-LUC,Loyola University Chicago,Chicago,IL,41.9995,-87.6578,
-Minnesota,University of Minnesota,Minneapolis,MN,44.974,-93.2277,
-MIT,Massachusetts Institute of Technology,Cambridge,MA,42.3601,-71.0942,
-MSU,Michigan State University,East Lansing,MI,42.7018,-84.4822,
-NCSU,North Carolina State University,Raleigh,NC,35.7847,-78.6821,
-Northwestern,Northwestern University,Evanston,IL,42.0565,-87.6753,
-OSU,Ohio State University,Columbus,OH,40.0067,-83.0305,
-Penn State,Pennsylvania State University,University Park,PA,40.7982,-77.8599,
-Pitt,University of Pittsburgh,Pittsburgh,PA,40.4444,-79.9608,
-Purdue,Purdue University,West Lafayette,IN,40.4237,-86.9212,
-Rice,Rice University,Houston,TX,29.7174,-95.4018,
-RPI,Rensselaer Polytechnic Institute,Troy,NY,42.7298,-73.6789,
-Rutgers,Rutgers University,New Brunswick,NJ,40.5008,-74.4474,
-SLU,Saint Louis University,St. Louis,MO,38.6365,-90.2339,
-Stanford,Stanford University,Stanford,CA,37.4275,-122.1697,
-TAMU,Texas A&M University,College Station,TX,30.6187,-96.3365,
-UC,University of Cincinnati,Cincinnati,OH,39.1329,-84.515,
-UC Berkeley,"University of California, Berkeley",Berkeley,CA,37.8719,-122.2585,
-UC Davis,"University of California, Davis",Davis,CA,38.5382,-121.7617,
-UCI,"University of California, Irvine",Irvine,CA,33.6405,-117.8443,
-UCLA,"University of California, Los Angeles",Los Angeles,CA,34.0689,-118.4452,
-UConn,University of Connecticut,Storrs,CT,41.8077,-72.254,
-UCSB,"University of California, Santa Barbara",Santa Barbara,CA,34.414,-119.8489,
-UCSC,"University of California, Santa Cruz",Santa Cruz,CA,36.9914,-122.0609,
-UCSD,"University of California, San Diego",La Jolla,CA,32.8801,-117.234,
-UGA,University of Georgia,Athens,GA,33.948,-83.3773,
-UH,University of Houston,Houston,TX,29.7199,-95.3422,
-UIUC,University of Illinois Urbana-Champaign,Urbana,IL,40.102,-88.2272,
-UMass,University of Massachusetts Amherst,Amherst,MA,42.3868,-72.5301,
-UMD,"University of Maryland, College Park",College Park,MD,38.9869,-76.9426,
-UMiami,University of Miami,Coral Gables,FL,25.7215,-80.2793,
-UMich,University of Michigan,Ann Arbor,MI,42.278,-83.7382,
-USC,University of Southern California,Los Angeles,CA,34.0224,-118.2851,
-UT,University of Texas at Austin,Austin,TX,30.2849,-97.7341,
-UTD,University of Texas at Dallas,Richardson,TX,32.9857,-96.7502,
-UVA,University of Virginia,Charlottesville,VA,38.0336,-78.508,
-UW,University of Washington,Seattle,WA,47.6553,-122.3035,
-VU,Vanderbilt University,Nashville,TN,36.1447,-86.8027,
-Wayne,Wayne State University,Detroit,MI,42.3591,-83.0665,
+short_name,name,aliases,city,state,latitude,longitude,notes
+Arizona,University of Arizona,,Tucson,AZ,32.2319,-110.9501,Added from Ekta affiliations
+Brown,Brown University,,Providence,RI,41.8268,-71.4025,Added from Ekta affiliations
+BU,Boston University,,Boston,MA,42.3505,-71.1054,
+CMU,Carnegie Mellon University,,Pittsburgh,PA,40.4433,-79.9436,
+Columbia,Columbia University,,New York,NY,40.8075,-73.9626,Added from Ekta affiliations
+Cornell,Cornell University,,Ithaca,NY,42.4534,-76.4735,
+CWRU,Case Western Reserve University,,Cleveland,OH,41.5043,-81.6084,
+Drexel,Drexel University,,Philadelphia,PA,39.9566,-75.1899,
+Duke,Duke University,,Durham,NC,36.0014,-78.9382,Added from Ekta affiliations
+Emory,Emory University,,Atlanta,GA,33.7925,-84.324,
+GT,Georgia Institute of Technology,,Atlanta,GA,33.7756,-84.3963,
+Iowa,University of Iowa,,Iowa City,IA,41.6627,-91.5549,
+IU,Indiana University Bloomington,Indiana University,Bloomington,IN,39.1682,-86.523,Added from Ekta affiliations
+JHU,Johns Hopkins University,,Baltimore,MD,39.3299,-76.6205,
+LUC,Loyola University Chicago,,Chicago,IL,41.9995,-87.6578,
+Minnesota,University of Minnesota,,Minneapolis,MN,44.974,-93.2277,
+MIT,Massachusetts Institute of Technology,,Cambridge,MA,42.3601,-71.0942,
+MSU,Michigan State University,,East Lansing,MI,42.7018,-84.4822,
+NCSU,North Carolina State University,,Raleigh,NC,35.7847,-78.6821,
+Northeastern,Northeastern University,,Boston,MA,42.3398,-71.0892,Added from Ekta affiliations
+Northwestern,Northwestern University,,Evanston,IL,42.0565,-87.6753,
+NYU,New York University,,New York,NY,40.7295,-73.9965,Added from Ekta affiliations
+Oregon State,Oregon State University,,Corvallis,OR,44.5638,-123.2794,Added from Ekta affiliations
+OSU,Ohio State University,The Ohio State University,Columbus,OH,40.0067,-83.0305,
+Penn,University of Pennsylvania,,Philadelphia,PA,39.9522,-75.1932,Added from Ekta affiliations
+Penn State,Pennsylvania State University,,University Park,PA,40.7982,-77.8599,
+Pitt,University of Pittsburgh,,Pittsburgh,PA,40.4444,-79.9608,
+Purdue,Purdue University,,West Lafayette,IN,40.4237,-86.9212,
+Rice,Rice University,,Houston,TX,29.7174,-95.4018,
+RPI,Rensselaer Polytechnic Institute,,Troy,NY,42.7298,-73.6789,
+Rutgers,Rutgers University,,New Brunswick,NJ,40.5008,-74.4474,
+Sac State,"California State University, Sacramento",Sacramento State,Sacramento,CA,38.5616,-121.4241,Added from Ekta affiliations
+SJSU,San Jose State University,San José State University,San Jose,CA,37.3352,-121.8811,Added from Ekta affiliations
+SLU,Saint Louis University,,St. Louis,MO,38.6365,-90.2339,
+Stanford,Stanford University,,Stanford,CA,37.4275,-122.1697,
+TAMU,Texas A&M University,,College Station,TX,30.6187,-96.3365,
+Temple,Temple University,,Philadelphia,PA,39.9812,-75.1554,Added from Ekta affiliations
+UC,University of Cincinnati,,Cincinnati,OH,39.1329,-84.515,
+UC Berkeley,"University of California, Berkeley",,Berkeley,CA,37.8719,-122.2585,
+UC Davis,"University of California, Davis",,Davis,CA,38.5382,-121.7617,
+UChicago,University of Chicago,,Chicago,IL,41.7886,-87.5987,Added from Ekta affiliations
+UCI,"University of California, Irvine",UC Irvine,Irvine,CA,33.6405,-117.8443,
+UCLA,"University of California, Los Angeles",,Los Angeles,CA,34.0689,-118.4452,
+UConn,University of Connecticut,,Storrs,CT,41.8077,-72.254,
+UCR,"University of California, Riverside",UC Riverside,Riverside,CA,33.9737,-117.3281,Added from Ekta affiliations
+UCSB,"University of California, Santa Barbara",,Santa Barbara,CA,34.414,-119.8489,
+UCSC,"University of California, Santa Cruz",,Santa Cruz,CA,36.9914,-122.0609,
+UCSD,"University of California, San Diego",,La Jolla,CA,32.8801,-117.234,
+UF,University of Florida,,Gainesville,FL,29.6436,-82.3549,Added from Ekta affiliations
+UGA,University of Georgia,,Athens,GA,33.948,-83.3773,
+UH,University of Houston,,Houston,TX,29.7199,-95.3422,
+UIUC,University of Illinois Urbana-Champaign,,Urbana,IL,40.102,-88.2272,
+UMass,University of Massachusetts Amherst,,Amherst,MA,42.3868,-72.5301,
+UMBC,"University of Maryland, Baltimore County",,Baltimore,MD,39.2556,-76.711,Added from Ekta affiliations
+UMD,"University of Maryland, College Park",University of Maryland,College Park,MD,38.9869,-76.9426,
+UMiami,University of Miami,,Coral Gables,FL,25.7215,-80.2793,
+UMich,University of Michigan,,Ann Arbor,MI,42.278,-83.7382,
+UNC,University of North Carolina at Chapel Hill,,Chapel Hill,NC,35.9049,-79.0469,Added from Ekta affiliations
+USC,University of Southern California,,Los Angeles,CA,34.0224,-118.2851,
+UT,University of Texas at Austin,,Austin,TX,30.2849,-97.7341,
+UTD,University of Texas at Dallas,,Richardson,TX,32.9857,-96.7502,
+UVA,University of Virginia,,Charlottesville,VA,38.0336,-78.508,
+UW,University of Washington,,Seattle,WA,47.6553,-122.3035,
+VCU,Virginia Commonwealth University,,Richmond,VA,37.5485,-77.453,Added from Ekta affiliations
+VT,Virginia Polytechnic Institute and State University,Virginia Tech,Blacksburg,VA,37.2284,-80.4234,Added from Ekta affiliations
+VU,Vanderbilt University,,Nashville,TN,36.1447,-86.8027,
+WashU,Washington University in St. Louis,,St. Louis,MO,38.6488,-90.3108,Added from Ekta affiliations
+Wayne,Wayne State University,,Detroit,MI,42.3591,-83.0665,
+Wisconsin,University of Wisconsin-Madison,,Madison,WI,43.0766,-89.4125,Added from Ekta affiliations

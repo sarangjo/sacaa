@@ -266,8 +266,8 @@ def _free_name(ctx, kind, name, circuit_id=None) -> str:
 
 
 def _school(ctx, text: str) -> int | None:
-    """The school an Ekta affiliation names: a schools.csv short or full name, or
-    failing that, the one school whose full name starts with it or the reverse
+    """The school an Ekta affiliation names: a schools.csv short name, full name or
+    alias, or failing that, the one school whose full name starts with it or the reverse
     ("University of Maryland" -> "University of Maryland, College Park";
     "Rutgers University - New Brunswick" -> "Rutgers University")."""
     if not text:
@@ -280,6 +280,8 @@ def _school(ctx, text: str) -> int | None:
                     ctx.school_by_any_name.setdefault(key(n), school_id)
             if full:
                 ctx.school_full_names[key(full)] = school_id
+        for alias, school_id in ctx.db.execute("SELECT alias, school_id FROM school_alias"):
+            ctx.school_by_any_name.setdefault(key(alias), school_id)
     k = key(text)
     if k in ctx.school_by_any_name:
         return ctx.school_by_any_name[k]
@@ -353,8 +355,8 @@ def link_events(ctx: Ctx, snap: Snapshot):
                       f"{comp_names[comp_id]} {e.season}: unknown competition type {fmt!r}; left blank.")
             fmt = None
         row = db.execute(
-            "SELECT id, name, ekta_oiid, date, format FROM event WHERE competition_id = ? AND season_start_year = ?"
-            " AND label IS NULL", (comp_id, e.start_year)).fetchone()
+            "SELECT id, name, ekta_oiid, date, format FROM event WHERE competition_id = ? AND season_start_year = ?",
+            (comp_id, e.start_year)).fetchone()
         if row and row[2]:
             ctx.issue(f"ekta {e.oiid}", "warning", "ekta_duplicate_instance",
                       f"{row[1]} is already linked to Ekta instance {row[2]}; skipped {e.oiid}. Two Ekta "

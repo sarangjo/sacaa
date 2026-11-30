@@ -78,6 +78,13 @@ CREATE TABLE school (
     notes       TEXT
 );
 
+-- Other names for a school (e.g. "UC Irvine", "The Ohio State University"), so
+-- data files and Ekta affiliations can use them. Curated in data/schools.csv.
+CREATE TABLE school_alias (
+    alias      TEXT PRIMARY KEY,
+    school_id  INTEGER NOT NULL REFERENCES school(id)
+);
+
 -- A team's lasting identity (Ekta: an Organization with team instances).
 -- The details below come from the team's latest Ekta season (data/ekta/clean/teams.csv);
 -- each Ekta team's seasons are compressed into this one record.
@@ -168,7 +175,6 @@ CREATE TABLE event (
     season_start_year  INTEGER,                -- 2017
     ekta_season        INTEGER GENERATED ALWAYS AS (season_start_year + 1) VIRTUAL,  -- Ekta numbers seasons by spring year: 2018
     season_inferred    INTEGER NOT NULL DEFAULT 0,  -- 1 if season was guessed from a bare year
-    label              TEXT,                   -- distinguishes two editions in one season, e.g. "Non-Bid"
     date               TEXT,                   -- ISO date, when known
     location           TEXT,                   -- where it was held; blank for a virtual event
     format             TEXT CHECK (format IN ('in-person', 'virtual', 'hybrid')),  -- NULL = unknown
@@ -178,7 +184,7 @@ CREATE TABLE event (
     notes              TEXT,
     data_ref           TEXT,
     ekta_oiid          TEXT UNIQUE,
-    UNIQUE (competition_id, season, label)
+    UNIQUE (competition_id, season)
 );
 
 -- Designations given to an event. At most one per manager per event; the
@@ -320,7 +326,6 @@ SELECT
     c.name               AS competition,
     c.type,
     e.season,
-    e.label,
     p.placement,
     p.placement_label,
     t.name               AS team,
@@ -375,7 +380,6 @@ SELECT * FROM (
         c.name               AS competition,
         c.type,
         e.season,
-        e.label,
         'placement'          AS section,
         p.placement_label    AS result,
         NULL                 AS award_as_printed,
@@ -403,7 +407,6 @@ SELECT * FROM (
         c.name,
         c.type,
         e.season,
-        e.label,
         'award',
         ac.name,
         nullif(a.label, ac.name),
@@ -429,7 +432,7 @@ SELECT * FROM (
     JOIN award_category ac ON ac.id = a.category_id
     LEFT JOIN team t       ON t.id = a.team_id
 )
-ORDER BY season_start_year DESC, competition, label, section_order, sort_key, team;
+ORDER BY season_start_year DESC, competition, section_order, sort_key, team;
 
 -- One team's history: every placing and award, oldest first. Pick the team
 -- with the facet (or ?team=...) in Datasette. Awards with no team aren't listed.
@@ -442,7 +445,6 @@ SELECT * FROM (
         e.date,
         c.name               AS competition,
         c.type,
-        e.label,
         'placement'          AS section,
         p.placement_label    AS result,
         NULL                 AS award_as_printed,
@@ -474,7 +476,6 @@ SELECT * FROM (
         e.date,
         c.name,
         c.type,
-        e.label,
         'award',
         ac.name,
         nullif(a.label, ac.name),
@@ -503,7 +504,7 @@ SELECT * FROM (
     LEFT JOIN school sc    ON sc.id = t.school_id
 )
 -- Within a season: by date where known; the championship, which ends the season, last.
-ORDER BY team, season_start_year, type = 'championship', date, competition, label, section_order, sort_key;
+ORDER BY team, season_start_year, type = 'championship', date, competition, section_order, sort_key;
 
 -- Each team's record. Competition and championship results are counted
 -- separately and never added together.
@@ -593,7 +594,6 @@ SELECT
     c.name               AS competition,
     c.type,
     e.season,
-    e.label,
     cm.abbreviation      AS circuit_manager,
     d.name               AS designation,
     d.description,

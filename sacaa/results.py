@@ -1,7 +1,6 @@
 """Load competition results from data/results/*.csv.
 
-Every file identifies an event by competition + season + label (label is blank
-for the usual edition). Every event used in placements, awards or links must be
+Every file identifies an event by competition + season. Every event used in placements, awards or links must be
 listed in events.csv. Team names go through data/teams.csv (names and aliases)
 and Ekta's names, if a snapshot is loaded; an unknown name stops the build so a
 typo can't quietly create a new team.
@@ -74,17 +73,16 @@ def load_results(ctx: Ctx):
 
 
 def load_events(ctx: Ctx) -> dict:
-    """Returns {(competition, season, label or None): (event_id, competition circuits)}."""
+    """Returns {(competition, season): (event_id, competition circuits)}."""
     events = {}
     for where, row in rows("events.csv"):
         comp, comp_id, circuits = ctx.competition(row["competition"], where)
         season, start_year = csv_season(row["season"], where)
         if season is None:
             raise SystemExit(f"{where}: season is blank")
-        label = row["label"] or None
-        k = (comp, season, label.casefold() if label else None)
+        k = (comp, season)
         if k in events:
-            raise SystemExit(f"{where}: {comp} {season}{f' ({label})' if label else ''} is listed twice")
+            raise SystemExit(f"{where}: {comp} {season} is listed twice")
         status = row["status"] or "held"
         if status not in STATUSES:
             raise SystemExit(f"{where}: status must be one of {', '.join(STATUSES)}")
@@ -94,12 +92,12 @@ def load_events(ctx: Ctx) -> dict:
         if fmt == "virtual" and row["location"]:
             ctx.issue(where, "warning", "virtual_with_location",
                       f"{row['competition']} {season}: format is virtual but a location is given.")
-        name = f"{comp} {season}" + (f" ({label})" if label else "")
+        name = f"{comp} {season}"
         date = parse_date(ctx, row["date"], start_year, name, where)
         event_id = ctx.db.execute(
-            "INSERT INTO event (name, competition_id, season, season_start_year, label, date,"
-            " location, format, status, video_url, notes, data_ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (name, comp_id, season, start_year, label, date, row["location"] or None,
+            "INSERT INTO event (name, competition_id, season, season_start_year, date,"
+            " location, format, status, video_url, notes, data_ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (name, comp_id, season, start_year, date, row["location"] or None,
              fmt, status, row["video_url"] or None, row["notes"] or None, where),
         ).lastrowid
         cite(ctx, "event", event_id, row, where)
@@ -111,12 +109,10 @@ def event_for(ctx: Ctx, events: dict, row: dict, where: str) -> tuple[int, tuple
     season, _ = csv_season(row["season"], where)
     if season is None:
         raise SystemExit(f"{where}: season is blank")
-    label = row["label"] or None
     comp = ctx.competition(row["competition"], where)[0]
-    k = (comp, season, label.casefold() if label else None)
-    if k not in events:
-        raise SystemExit(f"{where}: {comp} {season}{f' ({label})' if label else ''} "
-                         "isn't in data/results/events.csv; add the event there first")
+    if (comp, season) not in events:
+        raise SystemExit(f"{where}: {comp} {season} isn't in data/results/events.csv; add the event there first")
+    k = (comp, season)
     return events[k]
 
 

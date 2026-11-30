@@ -14,7 +14,7 @@ import sacaa.build as b
 
 FIXTURE = Path(__file__).parent / "fixtures" / "data"
 
-HEADER_ED = "competition,season,label,circuit_manager,designation,notes\n"
+HEADER_ED = "competition,season,circuit_manager,designation,notes\n"
 
 
 @pytest.fixture
@@ -65,19 +65,19 @@ def test_results_import(data):
 
 def test_designations_per_event(data):
     (data / "event_designations.csv").write_text(
-        HEADER_ED + "Anahat,2022,Non-Bid,ASA,Bid,bare year + label\nAnahat,2023-24,,ASA,Bid,\n"
-                    "Jeena,2018-19,,ASA,Bid,\nJeena,2018-19,,ASA,Bid,\n")
+        HEADER_ED + "Anahat,2022,ASA,Bid,bare year\nAnahat,2023-24,ASA,Bid,\n"
+                    "Jeena,2018-19,ASA,Bid,\nJeena,2018-19,ASA,Bid,\n")
     db = build(data)
-    assert db.execute("SELECT designation FROM event_designations WHERE event = 'Anahat 2021-22 (Non-Bid)'").fetchone() == ("Bid",)
+    assert db.execute("SELECT designation FROM event_designations WHERE event = 'Anahat 2021-22'").fetchone() == ("Bid",)
     kinds = {r[0] for r in db.execute("SELECT kind FROM import_issue WHERE kind LIKE 'designation%'")}
     assert kinds == {"designation_no_event", "designation_duplicate"}
 
 
 @pytest.mark.parametrize("rows, message", [
-    ("Jeena,2018-19,,ASA,Bid,\nJeena,2018-19,,ASA,Non-Bid,\n", "only one per manager"),
-    ("A3,2018-19,,ASA,Qualifier,\n", "has no designation 'Qualifier'"),
-    ("Anahatt,2018-19,,ASA,Bid,\n", "unknown competition 'Anahatt'"),
-    ("A3,18-19,,ASA,Bid,\n", "should look like 2016-17"),
+    ("Jeena,2018-19,ASA,Bid,\nJeena,2018-19,ASA,Non-Bid,\n", "only one per manager"),
+    ("A3,2018-19,ASA,Qualifier,\n", "has no designation 'Qualifier'"),
+    ("Anahatt,2018-19,ASA,Bid,\n", "unknown competition 'Anahatt'"),
+    ("A3,18-19,ASA,Bid,\n", "should look like 2016-17"),
 ])
 def test_bad_designation_rows_stop_the_build(data, rows, message):
     (data / "event_designations.csv").write_text(HEADER_ED + rows)
@@ -103,7 +103,7 @@ def test_citations(data):
     sources = data / "sources.csv"
     sources.write_text(sources.read_text() + "anahat-2013-video,video,Anahat 2013 full show,https://youtu.be/anahat13,,,\n")
     awards = data / "results" / "awards.csv"
-    row = "Jeena,2017-18,,Outstanding Male Solo,,Madhav Nandan,CWRU Dhamakapella,,,,,,asa-xlsx Jeena!E2"
+    row = "Jeena,2017-18,Outstanding Male Solo,,Madhav Nandan,CWRU Dhamakapella,,,,,,asa-xlsx Jeena!E2"
     assert row in awards.read_text()
     awards.write_text(awards.read_text().replace(row, row.replace(
         ",,asa-xlsx Jeena!E2", ",anahat-2013-video 1:02:03; https://instagram.com/p/xyz,asa-xlsx Jeena!E2")))
@@ -127,15 +127,16 @@ def test_unknown_source_key_stops_the_build(data):
 
 
 @pytest.mark.parametrize("file, find, replace, message", [
-    ("placements.csv", "Jeena,2017-18,,1,CWRU Dhamakapella", "Jeena,2017-18,,1,CWRU Dhamakapela", "unknown team 'CWRU Dhamakapela'"),
-    ("placements.csv", "Jeena,2017-18,,1,", "Jeena,2016-17,,1,", "isn't in data/results/events.csv"),
-    ("placements.csv", "Jeena,2017-18,,1,", "Jeena,2017-18,,first,", "placement should be a whole number"),
-    ("awards.csv", "Jeena,2017-18,,Outstanding Male Solo,", "Jeena,2017-18,,Best Male Solo,", "unknown award category"),
-    ("events.csv", "Jeena,2018-19,,", "Jeena,2017-18,,", "listed twice"),
-    ("events.csv", "Jeena,2017-18,,,,,held,", "Jeena,2017-18,,,,,postponed,", "status must be one of"),
-    ("events.csv", "Jeena,2017-18,,,,,held,", "Jeena,2017-18,,,,Zoom,held,", "format must be one of"),
-    ("events.csv", "Jeena,2017-18,,,,,held,", "Jeena,2017-18,,11/19/2017,,,held,", "should be written YYYY-MM-DD"),
-    ("events.csv", "Jeena,2017-18,,,,,held,", "Jeena,2017-18,,2018-02-30,,,held,", "should be written YYYY-MM-DD"),
+    ("placements.csv", "Jeena,2017-18,1,CWRU Dhamakapella", "Jeena,2017-18,1,CWRU Dhamakapela", "unknown team 'CWRU Dhamakapela'"),
+    ("placements.csv", "Jeena,2017-18,1,", "Jeena,2016-17,1,", "isn't in data/results/events.csv"),
+    ("placements.csv", "Jeena,2017-18,1,", "Jeena,2017-18,first,", "placement should be a whole number"),
+    ("awards.csv", "Jeena,2017-18,Outstanding Male Solo,", "Jeena,2017-18,Best Male Solo,", "unknown award category"),
+    ("events.csv", "Jeena,2018-19,", "Jeena,2017-18,", "listed twice"),
+    ("events.csv", "Jeena,2017-18,,,,held,", "Jeena,2017-18,,,,,held,", "events.csv line 2: more fields than the header"),
+    ("events.csv", "Jeena,2017-18,,,,held,", "Jeena,2017-18,,,,postponed,", "status must be one of"),
+    ("events.csv", "Jeena,2017-18,,,,held,", "Jeena,2017-18,,,Zoom,held,", "format must be one of"),
+    ("events.csv", "Jeena,2017-18,,,,held,", "Jeena,2017-18,11/19/2017,,,held,", "should be written YYYY-MM-DD"),
+    ("events.csv", "Jeena,2017-18,,,,held,", "Jeena,2017-18,2018-02-30,,,held,", "should be written YYYY-MM-DD"),
 ])
 def test_bad_results_rows_stop_the_build(data, file, find, replace, message):
     path = data / "results" / file
@@ -190,7 +191,7 @@ def test_ekta_snapshot(data):
     comps = data / "competitions.csv"
     comps.write_text(comps.read_text().replace("ASA national championship,", "ASA national championship,org_aaa"))
     events = data / "results" / "events.csv"
-    events.write_text(events.read_text().replace('A3,2017-18,,,"Chicago, IL",', 'A3,2017-18,,2018-03-03,"Chicago, IL",'))
+    events.write_text(events.read_text().replace('A3,2017-18,,"Chicago, IL",', 'A3,2017-18,2018-03-03,"Chicago, IL",'))
     db = build(data)
     q = lambda sql: db.execute(sql).fetchall()  # noqa: E731
 
@@ -297,8 +298,8 @@ def test_bad_ekta_fixes(data, fix, message):
 def test_event_dates(data):
     events = data / "results" / "events.csv"
     text = events.read_text()
-    text = text.replace("Jeena,2017-18,,,,,held,", "Jeena,2017-18,,2018-02-17,,,held,", 1)
-    text = text.replace("Jeena,2018-19,,,,,held,", "Jeena,2018-19,,2081-02-16,,,held,", 1)   # typo'd year
+    text = text.replace("Jeena,2017-18,,,,held,", "Jeena,2017-18,2018-02-17,,,held,", 1)
+    text = text.replace("Jeena,2018-19,,,,held,", "Jeena,2018-19,2081-02-16,,,held,", 1)   # typo'd year
     events.write_text(text)
     db = build(data)
     assert one(db, "SELECT date FROM event WHERE name = 'Jeena 2017-18'") == "2018-02-17"
@@ -308,9 +309,9 @@ def test_event_dates(data):
 
 def test_whole_team_award(data):
     awards = data / "results" / "awards.csv"
-    row = "Gathe Raho,2013-14,,Outstanding Male Solo,,,CMU Deewane,,"
+    row = "Gathe Raho,2013-14,Outstanding Male Solo,,,CMU Deewane,,"
     assert row in awards.read_text()
-    awards.write_text(awards.read_text().replace(row, "Gathe Raho,2013-14,,Outstanding Male Solo,,,CMU Deewane,yes,"))
+    awards.write_text(awards.read_text().replace(row, "Gathe Raho,2013-14,Outstanding Male Solo,,,CMU Deewane,yes,"))
     db = build(data)
     assert db.execute("SELECT people, team FROM award_winners WHERE competition = 'Gathe Raho' AND season = '2013-14'"
                       " AND category = 'Outstanding Male Solo'").fetchone() == ("(whole team)", "CMU Deewane")
@@ -320,12 +321,12 @@ def test_whole_team_award(data):
 
 
 @pytest.mark.parametrize("replacement, message", [
-    ("Gathe Raho,2013-14,,Outstanding Male Solo,,Someone,CMU Deewane,yes,", "needs a team and no people"),
-    ("Gathe Raho,2013-14,,Outstanding Male Solo,,,CMU Deewane,true,", "should be 'yes' or blank"),
+    ("Gathe Raho,2013-14,Outstanding Male Solo,,Someone,CMU Deewane,yes,", "needs a team and no people"),
+    ("Gathe Raho,2013-14,Outstanding Male Solo,,,CMU Deewane,true,", "should be 'yes' or blank"),
 ])
 def test_bad_whole_team_rows(data, replacement, message):
     awards = data / "results" / "awards.csv"
-    awards.write_text(awards.read_text().replace("Gathe Raho,2013-14,,Outstanding Male Solo,,,CMU Deewane,,", replacement))
+    awards.write_text(awards.read_text().replace("Gathe Raho,2013-14,Outstanding Male Solo,,,CMU Deewane,,", replacement))
     with pytest.raises(SystemExit, match=message):
         build(data)
 
@@ -354,9 +355,9 @@ def test_unknown_school_stops_the_build(data, file, find, replace):
 def test_event_format(data):
     events = data / "results" / "events.csv"
     text = events.read_text()
-    assert "A3,2020-21,,,Virtual,,held," in text
-    text = text.replace("A3,2020-21,,,Virtual,,held,", "A3,2020-21,,,,virtual,held,")
-    text = text.replace("Jeena,2017-18,,,,,held,", "Jeena,2017-18,,,Houston,virtual,held,", 1)
+    assert "A3,2020-21,,Virtual,,held," in text
+    text = text.replace("A3,2020-21,,Virtual,,held,", "A3,2020-21,,,virtual,held,")
+    text = text.replace("Jeena,2017-18,,,,held,", "Jeena,2017-18,,Houston,virtual,held,", 1)
     events.write_text(text)
     db = build(data)
     assert db.execute("SELECT format, location FROM event WHERE name = 'All-American Awaaz 2020-21'").fetchone() == (
@@ -458,3 +459,29 @@ def test_ekta_matches_by_school(data):
     assert one(db, "SELECT ekta_org_id FROM team WHERE name = 'UMD Anokha'") == "org_ano"
     assert one(db, "SELECT ekta_org_id FROM team WHERE name = 'USC Asli Baat'") is None
     assert one(db, "SELECT count(*) FROM import_issue WHERE kind = 'ekta_matched_by_school'") == 2
+
+
+def test_school_aliases(data):
+    schools = data / "schools.csv"
+    text = schools.read_text().replace("short_name,name,notes", "short_name,name,notes,aliases")
+    text = "\n".join(line + "," if line and not line.startswith("short_name") else line for line in text.split("\n"))
+    text = text.replace("\nUCI,,,", "\nUCI,,,UC Irvine; Irvine")
+    schools.write_text(text)
+    # An alias works wherever a short name does...
+    teams = data / "teams.csv"
+    teams.write_text(teams.read_text().replace("\nUCI Andaaz,UCI,", "\nUCI Andaaz,UC Irvine,"))
+    # ... and Ekta affiliations are matched against it.
+    raw = data / "ekta" / "raw"
+    raw.mkdir(parents=True)
+    (raw / "org_instances.csv").write_text(
+        "oiid,organization_id,org_type,season,circuits,name,affiliation,elevated,published,label_ids\n"
+        "oi_ii,org_ii,competition,2025,aCappella,Irvine Ilahi,UC Irvine,,1,\n")
+    db = build(data)
+    assert one(db, "SELECT s.short_name FROM team t JOIN school s ON s.id = t.school_id WHERE t.name = 'UCI Andaaz'") == "UCI"
+    assert one(db, "SELECT s.short_name FROM competition c JOIN school s ON s.id = c.school_id"
+                   " WHERE c.name = 'Irvine Ilahi'") == "UCI"
+    assert one(db, "SELECT count(*) FROM school_alias") == 2
+
+    schools.write_text(text.replace("UC Irvine; Irvine", "UC Irvine; UCLA"))   # another school's short name
+    with pytest.raises(SystemExit, match="alias 'UCLA' is already a short name or alias of another school"):
+        build(data)

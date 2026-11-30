@@ -186,7 +186,12 @@ class Ctx:
 
 def read_csv(name: str) -> list[dict[str, str]]:
     with open(DATA / name, newline="", encoding="utf-8") as f:
-        return [{k: (v or "").strip() for k, v in row.items()} for row in csv.DictReader(f)]
+        rows = list(csv.DictReader(f))
+    for n, row in enumerate(rows, start=2):
+        if None in row:   # DictReader puts extra fields under the key None
+            raise SystemExit(f"data/{name} line {n}: more fields than the header has columns "
+                             "(a stray comma, or a column that was removed?)")
+    return [{k: (v or "").strip() for k, v in row.items()} for row in rows]
 
 
 def seed(ctx: Ctx):
@@ -202,6 +207,7 @@ def seed(ctx: Ctx):
     seed_circuit_managers(ctx)
     seed_designations(ctx)
 
+    school_aliases = []
     for n, row in enumerate(read_csv("schools.csv"), start=2):
         where = f"data/schools.csv line {n}"
         if not row["short_name"]:
@@ -211,11 +217,19 @@ def seed(ctx: Ctx):
         lat, lon = coordinate(row.get("latitude", ""), 90, where), coordinate(row.get("longitude", ""), 180, where)
         if (lat is None) != (lon is None):
             raise SystemExit(f"{where}: give both latitude and longitude, or neither")
-        ctx.school_by_key[key(row["short_name"])] = db.execute(
+        school_id = ctx.school_by_key[key(row["short_name"])] = db.execute(
             "INSERT INTO school (short_name, name, city, state, latitude, longitude, notes)"
             " VALUES (?, ?, ?, ?, ?, ?, ?)",
             (row["short_name"], row["name"] or None, row.get("city") or None, row.get("state") or None,
              lat, lon, row["notes"] or None)).lastrowid
+        school_aliases += [(where, a.strip(), school_id) for a in row.get("aliases", "").split(";") if a.strip()]
+    # aliases: other names for a school, ';'-separated. They work anywhere a short name does,
+    # and Ekta affiliations are matched against them too. Added once every short name is known.
+    for where, alias, school_id in school_aliases:
+        if ctx.school_by_key.get(key(alias), school_id) != school_id:
+            raise SystemExit(f"{where}: alias {alias!r} is already a short name or alias of another school")
+        ctx.school_by_key[key(alias)] = school_id
+        db.execute("INSERT OR IGNORE INTO school_alias (alias, school_id) VALUES (?, ?)", (alias, school_id))
 
     a_cappella = ctx.circuit_by_name[A_CAPPELLA]
     for n, row in enumerate(read_csv("teams.csv"), start=2):
@@ -429,9 +443,7 @@ def give_designation(ctx: Ctx, event_id: int, mgr_id: int, des_id: int, ref: str
 def assign_designations(ctx: Ctx):
     """data/event_designations.csv: one row per (event, designation).
 
-    An event is identified by competition + season + label; label is blank for
-    the usual edition, or e.g. 'Non-Bid' for a second edition in the same season.
-    An event can hold designations from several managers, but only one from each."""
+    An event is identified by competition + season. An event can hold designations from several managers, but only one from each."""
     db = ctx.db
     for n, row in enumerate(read_csv("event_designations.csv"), start=2):
         where = f"data/event_designations.csv line {n}"
@@ -446,19 +458,11 @@ def assign_designations(ctx: Ctx):
             raise SystemExit(f"{where}: {mgr} has no designation {row['designation']!r} "
                              "(see data/designations.csv)")
 
-        label = row["label"] or None
-        event = db.execute(
-            "SELECT id, name FROM event WHERE competition_id = ? AND season = ?"
-            " AND (label = ? COLLATE NOCASE OR (label IS NULL AND ? IS NULL))",
-            (comp_id, season, label, label),
-        ).fetchone()
+        event = db.execute("SELECT id, name FROM event WHERE competition_id = ? AND season = ?",
+                           (comp_id, season)).fetchone()
         if event is None:
-            others = [l or "(no label)" for l, in db.execute(
-                "SELECT label FROM event WHERE competition_id = ? AND season = ?", (comp_id, season))]
-            hint = f" Editions that season: {', '.join(others)}." if others else ""
             ctx.issue(where, "warning", "designation_no_event",
-                      f"No {comp_name} {season}{f' ({label})' if label else ''} event "
-                      f"in data/results/events.csv or Ekta; designation skipped.{hint}")
+                      f"No {comp_name} {season} event in data/results/events.csv or Ekta; designation skipped.")
             continue
         event_id, event_name = event
 

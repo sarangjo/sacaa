@@ -261,13 +261,15 @@ def import_sheet(ctx: Ctx, ws, comp_name: str):
                       f"Bare year {season_cell_value!r} read as season {season.season}.", season_cell_value)
 
         location = next((values[c.index][0] for c in cols if c.role == "location"), None)
-        name = f"{comp_name} {season.season}" + (f" ({season.label})" if season.label else "")
+        # Events are identified by competition + season; an edition label in the sheet
+        # (e.g. "2022 Non-Bid") is kept in the notes. Designations record the rest.
+        name = f"{comp_name} {season.season}"
         event_id = db.execute(
             "INSERT INTO event (name, competition_id, season, season_start_year, season_inferred,"
-            " label, location, video_url, data_ref)"
+            " location, video_url, notes, data_ref)"
             " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (name, comp_id, season.season, season.start_year, int(season.inferred), season.label,
-             location, event_video, ref(season_cell)),
+            (name, comp_id, season.season, season.start_year, int(season.inferred),
+             location, event_video, season.label, ref(season_cell)),
         ).lastrowid
 
         recorded = 0
