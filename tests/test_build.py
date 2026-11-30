@@ -128,7 +128,7 @@ def test_unknown_source_key_stops_the_build(data):
 
 @pytest.mark.parametrize("file, find, replace, message", [
     ("placements.csv", "Jeena,2017-18,1,CWRU Dhamakapella", "Jeena,2017-18,1,CWRU Dhamakapela", "unknown team 'CWRU Dhamakapela'"),
-    ("placements.csv", "Jeena,2017-18,1,", "Jeena,2016-17,1,", "isn't in data/results/events.csv"),
+    ("placements.csv", "Jeena,2017-18,1,", "Jeena,2016-17,1,", "isn't in data/results/events.csv or Ekta"),
     ("placements.csv", "Jeena,2017-18,1,", "Jeena,2017-18,first,", "placement should be a whole number"),
     ("awards.csv", "Jeena,2017-18,Outstanding Male Solo,", "Jeena,2017-18,Best Male Solo,", "unknown award category"),
     ("events.csv", "Jeena,2018-19,", "Jeena,2017-18,", "listed twice"),
@@ -192,6 +192,9 @@ def test_ekta_snapshot(data):
     comps.write_text(comps.read_text().replace("ASA national championship,", "ASA national championship,org_aaa"))
     events = data / "results" / "events.csv"
     events.write_text(events.read_text().replace('A3,2017-18,,"Chicago, IL",', 'A3,2017-18,2018-03-03,"Chicago, IL",'))
+    # Results for a season only Ekta has: no events.csv row needed.
+    placements = data / "results" / "placements.csv"
+    placements.write_text(placements.read_text() + "Anahat,2026-27,1,UT Hum,,,,\n")
     db = build(data)
     q = lambda sql: db.execute(sql).fetchall()  # noqa: E731
 
@@ -227,6 +230,8 @@ def test_ekta_snapshot(data):
     assert q("SELECT date, location, format FROM event WHERE name = 'All-American Awaaz 2026-27'") == [
         ("2027-02-20", "Fox Theatre, Atlanta, GA", "in-person")]
     assert q("SELECT location, format FROM event WHERE name = 'Anahat 2026-27'") == [(None, "virtual")]
+    assert q("SELECT team, placement_label FROM results WHERE competition = 'Anahat' AND season = '2026-27'") == [
+        ("UT Hum", "1st")]
     assert one(db, "SELECT host FROM competition WHERE name = 'Anahat'") == "Indus"
     # Contact details: a team's from its latest season; a competition's from the latest season that has them.
     assert q("SELECT email, instagram FROM team WHERE name = 'UT Hum'") == [("hum@example.edu", "@uthum")]

@@ -57,13 +57,13 @@ Ekta's data needs cleaning before it can be used: some organizations are duplica
    - **competitions:** fills the `host` and `school` where `competitions.csv` leaves them blank, and sets the `website` and contact details, each from the latest season that has it;
    - **events:** turns each competition season into an `event`, filling `date`, `location` (venue plus address, or city and state) and `format` where `results/events.csv` leaves them blank. Where both give a date or format and they differ, `events.csv` wins and the report shows `ekta_event_differs`;
    - **championships and designations:** Ekta's `elevated` flag marks a national championship, so it's checked against the competition's `type`. The report warns when Ekta elevates a season of a competition that isn't a `championship` (`ekta_elevated_not_championship`), or doesn't elevate a championship's season (`ekta_championship_not_elevated`). Ekta labels (e.g. "A3 Bid Competition") become designations of the circuit manager running that circuit that season, matched by name to `designations.csv`; a label with no matching designation is reported as `ekta_label_unknown`.
-4. **Review** the `ekta_*` entries in the import report, and the `ekta_links` view. To fix a match, set `ekta_org_id` in `data/teams.csv` or `data/competitions.csv` to the right organization ID, or to `none` for a team or competition that isn't in Ekta. Problems in Ekta's own data belong in `fixes.csv`.
+4. **Review** the `ekta_*` entries in the data report, and the `ekta_links` view. To fix a match, set `ekta_org_id` in `data/teams.csv` or `data/competitions.csv` to the right organization ID, or to `none` for a team or competition that isn't in Ekta. Problems in Ekta's own data belong in `fixes.csv`.
 
 Seasons: Ekta numbers a season by its spring year (2027 = 2026-27). SACAA's `event` and `team_season` tables have an `ekta_season` column with that number.
 
 ## How the data flows
 
-Everything under `data/` is the source of truth; edit those files (in a text editor or a spreadsheet app) and rebuild. `sacaa.db` and `reports/import_report.md` are generated from scratch on every build: never edit them by hand.
+Everything under `data/` is the source of truth; edit those files (in a text editor or a spreadsheet app) and rebuild. `sacaa.db` and `reports/data_report.md` are generated from scratch on every build: never edit them by hand.
 
 ### Results: `data/results/`
 
@@ -71,7 +71,7 @@ Each file identifies an event by `competition` and `season`: one event per compe
 
 Every row has two citation columns (see [Sources](#sources)): `source` for the primary source and `secondary_source` for a compilation it was taken from.
 
-- **`events.csv`**: one row per event. Every event used in the other files must be listed here. Columns: `date` (written `YYYY-MM-DD`, e.g. `2016-11-19`; a date outside the season gets a warning), `location` (where it was held; blank for a virtual event), `format` (`in-person`, `virtual` or `hybrid`; blank if unknown, matching Ekta's competition types), `status` (`held` or `cancelled`), `video_url` (full show or playlist), `notes`.
+- **`events.csv`**: one row per event. An event used in the other files must be listed here or exist in Ekta: if Ekta has the competition's season, placements, awards and links attach to it with no row needed here. Add a row when the event isn't in Ekta, or to record something Ekta doesn't have (it fills in only what you leave blank). Columns: `date` (written `YYYY-MM-DD`, e.g. `2016-11-19`; a date outside the season gets a warning), `location` (where it was held; blank for a virtual event), `format` (`in-person`, `virtual` or `hybrid`; blank if unknown, matching Ekta's competition types), `status` (`held` or `cancelled`), `video_url` (full show or playlist), `notes`.
 - **`placements.csv`**: one row per placing team, with `placement` as a number. Two teams with the same placement are a tie.
 - **`awards.csv`**: one row per award winner:
   - `category` must be in `data/award_categories.csv`. `award_as_printed` is the competition's own wording, if it differs.
@@ -97,7 +97,7 @@ A **primary source** is where a fact was originally published: the competition's
   - `https://www.instagram.com/p/abc123`
   - `asa-xlsx A3!L7`
 - **Every converted row** cites `asa-xlsx` plus its original cell as its `secondary_source`. The `source` column starts empty; fill it in as you trace facts back to their primary sources.
-- **Coverage:** the import report's "Primary sources" table shows how many records cite one.
+- **Coverage:** the data report's "Primary sources" table shows how many records cite one.
 - **An unknown key** stops the build.
 
 ### Reference data: `data/*.csv`
@@ -115,17 +115,18 @@ A **primary source** is where a fact was originally published: the competition's
 - **`designations.csv`** lists each manager's own designations (e.g. ASA: `A3 Bid Competition`). Designation names only need to be unique within one manager. Ekta labels are matched to designations by name, so use Ekta's wording to import a label. Being a national championship isn't a designation: it's the competition's `type`.
 - **`event_designations.csv`** has one row per designation given to a specific event, identified the same way as in the results files, with `source` and `secondary_source` columns like the results files:
   - An event can hold designations from several managers, but only one from each. A conflict stops the build.
-  - The import report warns about rows whose event isn't in `results/events.csv` or Ekta, and about designations outside the manager's term.
+  - The data report warns about rows whose event isn't in `results/events.csv` or Ekta, and about designations outside the manager's term.
 - **`ekta/`** is a snapshot exported from Ekta (see above). Regenerate it by re-exporting; don't edit it by hand.
 
 ### Generated
 
 - **`sacaa.db`**: the database, rebuilt on every run.
-- **`reports/import_report.md`**: data-quality warnings, each pointing at the file and line to fix. Also available as the `import_issue` table.
+- **`reports/data_report.md`**: data-quality warnings, each pointing at the file and line to fix (also available as the `import_issue` table), how many records cite a primary source, and the events with no results or no awards.
 
 ### Other
 
 - **`notes/to-verify.md`**: results that look odd and need checking against other sources.
+- **`notes/ideas.md`**: features we might add later.
 - **The original spreadsheet** (`ASA Competition Results.xlsx`, source key `asa-xlsx`) was converted into `data/results/` by `python -m sacaa.convert_xlsx`. That conversion doesn't run again: it refuses to overwrite the results files, which may have been edited since. Cell comments holding extra videos became `links.csv` rows, and two results typed only into comments (A3 2016-17) became award rows. The Awaazein scratch cells (K12–K15) were left out. Once you're happy with the CSVs, the spreadsheet can be deleted.
 
 ## One event's results

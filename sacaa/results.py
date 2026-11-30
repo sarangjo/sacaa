@@ -1,9 +1,10 @@
 """Load competition results from data/results/*.csv.
 
-Every file identifies an event by competition + season. Every event used in placements, awards or links must be
-listed in events.csv. Team names go through data/teams.csv (names and aliases)
-and Ekta's names, if a snapshot is loaded; an unknown name stops the build so a
-typo can't quietly create a new team.
+Every file identifies an event by competition + season. An event used in
+placements, awards or links must be in events.csv or in the Ekta snapshot. Team
+names go through data/teams.csv (names and aliases) and Ekta's names, if a
+snapshot is loaded; an unknown name stops the build so a typo can't quietly
+create a new team.
 
 - events.csv      one row per event: where/when it was, status, full-show video
 - placements.csv  one row per placing team (two rows with the same placement = a tie)
@@ -56,11 +57,15 @@ def rows(name: str):
         yield f"data/results/{name} line {n}", row
 
 
-def load_results(ctx: Ctx):
-    events = load_events(ctx)
-    load_placements(ctx, events)
-    load_awards(ctx, events)
-    load_links(ctx, events)
+def load_results(ctx: Ctx, after_events=None):
+    """after_events runs once events.csv is loaded and before the other files, so
+    events from elsewhere (Ekta) can be added first and results can use them."""
+    load_events(ctx)
+    if after_events:
+        after_events()
+    load_placements(ctx)
+    load_awards(ctx)
+    load_links(ctx)
     for event_id, name in ctx.db.execute(
             "SELECT id, name FROM event e WHERE status = 'held' AND data_ref LIKE 'data/results/%'"
             " AND NOT EXISTS (SELECT 1 FROM performance p WHERE p.event_id = e.id)"
@@ -105,15 +110,19 @@ def load_events(ctx: Ctx) -> dict:
     return events
 
 
-def event_for(ctx: Ctx, events: dict, row: dict, where: str) -> tuple[int, tuple[int, ...]]:
+def event_for(ctx: Ctx, row: dict, where: str) -> tuple[int, tuple[int, ...]]:
+    """The event a results row refers to, from events.csv or Ekta -> (event id, competition circuits)."""
     season, _ = csv_season(row["season"], where)
     if season is None:
         raise SystemExit(f"{where}: season is blank")
-    comp = ctx.competition(row["competition"], where)[0]
-    if (comp, season) not in events:
-        raise SystemExit(f"{where}: {comp} {season} isn't in data/results/events.csv; add the event there first")
-    k = (comp, season)
-    return events[k]
+    comp, comp_id, _ = ctx.competition(row["competition"], where)
+    found = ctx.db.execute("SELECT id FROM event WHERE competition_id = ? AND season = ?",
+                           (comp_id, season)).fetchone()
+    if found is None:
+        raise SystemExit(f"{where}: {comp} {season} isn't in data/results/events.csv or Ekta; "
+                         "add the event to events.csv first")
+    # Circuits are read now: linking to Ekta may have added some to the competition.
+    return found[0], ctx.competition_by_name[comp][1]
 
 
 def team_for(ctx: Ctx, name: str, circuits, where: str) -> int:
@@ -129,10 +138,10 @@ def team_for(ctx: Ctx, name: str, circuits, where: str) -> int:
 # ---------------------------------------------------------------- placements, awards, links
 
 
-def load_placements(ctx: Ctx, events: dict):
+def load_placements(ctx: Ctx):
     placed = []
     for where, row in rows("placements.csv"):
-        event_id, circuits = event_for(ctx, events, row, where)
+        event_id, circuits = event_for(ctx, row, where)
         if not row["placement"].isdigit() or int(row["placement"]) < 1:
             raise SystemExit(f"{where}: placement should be a whole number (1, 2, 3, ...)")
         team_id = team_for(ctx, row["team"], circuits, where)
@@ -153,9 +162,9 @@ def load_placements(ctx: Ctx, events: dict):
                        (ordinal(p) + (" (tie)" if ties[(event_id, p)] > 1 else ""), perf_id))
 
 
-def load_awards(ctx: Ctx, events: dict):
+def load_awards(ctx: Ctx):
     for where, row in rows("awards.csv"):
-        event_id, circuits = event_for(ctx, events, row, where)
+        event_id, circuits = event_for(ctx, row, where)
         category = row["category"]
         if category not in ctx.category_ids:
             raise SystemExit(f"{where}: unknown award category {category!r} (see data/award_categories.csv)")
@@ -186,9 +195,9 @@ def load_awards(ctx: Ctx, events: dict):
                       f"{row['award_as_printed'] or category}: no winner name recorded.")
 
 
-def load_links(ctx: Ctx, events: dict):
+def load_links(ctx: Ctx):
     for where, row in rows("links.csv"):
-        event_id, circuits = event_for(ctx, events, row, where)
+        event_id, circuits = event_for(ctx, row, where)
         if not row["url"]:
             raise SystemExit(f"{where}: url is blank")
         if not row["kind"]:

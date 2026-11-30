@@ -7,7 +7,7 @@ A data-rich archive to look up details of South Asian arts competitions: fusion 
 Requires [uv](https://docs.astral.sh/uv/).
 
 ```bash
-uv run python -m sacaa.build      # data/  ->  sacaa.db + reports/import_report.md
+uv run python -m sacaa.build      # data/  ->  sacaa.db + reports/data_report.md
 uv run datasette sacaa.db -m metadata.yml
 ```
 
