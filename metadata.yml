@@ -8,7 +8,9 @@ databases:
       award_winners:
         description: Every award with the winning people, team, song and primary sources.
       team_summary:
-        description: Each team's recorded record across all competitions.
+        description: Each team's record. Competitions and championships (type = championship in data/competitions.csv) are counted separately, never added together.
+      map:
+        description: Teams and competitions on a map, placed at their school's coordinates (data/schools.csv). Filter kind to team, competition or championship. Competitions with no school, like All-American Awaaz, aren't shown.
       person_awards:
         description: Awards won by each person.
       event_designations:
@@ -31,9 +33,9 @@ databases:
         description: Sources of information. Curated in data/sources.csv; URLs cited directly in data files are added automatically.
       school:
         label_column: short_name
-        description: Schools (universities), shared by teams and competitions. Curated in data/schools.csv.
+        description: Schools (universities), shared by teams and competitions, with campus coordinates for the map. Curated in data/schools.csv.
       competition:
-        description: Competitions, with the school they're held at and the organization that hosts them. Curated in data/competitions.csv.
+        description: Competitions, with their type (competition or championship), the school they're held at and the organization that hosts them. Curated in data/competitions.csv.
       import_issue:
         description: Data-quality warnings from the last build, each pointing at the file and line to fix.
       team_alias:

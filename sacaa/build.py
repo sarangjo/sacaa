@@ -204,13 +204,19 @@ def seed(ctx: Ctx):
     seed_designations(ctx)
 
     for n, row in enumerate(read_csv("schools.csv"), start=2):
+        where = f"data/schools.csv line {n}"
         if not row["short_name"]:
-            raise SystemExit(f"data/schools.csv line {n}: short_name is blank")
+            raise SystemExit(f"{where}: short_name is blank")
         if key(row["short_name"]) in ctx.school_by_key:
-            raise SystemExit(f"data/schools.csv line {n}: school {row['short_name']!r} is listed twice")
+            raise SystemExit(f"{where}: school {row['short_name']!r} is listed twice")
+        lat, lon = coordinate(row.get("latitude", ""), 90, where), coordinate(row.get("longitude", ""), 180, where)
+        if (lat is None) != (lon is None):
+            raise SystemExit(f"{where}: give both latitude and longitude, or neither")
         ctx.school_by_key[key(row["short_name"])] = db.execute(
-            "INSERT INTO school (short_name, name, notes) VALUES (?, ?, ?)",
-            (row["short_name"], row["name"] or None, row["notes"] or None)).lastrowid
+            "INSERT INTO school (short_name, name, city, state, latitude, longitude, notes)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (row["short_name"], row["name"] or None, row.get("city") or None, row.get("state") or None,
+             lat, lon, row["notes"] or None)).lastrowid
 
     a_cappella = ctx.circuit_by_name[A_CAPPELLA]
     for n, row in enumerate(read_csv("teams.csv"), start=2):
@@ -237,6 +243,20 @@ def seed(ctx: Ctx):
             "INSERT INTO award_category (name, kind, description) VALUES (?, ?, ?)",
             (row["name"], row["kind"], row["description"] or None)).lastrowid
         ctx.category_kind[row["name"]] = row["kind"]
+
+
+def coordinate(value: str, limit: int, where: str) -> float | None:
+    """A latitude (limit 90) or longitude (limit 180) in decimal degrees, e.g. 30.2849, -97.7341."""
+    if not value.strip():
+        return None
+    try:
+        x = float(value)
+    except ValueError:
+        x = None
+    if x is None or not -limit <= x <= limit:
+        raise SystemExit(f"{where}: {value!r} isn't a valid {'latitude' if limit == 90 else 'longitude'}; "
+                         "write decimal degrees, e.g. 30.2849, -97.7341")
+    return x
 
 
 def school_for(ctx: Ctx, short_name: str, where: str) -> int | None:
@@ -465,10 +485,18 @@ def assign_designations(ctx: Ctx):
                       f"outside {mgr}'s term(s) managing this circuit (see data/circuit_managers.csv).")
 
 
+COMPETITION_TYPES = ("competition", "championship")
+
+
 def add_competition(ctx: Ctx, name: str, circuits: str, notes: str | None, where: str,
-                    ekta_org_id: str = "", aliases: str = "", school: str = "", host: str = "") -> int:
+                    ekta_org_id: str = "", aliases: str = "", school: str = "", host: str = "",
+                    type: str = "") -> int:
     """circuits: one circuit name, or several separated by ';'. aliases: other names
-    (e.g. a former name) that other files may use for this competition, ';'-separated."""
+    (e.g. a former name) that other files may use for this competition, ';'-separated.
+    type: 'competition' (blank) or 'championship' (a circuit's national championship)."""
+    type = type.strip().lower() or "competition"
+    if type not in COMPETITION_TYPES:
+        raise SystemExit(f"{where}: type must be 'competition' or 'championship' (blank = competition)")
     names = [c.strip() for c in circuits.split(";") if c.strip()]
     if not names:
         raise SystemExit(f"{where}: circuit is blank")
@@ -480,8 +508,8 @@ def add_competition(ctx: Ctx, name: str, circuits: str, notes: str | None, where
         if key(n) in ctx.competition_keys:
             raise SystemExit(f"{where}: {n!r} is already a name or alias of {ctx.competition_keys[key(n)]!r}")
     comp_id = ctx.db.execute(
-        "INSERT INTO competition (name, school_id, host, notes) VALUES (?, ?, ?, ?)",
-        (name, school_for(ctx, school, where), host or None, notes or None)).lastrowid
+        "INSERT INTO competition (name, type, school_id, host, notes) VALUES (?, ?, ?, ?, ?)",
+        (name, type, school_for(ctx, school, where), host or None, notes or None)).lastrowid
     circuit_ids = tuple(dict.fromkeys(ctx.circuit_by_name[c] for c in names))
     for c in circuit_ids:
         ctx.db.execute("INSERT INTO competition_circuit VALUES (?, ?)", (comp_id, c))
@@ -509,7 +537,38 @@ def add_result_team_seasons(ctx: Ctx):
         " WHERE source = 'ekta'")
 
 
+def check_championships(ctx: Ctx):
+    """A championship-type competition and its manager's elevated designation
+    (e.g. ASA Championship) say the same thing in two places; flag disagreements."""
+    for event_id, event_name, ref, managers in ctx.db.execute(
+            "SELECT e.id, e.name, e.data_ref, group_concat(DISTINCT t.circuit_manager_id)"
+            " FROM event e JOIN competition c ON c.id = e.competition_id"
+            " JOIN competition_circuit cc ON cc.competition_id = c.id"
+            " LEFT JOIN circuit_manager_term t ON t.circuit_id = cc.circuit_id"
+            "  AND (t.start_year IS NULL OR e.season_start_year >= t.start_year)"
+            "  AND (t.end_year IS NULL OR e.season_start_year <= t.end_year)"
+            " WHERE c.type = 'championship' AND NOT EXISTS (SELECT 1 FROM event_designation ed"
+            "  JOIN designation d ON d.id = ed.designation_id WHERE ed.event_id = e.id AND d.elevated = 1)"
+            " GROUP BY e.id ORDER BY e.id").fetchall():
+        mgrs = [ctx.manager_names[int(m)] for m in (managers or "").split(",")
+                if m and int(m) in ctx.elevated_designation]
+        if mgrs:
+            ctx.issue(ref, "warning", "championship_not_designated",
+                      f"{event_name} is a championship, but has no {' or '.join(mgrs)} championship designation "
+                      "(see data/event_designations.csv).")
+    for ed_ref, event_name, mgr, des in ctx.db.execute(
+            "SELECT ed.data_ref, e.name, cm.abbreviation, d.name FROM event_designation ed"
+            " JOIN designation d ON d.id = ed.designation_id AND d.elevated = 1"
+            " JOIN circuit_manager cm ON cm.id = ed.circuit_manager_id"
+            " JOIN event e ON e.id = ed.event_id JOIN competition c ON c.id = e.competition_id"
+            " WHERE c.type != 'championship' ORDER BY ed.id"):
+        ctx.issue(ed_ref, "warning", "designation_not_championship",
+                  f"{event_name} has {mgr}'s {des!r} designation, but its competition isn't a championship "
+                  "(set type = championship in data/competitions.csv).")
+
+
 def post_checks(ctx: Ctx):
+    check_championships(ctx)
     names = [r[0] for r in ctx.db.execute("SELECT name FROM person ORDER BY name")]
     for i, a in enumerate(names):
         for b in names[i + 1:]:
@@ -598,7 +657,7 @@ def setup(db: sqlite3.Connection) -> Ctx:
     for n, row in enumerate(read_csv("competitions.csv"), start=2):
         add_competition(ctx, row["name"], row["circuit"], row["notes"], f"data/competitions.csv line {n}",
                         row.get("ekta_org_id", ""), row.get("aliases", ""),
-                        row.get("school", ""), row.get("host", ""))
+                        row.get("school", ""), row.get("host", ""), row.get("type", ""))
     return ctx
 
 

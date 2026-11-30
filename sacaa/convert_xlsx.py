@@ -21,7 +21,7 @@ from . import build, xlsx_legacy
 DEFAULT_XLSX = build.ROOT / "ASA Competition Results.xlsx"
 # Every row cites the spreadsheet as its secondary source; primary sources ('source') start blank.
 FILES = {
-    "events.csv": ["competition", "season", "label", "date", "location", "status", "video_url",
+    "events.csv": ["competition", "season", "label", "date", "location", "format", "status", "video_url",
                    "notes", "source", "secondary_source"],
     "placements.csv": ["competition", "season", "label", "placement", "team", "video_url", "notes",
                        "source", "secondary_source"],
@@ -49,7 +49,7 @@ def convert(xlsx: Path, out: Path, force: bool = False) -> sqlite3.Connection:
     v = lambda x: "" if x is None else x  # noqa: E731
     key_cols = "c.name, e.season, e.label"
 
-    events = [[c, s, v(lab), v(d), v(loc), st, v(url), v(notes), *origin(ref)]
+    events = [[c, s, v(lab), v(d), v(loc), "", st, v(url), v(notes), *origin(ref)]
               for c, s, lab, d, loc, st, url, notes, ref in db.execute(
                   f"SELECT {key_cols}, e.date, e.location, e.status, e.video_url, e.notes, e.data_ref"
                   f" FROM event e JOIN competition c ON c.id = e.competition_id ORDER BY {EVENT_ORDER}")]

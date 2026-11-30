@@ -7,7 +7,8 @@ records, and the results in data/results/ attach to them.
   organization has used in any season, against SACAA's names and aliases. Set
   ekta_org_id in data/teams.csv or data/competitions.csv to pin a match, or to
   'none' to say a team or competition isn't in Ekta.
-- Ekta organizations with no SACAA match become new teams and competitions.
+- Ekta organizations with no SACAA match become new teams and competitions; a
+  new competition Ekta ever marks `elevated` gets type 'championship'.
 - Each Ekta instance becomes a team_season or event, linked by ekta_oiid.
 - An `elevated` competition gets its manager's elevated designation (e.g. ASA
   Championship), and Ekta labels become designations of that manager, matched by
@@ -146,7 +147,9 @@ def link_identities(ctx: Ctx, snap: Snapshot):
         if org in ctx.comp_by_org:
             continue
         name = _free_name(ctx, "competition", insts[-1].name or f"Ekta competition {org}")
-        comp_id = ctx.db.execute("INSERT INTO competition (name) VALUES (?)", (name,)).lastrowid
+        # A competition Ekta marks elevated is a manager's own championship.
+        comp_type = "championship" if any(i.elevated for i in insts) else "competition"
+        comp_id = ctx.db.execute("INSERT INTO competition (name, type) VALUES (?, ?)", (name, comp_type)).lastrowid
         ctx.competition_by_name[name] = (comp_id, ())
         ctx.competition_keys.setdefault(key(name), name)
         _link_competition(ctx, name, comp_id, org, snap)

@@ -133,9 +133,10 @@ def test_unknown_source_key_stops_the_build(data):
     ("placements.csv", "Jeena,2017-18,,1,", "Jeena,2017-18,,first,", "placement should be a whole number"),
     ("awards.csv", "Jeena,2017-18,,Outstanding Male Solo,", "Jeena,2017-18,,Best Male Solo,", "unknown award category"),
     ("events.csv", "Jeena,2018-19,,", "Jeena,2017-18,,", "listed twice"),
-    ("events.csv", "Jeena,2017-18,,,,held,", "Jeena,2017-18,,,,postponed,", "status must be one of"),
-    ("events.csv", "Jeena,2017-18,,,,held,", "Jeena,2017-18,,11/19/2017,,held,", "should be written YYYY-MM-DD"),
-    ("events.csv", "Jeena,2017-18,,,,held,", "Jeena,2017-18,,2018-02-30,,held,", "should be written YYYY-MM-DD"),
+    ("events.csv", "Jeena,2017-18,,,,,held,", "Jeena,2017-18,,,,,postponed,", "status must be one of"),
+    ("events.csv", "Jeena,2017-18,,,,,held,", "Jeena,2017-18,,,,Zoom,held,", "format must be one of"),
+    ("events.csv", "Jeena,2017-18,,,,,held,", "Jeena,2017-18,,11/19/2017,,,held,", "should be written YYYY-MM-DD"),
+    ("events.csv", "Jeena,2017-18,,,,,held,", "Jeena,2017-18,,2018-02-30,,,held,", "should be written YYYY-MM-DD"),
 ])
 def test_bad_results_rows_stop_the_build(data, file, find, replace, message):
     path = data / "results" / file
@@ -218,8 +219,8 @@ def test_ekta_snapshot(data):
 def test_event_dates(data):
     events = data / "results" / "events.csv"
     text = events.read_text()
-    text = text.replace("Jeena,2017-18,,,,held,", "Jeena,2017-18,,2018-02-17,,held,", 1)
-    text = text.replace("Jeena,2018-19,,,,held,", "Jeena,2018-19,,2081-02-16,,held,", 1)   # typo'd year
+    text = text.replace("Jeena,2017-18,,,,,held,", "Jeena,2017-18,,2018-02-17,,,held,", 1)
+    text = text.replace("Jeena,2018-19,,,,,held,", "Jeena,2018-19,,2081-02-16,,,held,", 1)   # typo'd year
     events.write_text(text)
     db = build(data)
     assert one(db, "SELECT date FROM event WHERE name = 'Jeena 2017-18'") == "2018-02-17"
@@ -253,7 +254,7 @@ def test_bad_whole_team_rows(data, replacement, message):
 
 def test_competition_school_and_host(data):
     comps = data / "competitions.csv"
-    comps.write_text(comps.read_text().replace("Anahat,Anahat,,A Cappella,,,", "Anahat,Anahat,,A Cappella,UC Berkeley,Indus,"))
+    comps.write_text(comps.read_text().replace("Anahat,Anahat,,,A Cappella,,,", "Anahat,Anahat,,,A Cappella,UC Berkeley,Indus,"))
     db = build(data)
     # The competition and the team share one school record.
     assert db.execute("SELECT c.host, c.school_id = t.school_id FROM competition c, team t"
@@ -261,7 +262,7 @@ def test_competition_school_and_host(data):
 
 
 @pytest.mark.parametrize("file, find, replace", [
-    ("competitions.csv", "Anahat,Anahat,,A Cappella,,,", "Anahat,Anahat,,A Cappella,Berkeley,,"),
+    ("competitions.csv", "Anahat,Anahat,,,A Cappella,,,", "Anahat,Anahat,,,A Cappella,Berkeley,,"),
     ("teams.csv", "BU Suno,BU,", "BU Suno,Boston U,"),
 ])
 def test_unknown_school_stops_the_build(data, file, find, replace):
@@ -269,4 +270,73 @@ def test_unknown_school_stops_the_build(data, file, find, replace):
     assert find in path.read_text()
     path.write_text(path.read_text().replace(find, replace, 1))
     with pytest.raises(SystemExit, match="unknown school .*add it to data/schools.csv"):
+        build(data)
+
+
+def test_event_format(data):
+    events = data / "results" / "events.csv"
+    text = events.read_text()
+    assert "A3,2020-21,,,Virtual,,held," in text
+    text = text.replace("A3,2020-21,,,Virtual,,held,", "A3,2020-21,,,,virtual,held,")
+    text = text.replace("Jeena,2017-18,,,,,held,", "Jeena,2017-18,,,Houston,virtual,held,", 1)
+    events.write_text(text)
+    db = build(data)
+    assert db.execute("SELECT format, location FROM event WHERE name = 'All-American Awaaz 2020-21'").fetchone() == (
+        "virtual", None)
+    assert db.execute("SELECT kind FROM import_issue WHERE kind = 'virtual_with_location'").fetchall() == [
+        ("virtual_with_location",)]
+
+
+def test_championship_tallies_are_separate(data):
+    db = build(data)
+    assert one(db, "SELECT type FROM competition WHERE name = 'All-American Awaaz'") == "championship"
+    assert one(db, "SELECT type FROM competition WHERE name = 'Anahat'") == "competition"
+    # Every placement counts toward exactly one of the two tallies.
+    for kind in ("competition", "championship"):
+        for n, place in ((1, "1st"), (2, "2nd"), (3, "3rd")):
+            assert one(db, f"SELECT sum({kind}_{place}) FROM team_summary") == one(
+                db, f"SELECT count(*) FROM results WHERE type = '{kind}' AND placement = {n}")
+        assert one(db, f"SELECT sum({kind}_awards) FROM team_summary") == one(
+            db, f"SELECT count(*) FROM award_winners WHERE type = '{kind}' AND team IS NOT NULL")
+    assert one(db, "SELECT sum(championship_1st) FROM team_summary") > 0
+    assert one(db, "SELECT count(*) FROM import_issue WHERE kind LIKE '%championship%'") == 0
+
+
+def test_championship_and_designation_must_agree(data):
+    eds = data / "event_designations.csv"
+    eds.write_text(eds.read_text().replace("A3,2018-19,,ASA,Championship,,,\n", "")
+                   + "Anahat,2018-19,,ASA,Championship,,,\n")
+    db = build(data)
+    assert set(db.execute("SELECT kind, message LIKE 'All-American Awaaz 2018-19%' OR message LIKE 'Anahat 2018-19%'"
+                          " FROM import_issue WHERE kind LIKE '%championship%'").fetchall()) == {
+        ("championship_not_designated", 1), ("designation_not_championship", 1)}
+
+
+def test_bad_competition_type(data):
+    comps = data / "competitions.csv"
+    comps.write_text(comps.read_text().replace("A3,championship,", "A3,national,"))
+    with pytest.raises(SystemExit, match="type must be 'competition' or 'championship'"):
+        build(data)
+
+
+def test_school_coordinates_and_map(data):
+    schools = data / "schools.csv"
+    text = schools.read_text().replace("short_name,name,notes", "short_name,name,city,state,latitude,longitude,notes")
+    text = "\n".join(line + ",,,," if line and not line.startswith("short_name") else line
+                     for line in text.split("\n"))
+    text = text.replace("UT,,,,,,", "UT,,Austin,TX,30.2849,-97.7341,")
+    schools.write_text(text)
+    comps = data / "competitions.csv"
+    comps.write_text(comps.read_text().replace("Jeena,Jeena,,,A Cappella,,", "Jeena,Jeena,,,A Cappella,UT,"))
+    db = build(data)
+    rows = db.execute("SELECT kind, name, school, latitude FROM map ORDER BY kind, name").fetchall()
+    assert ("competition", "Jeena", "UT", 30.2849) in rows
+    assert {r[2] for r in rows} == {"UT"}                   # schools without coordinates aren't mapped
+    assert {r[0] for r in rows} == {"competition", "team"}
+
+    schools.write_text(text.replace("30.2849,-97.7341", "30.2849,"))
+    with pytest.raises(SystemExit, match="both latitude and longitude"):
+        build(data)
+    schools.write_text(text.replace("30.2849,-97.7341", "302.849,-97.7341"))
+    with pytest.raises(SystemExit, match="isn't a valid latitude"):
         build(data)

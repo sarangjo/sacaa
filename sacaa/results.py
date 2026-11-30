@@ -25,6 +25,7 @@ from .build import Ctx, cite, csv_season, read_csv, squash
 
 ORDINALS = {1: "1st", 2: "2nd", 3: "3rd"}
 STATUSES = ("held", "cancelled")
+FORMATS = ("in-person", "virtual", "hybrid")    # Ekta's competitionType: inPerson, virtual, hybrid
 
 
 def ordinal(n: int) -> str:
@@ -87,13 +88,19 @@ def load_events(ctx: Ctx) -> dict:
         status = row["status"] or "held"
         if status not in STATUSES:
             raise SystemExit(f"{where}: status must be one of {', '.join(STATUSES)}")
+        fmt = row.get("format") or None
+        if fmt is not None and fmt not in FORMATS:
+            raise SystemExit(f"{where}: format must be one of {', '.join(FORMATS)}, or blank if unknown")
+        if fmt == "virtual" and row["location"]:
+            ctx.issue(where, "warning", "virtual_with_location",
+                      f"{row['competition']} {season}: format is virtual but a location is given.")
         name = f"{comp} {season}" + (f" ({label})" if label else "")
         date = parse_date(ctx, row["date"], start_year, name, where)
         event_id = ctx.db.execute(
             "INSERT INTO event (name, competition_id, season, season_start_year, label, date,"
-            " location, status, video_url, notes, data_ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " location, format, status, video_url, notes, data_ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (name, comp_id, season, start_year, label, date, row["location"] or None,
-             status, row["video_url"] or None, row["notes"] or None, where),
+             fmt, status, row["video_url"] or None, row["notes"] or None, where),
         ).lastrowid
         cite(ctx, "event", event_id, row, where)
         events[k] = (event_id, circuits)

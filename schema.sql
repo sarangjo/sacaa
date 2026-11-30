@@ -77,6 +77,10 @@ CREATE TABLE school (
     id          INTEGER PRIMARY KEY,
     short_name  TEXT NOT NULL UNIQUE,   -- as used in data files and team names: TAMU, UCLA, ...
     name        TEXT,                   -- full name
+    city        TEXT,
+    state       TEXT,                   -- two-letter postal code
+    latitude    REAL CHECK (latitude BETWEEN -90 AND 90),     -- campus location, for maps
+    longitude   REAL CHECK (longitude BETWEEN -180 AND 180),
     notes       TEXT
 );
 
@@ -117,6 +121,9 @@ CREATE TABLE team_alias (
 CREATE TABLE competition (
     id           INTEGER PRIMARY KEY,
     name         TEXT NOT NULL UNIQUE,
+    -- 'championship' = a circuit's national championship (e.g. All-American Awaaz).
+    -- Team records count competition and championship results separately.
+    type         TEXT NOT NULL DEFAULT 'competition' CHECK (type IN ('competition', 'championship')),
     school_id    INTEGER REFERENCES school(id),   -- the university it's held at
     host         TEXT,                            -- the organization that puts it on
     city         TEXT,
@@ -142,7 +149,8 @@ CREATE TABLE event (
     season_inferred    INTEGER NOT NULL DEFAULT 0,  -- 1 if season was guessed from a bare year
     label              TEXT,                   -- distinguishes two editions in one season, e.g. "Non-Bid"
     date               TEXT,                   -- ISO date, when known
-    location           TEXT,
+    location           TEXT,                   -- where it was held; blank for a virtual event
+    format             TEXT CHECK (format IN ('in-person', 'virtual', 'hybrid')),  -- NULL = unknown
     status             TEXT NOT NULL DEFAULT 'held' CHECK (status IN ('held', 'cancelled')),
     theme              TEXT,
     video_url          TEXT,                   -- full show / playlist
@@ -289,6 +297,7 @@ CREATE INDEX idx_award_person_person ON award_person(person_id);
 CREATE VIEW results AS
 SELECT
     c.name               AS competition,
+    c.type,
     e.season,
     e.label,
     p.placement,
@@ -312,6 +321,7 @@ ORDER BY e.season_start_year DESC, c.name, p.placement;
 CREATE VIEW award_winners AS
 SELECT
     c.name               AS competition,
+    c.type,
     e.season,
     ac.name              AS category,
     a.label              AS award_as_printed,
@@ -335,24 +345,85 @@ JOIN award_category ac ON ac.id = a.category_id
 LEFT JOIN team t       ON t.id = a.team_id
 ORDER BY e.season_start_year DESC, c.name, ac.name;
 
+-- Each team's record. Competition and championship results are counted
+-- separately and never added together.
 CREATE VIEW team_summary AS
+WITH perf AS (
+    SELECT p.team_id, p.event_id, p.placement, c.type, e.season, e.season_start_year
+    FROM performance p
+    JOIN event e       ON e.id = p.event_id
+    JOIN competition c ON c.id = e.competition_id
+), aw AS (
+    SELECT a.team_id, c.type
+    FROM award a
+    JOIN event e       ON e.id = a.event_id
+    JOIN competition c ON c.id = e.competition_id
+    WHERE a.team_id IS NOT NULL
+)
 SELECT
-    t.name                                             AS team,
-    s.short_name                                       AS school,
-    count(DISTINCT p.event_id)                         AS events_recorded,
-    sum(p.placement = 1)                               AS first_place,
-    sum(p.placement = 2)                               AS second_place,
-    sum(p.placement = 3)                               AS third_place,
-    (SELECT count(*) FROM award a WHERE a.team_id = t.id)  AS awards,
-    min(e.season)                                      AS first_season,
-    max(e.season)                                      AS last_season,
-    t.id                                               AS team_id
+    t.name                                                              AS team,
+    s.short_name                                                        AS school,
+    count(DISTINCT CASE WHEN p.type = 'competition' THEN p.event_id END)   AS competition_events,
+    coalesce(sum(p.type = 'competition' AND p.placement = 1), 0)        AS competition_1st,
+    coalesce(sum(p.type = 'competition' AND p.placement = 2), 0)        AS competition_2nd,
+    coalesce(sum(p.type = 'competition' AND p.placement = 3), 0)        AS competition_3rd,
+    (SELECT count(*) FROM aw WHERE aw.team_id = t.id AND aw.type = 'competition')   AS competition_awards,
+    count(DISTINCT CASE WHEN p.type = 'championship' THEN p.event_id END)  AS championship_events,
+    coalesce(sum(p.type = 'championship' AND p.placement = 1), 0)       AS championship_1st,
+    coalesce(sum(p.type = 'championship' AND p.placement = 2), 0)       AS championship_2nd,
+    coalesce(sum(p.type = 'championship' AND p.placement = 3), 0)       AS championship_3rd,
+    (SELECT count(*) FROM aw WHERE aw.team_id = t.id AND aw.type = 'championship')  AS championship_awards,
+    (SELECT season FROM perf WHERE perf.team_id = t.id ORDER BY season_start_year LIMIT 1)       AS first_season,
+    (SELECT season FROM perf WHERE perf.team_id = t.id ORDER BY season_start_year DESC LIMIT 1)  AS last_season,
+    t.id                                                                AS team_id
 FROM team t
-LEFT JOIN school s       ON s.id = t.school_id
-LEFT JOIN performance p  ON p.team_id = t.id
-LEFT JOIN event e        ON e.id = p.event_id
+LEFT JOIN school s ON s.id = t.school_id
+LEFT JOIN perf p   ON p.team_id = t.id
 GROUP BY t.id
-ORDER BY first_place DESC, second_place DESC, third_place DESC, awards DESC;
+ORDER BY championship_1st DESC, championship_2nd DESC, championship_3rd DESC,
+         competition_1st DESC, competition_2nd DESC, competition_3rd DESC,
+         championship_awards + competition_awards DESC;
+
+-- One row per team and per competition that has a school with coordinates,
+-- placed at its school. datasette-cluster-map draws any table with latitude
+-- and longitude columns as a map.
+CREATE VIEW map AS
+SELECT
+    'team'               AS kind,
+    t.name               AS name,
+    ci.name              AS circuit,
+    s.short_name         AS school,
+    s.name               AS school_name,
+    s.city,
+    s.state,
+    (SELECT count(DISTINCT p.event_id) FROM performance p WHERE p.team_id = t.id)  AS events_recorded,
+    s.latitude,
+    s.longitude,
+    t.id                 AS team_id,
+    NULL                 AS competition_id
+FROM team t
+JOIN school s   ON s.id = t.school_id
+JOIN circuit ci ON ci.id = t.circuit_id
+WHERE s.latitude IS NOT NULL AND s.longitude IS NOT NULL
+UNION ALL
+SELECT
+    c.type,
+    c.name,
+    (SELECT group_concat(ci.name, ', ') FROM competition_circuit cc
+       JOIN circuit ci ON ci.id = cc.circuit_id WHERE cc.competition_id = c.id),
+    s.short_name,
+    s.name,
+    s.city,
+    s.state,
+    (SELECT count(*) FROM event e WHERE e.competition_id = c.id AND e.status = 'held'),
+    s.latitude,
+    s.longitude,
+    NULL,
+    c.id
+FROM competition c
+JOIN school s ON s.id = c.school_id
+WHERE s.latitude IS NOT NULL AND s.longitude IS NOT NULL
+ORDER BY kind DESC, name;
 
 -- Every event with its designations, one row per (event, manager).
 -- Events with no designation are still listed, with NULL manager columns.
@@ -360,6 +431,7 @@ CREATE VIEW event_designations AS
 SELECT
     e.name               AS event,
     c.name               AS competition,
+    c.type,
     e.season,
     e.label,
     cm.abbreviation      AS circuit_manager,
@@ -381,6 +453,7 @@ CREATE VIEW person_awards AS
 SELECT
     pe.name              AS person,
     c.name               AS competition,
+    c.type,
     e.season,
     ac.name              AS category,
     t.name               AS team,
