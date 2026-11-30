@@ -345,6 +345,145 @@ JOIN award_category ac ON ac.id = a.category_id
 LEFT JOIN team t       ON t.id = a.team_id
 ORDER BY e.season_start_year DESC, c.name, ac.name;
 
+-- Everything that happened at one event: placings first, then awards.
+-- Pick a competition and season with the facets (or ?event=...) in Datasette.
+CREATE VIEW event_results AS
+SELECT * FROM (
+    SELECT
+        e.name               AS event,
+        c.name               AS competition,
+        c.type,
+        e.season,
+        e.label,
+        'placement'          AS section,
+        p.placement_label    AS result,
+        NULL                 AS award_as_printed,
+        t.name               AS team,
+        NULL                 AS people,
+        NULL                 AS song,
+        p.video_url,
+        (SELECT group_concat(coalesce(s.key, s.url) || coalesce(' ' || ci.locator, ''), '; ')
+           FROM citation ci JOIN source s ON s.id = ci.source_id
+          WHERE ci.entity = 'performance' AND ci.entity_id = p.id AND ci.role = 'primary')  AS primary_sources,
+        p.notes,
+        p.data_ref,
+        e.season_start_year,
+        0                    AS section_order,
+        p.placement          AS sort_key,
+        e.id                 AS event_id
+    FROM performance p
+    JOIN event e       ON e.id = p.event_id
+    JOIN competition c ON c.id = e.competition_id
+    JOIN team t        ON t.id = p.team_id
+    WHERE p.placement IS NOT NULL
+    UNION ALL
+    SELECT
+        e.name,
+        c.name,
+        c.type,
+        e.season,
+        e.label,
+        'award',
+        ac.name,
+        nullif(a.label, ac.name),
+        t.name,
+        CASE WHEN a.whole_team THEN '(whole team)' ELSE
+        (SELECT group_concat(pe.name, ', ')
+           FROM award_person ap JOIN person pe ON pe.id = ap.person_id
+          WHERE ap.award_id = a.id) END,
+        a.song_title,
+        a.video_url,
+        (SELECT group_concat(coalesce(s.key, s.url) || coalesce(' ' || ci.locator, ''), '; ')
+           FROM citation ci JOIN source s ON s.id = ci.source_id
+          WHERE ci.entity = 'award' AND ci.entity_id = a.id AND ci.role = 'primary'),
+        a.notes,
+        a.data_ref,
+        e.season_start_year,
+        1,
+        ac.id,
+        e.id
+    FROM award a
+    JOIN event e           ON e.id = a.event_id
+    JOIN competition c     ON c.id = e.competition_id
+    JOIN award_category ac ON ac.id = a.category_id
+    LEFT JOIN team t       ON t.id = a.team_id
+)
+ORDER BY season_start_year DESC, competition, label, section_order, sort_key, team;
+
+-- One team's history: every placing and award, oldest first. Pick the team
+-- with the facet (or ?team=...) in Datasette. Awards with no team aren't listed.
+CREATE VIEW team_history AS
+SELECT * FROM (
+    SELECT
+        t.name               AS team,
+        sc.short_name        AS school,
+        e.season,
+        e.date,
+        c.name               AS competition,
+        c.type,
+        e.label,
+        'placement'          AS section,
+        p.placement_label    AS result,
+        NULL                 AS award_as_printed,
+        NULL                 AS people,
+        NULL                 AS song,
+        p.video_url,
+        (SELECT group_concat(coalesce(s.key, s.url) || coalesce(' ' || ci.locator, ''), '; ')
+           FROM citation ci JOIN source s ON s.id = ci.source_id
+          WHERE ci.entity = 'performance' AND ci.entity_id = p.id AND ci.role = 'primary')  AS primary_sources,
+        p.notes,
+        p.data_ref,
+        e.season_start_year,
+        0                    AS section_order,
+        p.placement          AS sort_key,
+        e.name               AS event,
+        e.id                 AS event_id,
+        t.id                 AS team_id
+    FROM performance p
+    JOIN event e        ON e.id = p.event_id
+    JOIN competition c  ON c.id = e.competition_id
+    JOIN team t         ON t.id = p.team_id
+    LEFT JOIN school sc ON sc.id = t.school_id
+    WHERE p.placement IS NOT NULL
+    UNION ALL
+    SELECT
+        t.name,
+        sc.short_name,
+        e.season,
+        e.date,
+        c.name,
+        c.type,
+        e.label,
+        'award',
+        ac.name,
+        nullif(a.label, ac.name),
+        CASE WHEN a.whole_team THEN '(whole team)' ELSE
+        (SELECT group_concat(pe.name, ', ')
+           FROM award_person ap JOIN person pe ON pe.id = ap.person_id
+          WHERE ap.award_id = a.id) END,
+        a.song_title,
+        a.video_url,
+        (SELECT group_concat(coalesce(s.key, s.url) || coalesce(' ' || ci.locator, ''), '; ')
+           FROM citation ci JOIN source s ON s.id = ci.source_id
+          WHERE ci.entity = 'award' AND ci.entity_id = a.id AND ci.role = 'primary'),
+        a.notes,
+        a.data_ref,
+        e.season_start_year,
+        1,
+        ac.id,
+        e.name,
+        e.id,
+        t.id
+    FROM award a
+    JOIN event e           ON e.id = a.event_id
+    JOIN competition c     ON c.id = e.competition_id
+    JOIN award_category ac ON ac.id = a.category_id
+    JOIN team t            ON t.id = a.team_id
+    LEFT JOIN school sc    ON sc.id = t.school_id
+)
+-- Within a season: by date where known; the championship, which ends the season, last.
+ORDER BY team, season_start_year, type = 'championship', date, competition, label, section_order, sort_key;
+
 -- Each team's record. Competition and championship results are counted
 -- separately and never added together.
 CREATE VIEW team_summary AS

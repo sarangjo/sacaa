@@ -5,6 +5,14 @@ databases:
     tables:
       results:
         description: Placements (1st/2nd/3rd) at every recorded event, newest first.
+      event_results:
+        description: "Everything that happened at one event: placings, then awards. Pick a competition and then a season from the facets below, or pick from the event facet."
+        facets: [competition, season, event]
+        facet_size: 40
+      team_history:
+        description: "One team's history: every placing and award, oldest first, with competitions and championships marked by type. Pick a team from the team facet below. Totals are in team_summary."
+        facets: [team, type, section]
+        facet_size: 60
       award_winners:
         description: Every award with the winning people, team, song and primary sources.
       team_summary:

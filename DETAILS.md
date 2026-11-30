@@ -90,6 +90,14 @@ A **primary source** is where a fact was originally published: the competition's
 - **`notes/to-verify.md`**: results that look odd and need checking against other sources.
 - **The original spreadsheet** (`ASA Competition Results.xlsx`, source key `asa-xlsx`) was converted into `data/results/` by `python -m sacaa.convert_xlsx`. That conversion doesn't run again: it refuses to overwrite the results files, which may have been edited since. Cell comments holding extra videos became `links.csv` rows, and two results typed only into comments (A3 2016-17) became award rows. The Awaazein scratch cells (K12–K15) were left out. Once you're happy with the CSVs, the spreadsheet can be deleted.
 
+## One event's results
+
+The `event_results` view lists everything that happened at an event: its placings in order, then its awards, with the team, the winners' names, the song and any primary sources. In Datasette, click a competition and then a season in the facets above the table (or pick the event from the `event` facet). The URL is shareable, e.g. `/sacaa/event_results?competition=Anahat&season=2019-20`. Use `section` to show only `placement` or `award` rows.
+
+## One team's history
+
+The `team_history` view lists every placing and award a team has won, oldest first. Within a season, events are ordered by date where known, with the championship last. Each row shows the competition, whether it's a `competition` or a `championship`, the result, the winners' names, the song and any primary sources. In Datasette, pick a team from the `team` facet, e.g. `/sacaa/team_history?team=UTD+Dhunki`. Use the `type` and `section` facets to narrow it to championships, or to placings or awards. Awards that don't name a team aren't listed. The totals are in `team_summary`.
+
 ## The map
 
 The `map` view has one row per team, and one per competition, placed at its school's coordinates. Datasette draws it as a clustered map (the `datasette-cluster-map` plugin finds the `latitude` and `longitude` columns on its own). Filter or facet on `kind` to see only teams, competitions or championships, or on `circuit` or `state`. Click a pin for its details.

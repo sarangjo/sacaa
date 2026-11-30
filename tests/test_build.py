@@ -340,3 +340,34 @@ def test_school_coordinates_and_map(data):
     schools.write_text(text.replace("30.2849,-97.7341", "302.849,-97.7341"))
     with pytest.raises(SystemExit, match="isn't a valid latitude"):
         build(data)
+
+
+def test_event_results(data):
+    db = build(data)
+    rows = db.execute("SELECT section, result, team, people, song FROM event_results"
+                      " WHERE competition = 'Anahat' AND season = '2019-20'").fetchall()
+    # Placings first, in order, then every award.
+    assert [r[:3] for r in rows[:3]] == [("placement", "1st", "UTD Dhunki"), ("placement", "2nd", "TAMU Swaram"),
+                                         ("placement", "3rd", "CMU Saans")]
+    assert {r[0] for r in rows[3:]} == {"award"}
+    assert len(rows) == 3 + one(db, "SELECT count(*) FROM award a JOIN event e ON e.id = a.event_id"
+                                    " WHERE e.name = 'Anahat 2019-20'")
+    assert ("award", "Outstanding Arrangement", "CMU Saans", None, "Aaja Nachle/Please Don't Stop the Music") in rows
+    # Every placement and award appears exactly once.
+    assert one(db, "SELECT count(*) FROM event_results") == one(
+        db, "SELECT (SELECT count(*) FROM results) + (SELECT count(*) FROM award)")
+
+
+def test_team_history(data):
+    db = build(data)
+    rows = db.execute("SELECT season, competition, type, section, result FROM team_history"
+                      " WHERE team = 'UTD Dhunki'").fetchall()
+    # Every placing and team award, once each.
+    assert sum(r[3] == "placement" for r in rows) == one(db, "SELECT count(*) FROM results WHERE team = 'UTD Dhunki'")
+    assert sum(r[3] == "award" for r in rows) == one(db, "SELECT count(*) FROM award_winners WHERE team = 'UTD Dhunki'")
+    # Oldest first; within a season, the championship comes last.
+    seasons = [r[0] for r in rows]
+    assert seasons == sorted(seasons)
+    s2122 = [r[1] for r in rows if r[0] == "2021-22"]
+    assert s2122[-1] == "All-American Awaaz" and s2122[0] != "All-American Awaaz"
+    assert one(db, "SELECT count(*) FROM team_history WHERE team IS NULL") == 0
