@@ -320,6 +320,15 @@ def test_event_dates(data):
         ("date_outside_season",)]
 
 
+def test_report_lists_held_events_with_no_date(data):
+    build(data)
+    report = (data.parent / "report.md").read_text()
+    section = report.split("## Events with no date", 1)[1].split("\n## ", 1)[0]
+    assert "- Anahat 2005-06 — `data/results/events.csv line 8`" in section
+    # A cancelled event has no date to find.
+    assert "All-American Awaaz 2019-20" not in section
+
+
 def test_whole_team_award(data):
     awards = data / "results" / "awards.csv"
     row = "Gathe Raho,2013-14,Outstanding Male Solo,,,CMU Deewane,,"
@@ -511,6 +520,22 @@ def test_award_rows_show_the_performance(data):
                       " JOIN performance p ON p.id = a.performance_id"
                       " WHERE a.competition = 'Anahat' AND a.season = '2011-12' AND a.team = 'Rutgers RAAG'").fetchone() == (
         "Rutgers RAAG", "https://www.youtube.com/watch?v=8DSN1F1kk88", "Anahat", "2011-12")
+
+
+def test_event_summary(data):
+    db = build(data)
+    # One row per event, cancelled ones included.
+    assert one(db, "SELECT count(*) FROM event_summary") == one(db, "SELECT count(*) FROM event")
+    assert db.execute("SELECT status, participations FROM event_summary"
+                      " WHERE event = 'All-American Awaaz 2019-20'").fetchone() == ("cancelled", 0)
+    # The counts add up to the rows behind them.
+    assert db.execute("SELECT sum(participations), sum(placed), sum(awards) FROM event_summary").fetchone() == (
+        one(db, "SELECT count(*) FROM performance"),
+        one(db, "SELECT count(*) FROM performance WHERE placement IS NOT NULL"),
+        one(db, "SELECT count(*) FROM award"))
+    row = db.execute("SELECT participations, placed FROM event_summary WHERE event = 'Anahat 2011-12'").fetchone()
+    assert row == (one(db, "SELECT count(*) FROM event_results WHERE event = 'Anahat 2011-12' AND section != 'award'"),
+                   one(db, "SELECT count(*) FROM event_results WHERE event = 'Anahat 2011-12' AND section = 'placement'"))
 
 
 def test_team_history(data):

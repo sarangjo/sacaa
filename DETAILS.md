@@ -123,7 +123,7 @@ A **primary source** is where a fact was originally published: the competition's
 ### Generated
 
 - **`sacaa.db`**: the database, rebuilt on every run. A failed build leaves the previous one as it was.
-- **`reports/data_report.md`**: data-quality warnings, each pointing at the file and line to fix (also available as the `import_issue` table), how many records cite a primary source, and the events with no results, no awards or no date.
+- **`reports/data_report.md`**: data-quality warnings, each pointing at the file and line to fix (also available as the `import_issue` table), how many records cite a primary source, and the events with no results, no awards or no date (cancelled events aren't listed as missing a date).
 
 ### Other
 
@@ -159,6 +159,10 @@ To edit or delete older rows, or to add events or links, edit the CSVs by hand. 
 ## One event's results
 
 The `event_results` view lists everything that happened at an event: its placings in order, then the other teams that competed (section `competed`), then its awards, with the team, the winners' names, the song and any primary sources. In Datasette, click a competition and then a season in the facets above the table (or pick the event from the `event` facet). The URL is shareable, e.g. `/sacaa/event_results?competition=Anahat&season=2019-20`. Use `section` to show only `placement`, `competed` or `award` rows. `more_videos` counts a performance's extra videos; they're listed in `performance_videos`. An award row's `video_url` is the winning team's performance video.
+
+## Every event at a glance
+
+The `event_summary` view lists every event (competition + season), newest first, with its date and status and how much is recorded for it: `participations` (teams in `performances.csv`, placed or not), `placed` and `awards`. Cancelled events are included. Sort by `participations` to find the events with few or no teams recorded, or use the `competition` facet to see one competition's seasons side by side.
 
 ## One team's history
 

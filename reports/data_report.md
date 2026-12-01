@@ -102,9 +102,8 @@ How many records cite a primary source (the `source` column of the data files).
 
 ## Events with no date
 
-After combining data/results/events.csv and Ekta. Add the date to events.csv (a new row if the event only comes from Ekta), or correct it in Ekta or data/ekta/fixes.csv.
+After combining data/results/events.csv and Ekta. Add the date to events.csv (a new row if the event only comes from Ekta), or correct it in Ekta or data/ekta/fixes.csv. Cancelled events aren't listed.
 
-- All-American Awaaz 2019-20 (cancelled) — `data/results/events.csv line 67`
 - All-American Awaaz 2026-27 — Ekta only
 - Anahat 2005-06 — `data/results/events.csv line 8`
 - Anahat 2006-07 — `data/results/events.csv line 9`

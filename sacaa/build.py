@@ -561,11 +561,12 @@ def write_report(db: sqlite3.Connection, path: Path):
         " (SELECT 1 FROM performance p WHERE p.event_id = e.id) ORDER BY name")] or ["- (none)"]
     out += ["", "## Events with no date", "",
             "After combining data/results/events.csv and Ekta. Add the date to events.csv (a new row if "
-            "the event only comes from Ekta), or correct it in Ekta or data/ekta/fixes.csv.", ""]
-    out += [f"- {n}" + (" (cancelled)" if st == "cancelled" else "")
+            "the event only comes from Ekta), or correct it in Ekta or data/ekta/fixes.csv. "
+            "Cancelled events aren't listed.", ""]
+    out += [f"- {n}"
             + (f" — `{ref}`" if ref.startswith("data/") else " — Ekta only" if ref.startswith("ekta") else "")
-            for n, st, ref in q("SELECT name, status, coalesce(data_ref, '') FROM event WHERE date IS NULL"
-                                " ORDER BY name")] or ["- (none)"]
+            for n, ref in q("SELECT name, coalesce(data_ref, '') FROM event WHERE date IS NULL"
+                            " AND status != 'cancelled' ORDER BY name")] or ["- (none)"]
     out += ["", "## Events with performances but no awards", "",
             "Events with placings or other teams listed, but no awards. (Events with neither are listed above.)", ""]
     out += [f"- {n}" for n, in q(

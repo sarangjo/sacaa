@@ -434,6 +434,26 @@ SELECT * FROM (
 )
 ORDER BY season DESC, competition, section_order, sort_key, team;
 
+-- Every event (competition + season) with how much of it is recorded:
+-- participations = teams listed in performances.csv, placed or not.
+-- Cancelled events are listed too, with status 'cancelled'.
+CREATE VIEW event_summary AS
+SELECT
+    e.name               AS event,
+    c.name               AS competition,
+    c.type,
+    e.season,
+    e.date,
+    e.status,
+    (SELECT count(*) FROM performance p WHERE p.event_id = e.id)  AS participations,
+    (SELECT count(*) FROM performance p WHERE p.event_id = e.id AND p.placement IS NOT NULL)  AS placed,
+    (SELECT count(*) FROM award a JOIN performance p ON p.id = a.performance_id
+      WHERE p.event_id = e.id)  AS awards,
+    e.id                 AS event_id
+FROM event e
+JOIN competition c ON c.id = e.competition_id
+ORDER BY e.season DESC, c.name;
+
 -- One team's history: every event it competed at (placed or not) and every
 -- award, oldest first. Pick the team with the facet (or ?team=...) in Datasette.
 CREATE VIEW team_history AS
