@@ -133,7 +133,7 @@ A **primary source** is where a fact was originally published: the competition's
 
 ## Adding results in the browser
 
-A small editor runs inside Datasette for adding teams (placed or not) and awards one row at a time. Start Datasette with the editor plugin:
+A small editor runs inside Datasette for adding teams (placed or not) and awards one row at a time, and for editing or deleting the ones already recorded. Start Datasette with the editor plugin:
 
 ```bash
 uv run datasette sacaa.db -m metadata.yml --plugins-dir plugins
@@ -153,8 +153,14 @@ then open http://localhost:8001/-/add-results (it's also in Datasette's menu, to
 - **A row the build rejects** (an unknown team, a team placed twice, a bad source key) is taken back out of the CSV. The error appears above the form, with what you typed still in it.
 - **New warnings** caused by the row (e.g. an individual award with no name) are shown at the top of the page.
 - **Undo** removes the row you just added, as long as it's still the last row of its file.
+- **Edit** (next to each team and award in the "Recorded so far" table) opens that row in a form:
+  - **Save** rewrites only that line of the CSV (every other line keeps its exact text) and rebuilds. If the build rejects the change, the file is put back and the error is shown.
+  - Changing a team's name on a performance also changes it on that performance's awards and links, so they stay with it. The page says how many there are, and the message after saving lists the lines changed.
+  - **Delete** removes the row, and the rows below it move up a line. A team with awards or links at the event can't be deleted until those are.
+  - If the line changed after the page was loaded (another edit, or the file edited by hand), nothing is saved: reload and make the change again.
+  - There's no undo for an edit or a delete; `git diff data/` shows what changed.
 
-To edit or delete older rows, or to add events or links, edit the CSVs by hand. The editor writes to `data/`, so only use it locally: don't pass `--plugins-dir plugins` to a public Datasette. The code is in `sacaa/editor.py`, its pages in `sacaa/templates/`, and `plugins/sacaa_editor.py` loads it into Datasette.
+To add or change events or links, or to move a row to another event, edit the CSVs by hand. The editor writes to `data/`, so only use it locally: don't pass `--plugins-dir plugins` to a public Datasette. The code is in `sacaa/editor.py`, its pages in `sacaa/templates/`, and `plugins/sacaa_editor.py` loads it into Datasette.
 
 ## One event's results
 

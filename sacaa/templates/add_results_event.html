@@ -40,7 +40,7 @@
 <h2>Recorded so far</h2>
 {% if results %}
 <table class="rows-and-columns ar-results">
-  <thead><tr><th>Result</th><th>Team</th><th>People</th><th>Song</th><th>Video</th><th>Notes</th><th>Row</th></tr></thead>
+  <thead><tr><th>Result</th><th>Team</th><th>People</th><th>Song</th><th>Video</th><th>Notes</th><th>Row</th><th></th></tr></thead>
   <tbody>
   {% for r in results %}
   <tr>
@@ -51,6 +51,7 @@
     <td>{% if r.video_url %}<a href="{{ r.video_url }}">video</a>{% endif %}{% if r.more_videos %} +{{ r.more_videos }} in links.csv{% endif %}</td>
     <td>{{ r.notes or "" }}</td>
     <td class="ar-meta">{{ r.data_ref or "" }}</td>
+    <td>{% if r.edit_url %}<a href="{{ r.edit_url }}">Edit</a>{% endif %}</td>
   </tr>
   {% endfor %}
   </tbody>

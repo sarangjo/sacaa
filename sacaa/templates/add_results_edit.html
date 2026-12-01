@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}Edit {{ file }} line {{ line }}{% endblock %}
+{% block extra_head %}
+<style>
+  .ar-form { margin: 1em 0 1.5em; }
+  .ar-fields { display: flex; flex-wrap: wrap; gap: 0.6em 0.8em; align-items: flex-end; }
+  .ar-fields label { display: flex; flex-direction: column; font-size: 0.85em; color: #555; gap: 0.2em; }
+  .ar-fields label.ar-check { flex-direction: row; align-items: center; gap: 0.3em; padding-bottom: 0.4em; }
+  .ar-fields input[type=text], .ar-fields select { font-size: 1rem; padding: 0.25em 0.4em; }
+  .ar-fields .ar-num { width: 4em; }
+  .ar-fields .ar-wide { width: 16em; }
+  .ar-fields .ar-mid { width: 11em; }
+  .ar-error { color: #b00020; margin: 0.5em 0; }
+  .ar-meta { color: #555; }
+  .ar-row { white-space: pre-wrap; word-break: break-all; }
+  .ar-delete { margin-top: 2em; }
+</style>
+{% endblock %}
+{% block crumbs %}<p class="crumbs"><a href="{{ urls.instance() }}">home</a> / <a href="{{ base }}">add results</a> / <a href="{{ event_url }}">{{ event.name }}</a></p>{% endblock %}
+{% block content %}
+<h1>Edit {{ "team" if form == "performances" else "award" }}: {{ event.name }}</h1>
+<p class="ar-meta"><code>{{ file }}</code> line {{ line }}, as written now:</p>
+<p><code class="ar-row">{{ row_text }}</code></p>
+
+{% macro field(name, label, cls="ar-mid", list=None, required=False, autofocus=False) -%}
+  <label>{{ label }}
+    <input type="text" name="{{ name }}" class="{{ cls }}" value="{{ values.get(name, '') }}"
+      {%- if list %} list="{{ list }}"{% endif %}{% if required %} required{% endif %}{% if autofocus %} autofocus{% endif %}>
+  </label>
+{%- endmacro %}
+
+<form class="ar-form" action="{{ base }}/edit" method="post">
+  <input type="hidden" name="csrftoken" value="{{ csrftoken() }}">
+  <input type="hidden" name="event" value="{{ event.name }}">
+  <input type="hidden" name="form" value="{{ form }}">
+  <input type="hidden" name="line" value="{{ line }}">
+  <input type="hidden" name="version" value="{{ version }}">
+  {% if error %}<p class="ar-error">{{ error }}</p>{% endif %}
+  <div class="ar-fields">
+  {% if form == "performances" %}
+    <datalist id="ar-teams">{% for t in teams %}<option value="{{ t }}">{% endfor %}</datalist>
+    {{ field("placement", "Place", "ar-num", autofocus=True) }}
+    {{ field("team", "Team", "ar-wide", list="ar-teams", required=True) }}
+    {{ field("video_url", "Video URL", "ar-wide") }}
+    {{ field("notes", "Notes") }}
+    {{ field("source", "Source (primary)") }}
+    {{ field("secondary_source", "Secondary source") }}
+  {% else %}
+    <label>Category
+      <select name="category" required autofocus>
+        <option value=""></option>
+        {% for c in categories %}<option{% if values.get("category") == c %} selected{% endif %}>{{ c }}</option>{% endfor %}
+      </select>
+    </label>
+    {{ field("award_as_printed", "As printed (if different)") }}
+    {{ field("people", "People (; between names)", "ar-wide") }}
+    <label>Team
+      <select name="team" required>
+        <option value=""></option>
+        {% for t in event_teams %}<option{% if values.get("team") == t %} selected{% endif %}>{{ t }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="ar-check"><input type="checkbox" name="whole_team" value="yes"{% if values.get("whole_team") %} checked{% endif %}> Whole team</label>
+    {{ field("song", "Song") }}
+    {{ field("notes", "Notes") }}
+    {{ field("source", "Source (primary)") }}
+    {{ field("secondary_source", "Secondary source") }}
+  {% endif %}
+    <button type="submit" name="action" value="save">Save</button>
+  </div>
+  <p class="ar-meta">Saving rewrites only this line and rebuilds the database; if the build rejects the change, the file is
+  put back as it was.
+  {% if form == "performances" and attached and (attached.awards or attached.links) %}
+  Changing the team also changes it on this team's
+  {% if attached.awards %}{{ attached.awards }} award{{ "s" if attached.awards > 1 }}{% endif %}
+  {%- if attached.awards and attached.links %} and {% endif %}
+  {% if attached.links %}{{ attached.links }} link{{ "s" if attached.links > 1 }}{% endif %} at this event.
+  {% endif %}
+  {% if form == "awards" %}The team list is the teams at this event.{% endif %}
+  <a href="{{ event_url }}">Cancel</a></p>
+</form>
+
+<form class="ar-delete" action="{{ base }}/edit" method="post"
+      onsubmit="return confirm('Delete line {{ line }} of {{ file }}?');">
+  <input type="hidden" name="csrftoken" value="{{ csrftoken() }}">
+  <input type="hidden" name="event" value="{{ event.name }}">
+  <input type="hidden" name="form" value="{{ form }}">
+  <input type="hidden" name="line" value="{{ line }}">
+  <input type="hidden" name="version" value="{{ version }}">
+  <button type="submit" name="action" value="delete">Delete this {{ "team" if form == "performances" else "award" }}</button>
+  <span class="ar-meta">
+  {% if form == "performances" and attached and (attached.awards or attached.links) %}
+  Its awards and links have to be deleted first.
+  {% else %}
+  The rows below it move up a line.
+  {% endif %}
+  </span>
+</form>
+{% endblock %}

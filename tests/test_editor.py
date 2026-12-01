@@ -103,6 +103,96 @@ def test_undo_refuses_a_row_it_did_not_just_add(data):
         editor.undo_row("performances", change.line, "Jeena", "2018-19", db_path, report)
 
 
+def awards_at(db_path, event="Jeena 2017-18"):
+    with sqlite3.connect(db_path) as db:
+        return db.execute("SELECT result, team FROM event_results WHERE event = ? AND section = 'award'"
+                          " ORDER BY data_ref", (event,)).fetchall()
+
+
+def test_edit_row(data):
+    db_path, report = data.parent / "t.db", data.parent / "report.md"
+    csv_path = data / "results" / "performances.csv"
+    before = csv_path.read_text().splitlines()
+    rec = editor.find_row("performances", 3, "Jeena", "2017-18")
+    assert rec.values["team"] == "TAMU Swaram"
+
+    values = {**rec.values, "placement": "4", "notes": "moved, per the results post"}
+    assert editor.edit_row("performances", 3, rec.version, values, "Jeena", "2017-18", db_path, report).also == []
+    after = csv_path.read_text().splitlines()
+    assert after[2] == 'Jeena,2017-18,4,TAMU Swaram,,"moved, per the results post",,asa-xlsx Jeena!C2'
+    assert after[:2] + after[3:] == before[:2] + before[3:]      # no other line touched
+    assert ("4th", "TAMU Swaram") in performances(db_path)
+
+    # Saving what's already there changes nothing.
+    rec = editor.find_row("performances", 3, "Jeena", "2017-18")
+    assert editor.edit_row("performances", 3, rec.version, rec.values, "Jeena", "2017-18", db_path, report) is None
+
+
+def test_rejected_or_stale_edits_change_nothing(data):
+    db_path, report = data.parent / "t.db", data.parent / "report.md"
+    csv_path = data / "results" / "performances.csv"
+    original = csv_path.read_bytes()
+    rec = editor.find_row("performances", 3, "Jeena", "2017-18")
+    with pytest.raises(editor.EditError, match="unknown team 'Nobody'"):
+        editor.edit_row("performances", 3, rec.version, {**rec.values, "team": "Nobody"}, "Jeena", "2017-18",
+                        db_path, report)
+    with pytest.raises(editor.EditError, match="changed since this page was loaded"):
+        editor.edit_row("performances", 3, "0000", {**rec.values, "placement": "4"}, "Jeena", "2017-18",
+                        db_path, report)
+    with pytest.raises(editor.EditError, match="isn't a row for Jeena 2018-19"):
+        editor.edit_row("performances", 3, rec.version, rec.values, "Jeena", "2018-19", db_path, report)
+    assert csv_path.read_bytes() == original
+
+
+def test_rows_written_with_an_alias_or_a_bare_year(data):
+    """A row can name the competition by an alias (A3) and the season by its spring year (2017);
+    the build reads them as All-American Awaaz 2016-17, and so does the editor."""
+    db_path, report = data.parent / "t.db", data.parent / "report.md"
+    assert editor.same_event({"competition": "A3", "season": "2017"}, "All-American Awaaz", "2016-17")
+    assert editor.same_event({"competition": "all-american awaaz", "season": "2016-17"}, "All-American Awaaz", "2016-17")
+    assert not editor.same_event({"competition": "A3", "season": "2018"}, "All-American Awaaz", "2016-17")
+    assert not editor.same_event({"competition": "A3", "season": "16-17"}, "All-American Awaaz", "2016-17")
+    line = next(n for n, row in enumerate((data / "results" / "performances.csv").read_text().splitlines(), start=1)
+                if row.startswith("A3,2016-17,2,"))
+    rec = editor.find_row("performances", line, "All-American Awaaz", "2016-17")
+    editor.edit_row("performances", line, rec.version, {**rec.values, "notes": "checked"},
+                    "All-American Awaaz", "2016-17", db_path, report)
+    assert editor.find_row("performances", line, "All-American Awaaz", "2016-17").values["notes"] == "checked"
+
+
+def test_changing_a_team_moves_its_awards_and_links(data):
+    db_path, report = data.parent / "t.db", data.parent / "report.md"
+    links = data / "results" / "links.csv"
+    links.write_text(links.read_text() + "Jeena,2017-18,CWRU Dhamakapella,alternate,https://v.example/a,,\n")
+    b.build(db_path, report)
+    link_line = len(links.read_text().splitlines())
+
+    rec = editor.find_row("performances", 2, "Jeena", "2017-18")
+    result = editor.edit_row("performances", 2, rec.version, {**rec.values, "team": "UH Dhun"},
+                             "Jeena", "2017-18", db_path, report)
+    assert result.also == ["data/results/awards.csv line 2", "data/results/awards.csv line 4",
+                           f"data/results/links.csv line {link_line}"]
+    assert ("1st", "UH Dhun") in performances(db_path)
+    assert [t for r, t in awards_at(db_path) if r in ("Outstanding Male Solo", "Outstanding Arrangement")] == [
+        "UH Dhun", "UH Dhun"]
+    assert links.read_text().splitlines()[-1] == "Jeena,2017-18,UH Dhun,alternate,https://v.example/a,,"
+
+
+def test_delete_row(data):
+    db_path, report = data.parent / "t.db", data.parent / "report.md"
+    rec = editor.find_row("performances", 4, "Jeena", "2017-18")
+    with pytest.raises(editor.EditError, match="UMiami Tufaan has 2 awards at this event; delete those first"):
+        editor.delete_row("performances", 4, rec.version, "Jeena", "2017-18", db_path, report)
+    for line in (5, 3):         # the later one first, so the other keeps its line
+        rec = editor.find_row("awards", line, "Jeena", "2017-18")
+        assert editor.delete_row("awards", line, rec.version, "Jeena", "2017-18", db_path, report)["team"] == \
+            "UMiami Tufaan"
+    assert "UMiami Tufaan" not in {t for _, t in awards_at(db_path)}
+    rec = editor.find_row("performances", 4, "Jeena", "2017-18")
+    editor.delete_row("performances", 4, rec.version, "Jeena", "2017-18", db_path, report)
+    assert performances(db_path) == [("1st", "CWRU Dhamakapella"), ("2nd", "TAMU Swaram")]
+
+
 def test_pages(data):
     db_path = data.parent / "t.db"
     ds = Datasette([str(db_path)], plugins_dir=str(ROOT / "plugins"))
@@ -152,6 +242,32 @@ def test_pages(data):
                                       data={**form, "placement": "", "team": "USC Asli Baat"})
         after = await ds.client.get(lineup.headers["location"], cookies=cookies)
         assert "USC Asli Baat" in after.text and 'name="placement" class="ar-num" value=""' in after.text
+
+        # Editing an existing row.
+        page = await ds.client.get("/-/add-results/event?name=Jeena+2017-18", cookies=cookies)
+        assert "/-/add-results/edit?event=Jeena+2017-18&amp;form=awards&amp;line=2" in page.text
+        edit_url = "/-/add-results/edit?event=Jeena+2017-18&form=performances&line=3"
+        edit_page = await ds.client.get(edit_url, cookies=cookies)
+        assert edit_page.status_code == 200
+        assert 'value="TAMU Swaram"' in edit_page.text and "Jeena,2017-18,2,TAMU Swaram" in edit_page.text
+        version = re.search(r'name="version" value="(\w+)"', edit_page.text).group(1)
+        fields = {"csrftoken": token, "event": "Jeena 2017-18", "form": "performances", "line": "3",
+                  "version": version, "placement": "2", "team": "TAMU Swaram", "notes": "checked",
+                  "source": "", "secondary_source": "asa-xlsx Jeena!C2", "action": "save"}
+        saved = await ds.client.post("/-/add-results/edit", cookies=cookies, data=fields)
+        assert saved.status_code == 302
+        assert "Jeena,2017-18,2,TAMU Swaram,,checked,," in (data / "results" / "performances.csv").read_text()
+        # The page it came from is out of date now.
+        stale = await ds.client.post("/-/add-results/edit", cookies=cookies, data={**fields, "notes": "again"})
+        assert stale.status_code == 400 and "changed since this page was loaded" in stale.text
+        award = await ds.client.get("/-/add-results/edit?event=Jeena+2017-18&form=awards&line=2", cookies=cookies)
+        assert "<option selected>CWRU Dhamakapella</option>" in award.text
+        version = re.search(r'name="version" value="(\w+)"', award.text).group(1)
+        deleted = await ds.client.post("/-/add-results/edit", cookies=cookies, data={
+            "csrftoken": token, "event": "Jeena 2017-18", "form": "awards", "line": "2", "version": version,
+            "action": "delete"})
+        assert deleted.status_code == 302
+        assert "Jeena,2017-18,Outstanding Male Solo," not in (data / "results" / "awards.csv").read_text()
 
         missing = await ds.client.get("/-/add-results/event?name=Nope")
         assert missing.status_code == 404
