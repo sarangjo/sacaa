@@ -63,7 +63,7 @@ Seasons: Ekta numbers a season by its spring year (2027 = 2026-27); SACAA writes
 
 ## How the data flows
 
-Everything under `data/` is the source of truth; edit those files (in a text editor or a spreadsheet app) and rebuild. `sacaa.db` and `reports/data_report.md` are generated from scratch on every build: never edit them by hand.
+Everything under `data/` is the source of truth; edit those files (in a text editor or a spreadsheet app) and rebuild, or add placements and awards with the [editor](#adding-results-in-the-browser). `sacaa.db` and `reports/data_report.md` are generated from scratch on every build: never edit them by hand. The build copies its result into the existing `sacaa.db`, so a running Datasette shows the new data after a page reload, without a restart.
 
 ### Results: `data/results/`
 
@@ -120,7 +120,7 @@ A **primary source** is where a fact was originally published: the competition's
 
 ### Generated
 
-- **`sacaa.db`**: the database, rebuilt on every run.
+- **`sacaa.db`**: the database, rebuilt on every run. A failed build leaves the previous one as it was.
 - **`reports/data_report.md`**: data-quality warnings, each pointing at the file and line to fix (also available as the `import_issue` table), how many records cite a primary source, and the events with no results, no awards or no date.
 
 ### Other
@@ -128,6 +128,31 @@ A **primary source** is where a fact was originally published: the competition's
 - **`notes/to-verify.md`**: results that look odd and need checking against other sources.
 - **`notes/ideas.md`**: features we might add later.
 - **The original spreadsheet** (`ASA Competition Results.xlsx`, source key `asa-xlsx`) was converted into `data/results/` by `python -m sacaa.convert_xlsx`. That conversion doesn't run again: it refuses to overwrite the results files, which may have been edited since. Cell comments holding extra videos became `links.csv` rows, and two results typed only into comments (A3 2016-17) became award rows. The Awaazein scratch cells (K12–K15) were left out. Once you're happy with the CSVs, the spreadsheet can be deleted.
+
+## Adding results in the browser
+
+A small editor runs inside Datasette for adding placements and awards one row at a time. Start Datasette with the editor plugin:
+
+```bash
+uv run datasette sacaa.db -m metadata.yml --plugins-dir plugins
+```
+
+then open http://localhost:8001/-/add-results (it's also in Datasette's menu, top right).
+
+- **The start page** lists the events with no results and the events with placements but no awards (the same lists as the data report). Any other event can be picked by name.
+- **An event's page** shows what's recorded so far, a form for a placement and a form for an award. Fill in the boxes and press Enter (or the button) to add the row:
+  - the row is added to the end of `data/results/placements.csv` or `awards.csv`, with the event's competition and season filled in;
+  - the database is rebuilt;
+  - the page reloads showing the new row.
+- **Typing is kept short:**
+  - team names autocomplete from the teams and their aliases;
+  - the next place number is filled in;
+  - `source` and `secondary_source` carry over from the row you just added.
+- **A row the build rejects** (an unknown team, a team placed twice, a bad source key) is taken back out of the CSV. The error appears above the form, with what you typed still in it.
+- **New warnings** caused by the row (e.g. an individual award with no name) are shown at the top of the page.
+- **Undo** removes the row you just added, as long as it's still the last row of its file.
+
+To edit or delete older rows, or to add events or links, edit the CSVs by hand. The editor writes to `data/`, so only use it locally: don't pass `--plugins-dir plugins` to a public Datasette. The code is in `sacaa/editor.py`, its pages in `sacaa/templates/`, and `plugins/sacaa_editor.py` loads it into Datasette.
 
 ## One event's results
 

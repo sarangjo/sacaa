@@ -609,7 +609,11 @@ def write_report(db: sqlite3.Connection, path: Path):
 
 def build(db_path: Path = DEFAULT_DB, report: Path = DEFAULT_REPORT):
     """Build into a temporary file and only replace db_path if everything succeeds,
-    so a failed build never leaves a half-built database behind."""
+    so a failed build never leaves a half-built database behind.
+
+    An existing db_path gets the new contents copied into it (in one transaction)
+    rather than being swapped for a new file: a running Datasette keeps the file
+    open, and this way it sees the new data without a restart."""
     tmp = db_path.with_suffix(".db.tmp")
     tmp.unlink(missing_ok=True)
     db = sqlite3.connect(tmp)
@@ -620,8 +624,17 @@ def build(db_path: Path = DEFAULT_DB, report: Path = DEFAULT_REPORT):
         db.close()
         tmp.unlink(missing_ok=True)
         raise
-    db.close()
-    tmp.replace(db_path)
+    if not db_path.exists():
+        db.close()
+        tmp.replace(db_path)
+        return
+    dst = sqlite3.connect(db_path)
+    try:
+        db.backup(dst)
+    finally:
+        dst.close()
+        db.close()
+        tmp.unlink(missing_ok=True)
 
 
 def setup(db: sqlite3.Connection) -> Ctx:

@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Add results: {{ event.name }}{% endblock %}
+{% block extra_head %}
+<style>
+  .ar-form { margin: 1em 0 2em; }
+  .ar-fields { display: flex; flex-wrap: wrap; gap: 0.6em 0.8em; align-items: flex-end; }
+  .ar-fields label { display: flex; flex-direction: column; font-size: 0.85em; color: #555; gap: 0.2em; }
+  .ar-fields label.ar-check { flex-direction: row; align-items: center; gap: 0.3em; padding-bottom: 0.4em; }
+  .ar-fields input[type=text], .ar-fields select { font-size: 1rem; padding: 0.25em 0.4em; }
+  .ar-fields .ar-num { width: 4em; }
+  .ar-fields .ar-wide { width: 16em; }
+  .ar-fields .ar-mid { width: 11em; }
+  .ar-error { color: #b00020; margin: 0.5em 0; }
+  .ar-meta { color: #555; }
+  table.ar-results td { vertical-align: top; }
+  .ar-undo { display: inline; }
+</style>
+{% endblock %}
+{% block crumbs %}<p class="crumbs"><a href="{{ urls.instance() }}">home</a> / <a href="{{ base }}">add results</a></p>{% endblock %}
+{% block content %}
+{% set e = event %}
+<h1>{{ e.name }}</h1>
+<p class="ar-meta">
+  {{ e.date or "date unknown" }}{% if e.location %} · {{ e.location }}{% endif %}{% if e.format %} · {{ e.format }}{% endif %}
+  {% if e.status != "held" %} · <strong>{{ e.status }}</strong>{% endif %}
+  · from {% if from_ekta %}Ekta{% else %}<code>{{ e.data_ref }}</code>{% endif %}
+  · <a href="{{ event_results_url }}">event_results</a>
+</p>
+
+{% if undo %}
+<form class="ar-undo" action="{{ base }}/undo" method="post">
+  <input type="hidden" name="csrftoken" value="{{ csrftoken() }}">
+  <input type="hidden" name="event" value="{{ e.name }}">
+  <input type="hidden" name="form" value="{{ undo.form }}">
+  <input type="hidden" name="line" value="{{ undo.line }}">
+  <button type="submit">Undo: remove line {{ undo.line }} of {{ undo.file }}</button>
+</form>
+{% endif %}
+
+<h2>Recorded so far</h2>
+{% if results %}
+<table class="rows-and-columns ar-results">
+  <thead><tr><th>Result</th><th>Team</th><th>People</th><th>Song</th><th>Video</th><th>Notes</th><th>Row</th></tr></thead>
+  <tbody>
+  {% for r in results %}
+  <tr>
+    <td>{{ r.result }}{% if r.award_as_printed %} <span class="ar-meta">(“{{ r.award_as_printed }}”)</span>{% endif %}</td>
+    <td>{{ r.team or "" }}</td>
+    <td>{{ r.people or "" }}</td>
+    <td>{{ r.song or "" }}</td>
+    <td>{% if r.video_url %}<a href="{{ r.video_url }}">video</a>{% endif %}</td>
+    <td>{{ r.notes or "" }}</td>
+    <td class="ar-meta">{{ r.data_ref or "" }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>Nothing yet.</p>
+{% endif %}
+
+<datalist id="ar-teams">{% for t in teams %}<option value="{{ t }}">{% endfor %}</datalist>
+
+{% macro field(form, name, label, cls="ar-mid", list=None, required=False) -%}
+  {%- set v = values[form] -%}
+  <label>{{ label }}
+    <input type="text" name="{{ name }}" class="{{ cls }}" value="{{ v.get(name, '') }}"
+      {%- if list %} list="{{ list }}"{% endif %}{% if required %} required{% endif %}
+      {%- if focus == form and name == ("team" if form == "placements" else "") %} autofocus{% endif %}>
+  </label>
+{%- endmacro %}
+
+<h2 id="placements">Add a placement</h2>
+<form class="ar-form" action="{{ base }}/add" method="post">
+  <input type="hidden" name="csrftoken" value="{{ csrftoken() }}">
+  <input type="hidden" name="event" value="{{ e.name }}">
+  <input type="hidden" name="form" value="placements">
+  {% if error and error[0] == "placements" %}<p class="ar-error">{{ error[1] }}</p>{% endif %}
+  <div class="ar-fields">
+    {{ field("placements", "placement", "Place", "ar-num", required=True) }}
+    {{ field("placements", "team", "Team", "ar-wide", list="ar-teams", required=True) }}
+    {{ field("placements", "video_url", "Video URL", "ar-wide") }}
+    {{ field("placements", "notes", "Notes") }}
+    {{ field("placements", "source", "Source (primary)") }}
+    {{ field("placements", "secondary_source", "Secondary source") }}
+    <input type="submit" value="Add placement">
+  </div>
+  <p class="ar-meta">Adds a row to <code>{{ files.placements }}</code>. Two teams with the same place is a tie.</p>
+</form>
+
+<h2 id="awards">Add an award</h2>
+<form class="ar-form" action="{{ base }}/add" method="post">
+  <input type="hidden" name="csrftoken" value="{{ csrftoken() }}">
+  <input type="hidden" name="event" value="{{ e.name }}">
+  <input type="hidden" name="form" value="awards">
+  {% if error and error[0] == "awards" %}<p class="ar-error">{{ error[1] }}</p>{% endif %}
+  {% set v = values.awards %}
+  <div class="ar-fields">
+    <label>Category
+      <select name="category" required{% if focus == "awards" %} autofocus{% endif %}>
+        <option value=""></option>
+        {% for c in categories %}<option{% if v.get("category") == c %} selected{% endif %}>{{ c }}</option>{% endfor %}
+      </select>
+    </label>
+    {{ field("awards", "award_as_printed", "As printed (if different)") }}
+    {{ field("awards", "people", "People (; between names)", "ar-wide") }}
+    {{ field("awards", "team", "Team", "ar-wide", list="ar-teams") }}
+    <label class="ar-check"><input type="checkbox" name="whole_team" value="yes"{% if v.get("whole_team") %} checked{% endif %}> Whole team</label>
+    {{ field("awards", "song", "Song") }}
+    {{ field("awards", "video_url", "Video URL", "ar-wide") }}
+    {{ field("awards", "notes", "Notes") }}
+    {{ field("awards", "source", "Source (primary)") }}
+    {{ field("awards", "secondary_source", "Secondary source") }}
+    <input type="submit" value="Add award">
+  </div>
+  <p class="ar-meta">Adds a row to <code>{{ files.awards }}</code>. A shared award is one row per winning team.</p>
+</form>
+<p class="ar-meta">Press Enter in any box to add the row. Sources are a key from <code>data/sources.csv</code> or a URL,
+optionally followed by a locator (e.g. <code>https://youtu.be/abc 1:02:15</code>).</p>
+{% endblock %}

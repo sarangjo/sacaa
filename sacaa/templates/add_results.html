@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Add results{% endblock %}
+{% block extra_head %}
+<style>
+  .ar-cols { display: flex; gap: 3em; flex-wrap: wrap; align-items: flex-start; }
+  .ar-cols ul { padding-left: 1.2em; }
+  .ar-pick input[name=name] { width: 22em; }
+</style>
+{% endblock %}
+{% block content %}
+<h1>Add results</h1>
+{% if missing %}<p class="message-error">No event called “{{ missing }}”.</p>{% endif %}
+<p>Pick an event, then type its placements and awards one row at a time. Each row is added to
+<code>data/results/placements.csv</code> or <code>awards.csv</code> and the database is rebuilt.
+To change or delete older rows, edit the CSVs by hand.</p>
+
+<form class="ar-pick" action="{{ base }}/event" method="get">
+  <label for="ar-event">Any event:</label>
+  <input id="ar-event" name="name" list="ar-events" placeholder="e.g. Anahat 2023-24" autofocus>
+  <datalist id="ar-events">{% for n in events %}<option value="{{ n }}">{% endfor %}</datalist>
+  <input type="submit" value="Go">
+</form>
+
+<div class="ar-cols">
+{% if no_results or not missing %}
+<section>
+  <h2>Events with no results ({{ no_results|length }})</h2>
+  <ul>{% for n in no_results %}<li><a href="{{ base }}/event?name={{ n|urlencode }}">{{ n }}</a></li>{% else %}<li>(none)</li>{% endfor %}</ul>
+</section>
+<section>
+  <h2>Placements but no awards ({{ no_awards|length }})</h2>
+  <ul>{% for n in no_awards %}<li><a href="{{ base }}/event?name={{ n|urlencode }}">{{ n }}</a></li>{% else %}<li>(none)</li>{% endfor %}</ul>
+</section>
+{% endif %}
+</div>
+{% endblock %}
