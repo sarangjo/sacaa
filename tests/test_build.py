@@ -46,7 +46,10 @@ def test_results_import(data):
     db = build(data)
     assert one(db, "SELECT count(*) FROM event") == 79
     assert one(db, "SELECT count(*) FROM award") == 279
-    assert one(db, "SELECT count(*) FROM link") == 23
+    assert one(db, "SELECT count(*) FROM link") == 25
+    # Every award belongs to a performance listed in performances.csv.
+    assert one(db, "SELECT count(*) FROM award a JOIN performance p ON p.id = a.performance_id"
+                   " WHERE p.data_ref LIKE 'data/results/performances.csv line %'") == 279
     assert one(db, "SELECT count(*) FROM team") == 51
     assert one(db, "SELECT season FROM event WHERE name = 'Anahat 2005-06'") == "2005-06"
     # Seasons sort correctly as text, so views order by them directly.
@@ -106,7 +109,7 @@ def test_citations(data):
     sources = data / "sources.csv"
     sources.write_text(sources.read_text() + "anahat-2013-video,video,Anahat 2013 full show,https://youtu.be/anahat13,,,\n")
     awards = data / "results" / "awards.csv"
-    row = "Jeena,2017-18,Outstanding Male Solo,,Madhav Nandan,CWRU Dhamakapella,,,,,,asa-xlsx Jeena!E2"
+    row = "Jeena,2017-18,Outstanding Male Solo,,Madhav Nandan,CWRU Dhamakapella,,,,,asa-xlsx Jeena!E2"
     assert row in awards.read_text()
     awards.write_text(awards.read_text().replace(row, row.replace(
         ",,asa-xlsx Jeena!E2", ",anahat-2013-video 1:02:03; https://instagram.com/p/xyz,asa-xlsx Jeena!E2")))
@@ -118,8 +121,9 @@ def test_citations(data):
                      ("secondary", "asa-xlsx", None, "Jeena!E2")]
     assert one(db, "SELECT primary_sources FROM award_winners WHERE competition = 'Jeena' AND season = '2017-18'"
                    " AND category = 'Outstanding Male Solo'") == "anahat-2013-video 1:02:03; https://instagram.com/p/xyz"
-    # Every converted row still points back to its spreadsheet cell.
-    assert one(db, "SELECT count(*) FROM citation WHERE role = 'secondary'") == 79 + 206 + 279 + 23
+    # Every row still points back to its spreadsheet cell(s).
+    assert one(db, "SELECT count(DISTINCT entity || entity_id) FROM citation WHERE role = 'secondary'") == (
+        79 + 265 + 279 + 25)
 
 
 def test_unknown_source_key_stops_the_build(data):
@@ -130,10 +134,11 @@ def test_unknown_source_key_stops_the_build(data):
 
 
 @pytest.mark.parametrize("file, find, replace, message", [
-    ("placements.csv", "Jeena,2017-18,1,CWRU Dhamakapella", "Jeena,2017-18,1,CWRU Dhamakapela", "unknown team 'CWRU Dhamakapela'"),
-    ("placements.csv", "Jeena,2017-18,1,", "Jeena,2016-17,1,", "isn't in data/results/events.csv or Ekta"),
-    ("placements.csv", "Jeena,2017-18,1,", "Jeena,2017-18,first,", "placement should be a whole number"),
+    ("performances.csv", "Jeena,2017-18,1,CWRU Dhamakapella", "Jeena,2017-18,1,CWRU Dhamakapela", "unknown team 'CWRU Dhamakapela'"),
+    ("performances.csv", "Jeena,2017-18,1,", "Jeena,2016-17,1,", "isn't in data/results/events.csv or Ekta"),
+    ("performances.csv", "Jeena,2017-18,1,", "Jeena,2017-18,first,", "placement should be a whole number"),
     ("awards.csv", "Jeena,2017-18,Outstanding Male Solo,", "Jeena,2017-18,Best Male Solo,", "unknown award category"),
+    ("links.csv", "Jeena,2018-19,UH Dhun,alternate,", "Jeena,2018-19,,source,", "a source isn't a link"),
     ("events.csv", "Jeena,2018-19,", "Jeena,2017-18,", "listed twice"),
     ("events.csv", "Jeena,2017-18,,,,held,", "Jeena,2017-18,,,,,held,", "events.csv line 2: more fields than the header"),
     ("events.csv", "Jeena,2017-18,,,,held,", "Jeena,2017-18,,,,postponed,", "status must be one of"),
@@ -196,7 +201,7 @@ def test_ekta_snapshot(data):
     events = data / "results" / "events.csv"
     events.write_text(events.read_text().replace('A3,2017-18,,"Chicago, IL",', 'A3,2017-18,2018-03-03,"Chicago, IL",'))
     # Results for a season only Ekta has: no events.csv row needed.
-    placements = data / "results" / "placements.csv"
+    placements = data / "results" / "performances.csv"
     placements.write_text(placements.read_text() + "Anahat,2026-27,1,UT Hum,,,,\n")
     db = build(data)
     q = lambda sql: db.execute(sql).fetchall()  # noqa: E731
@@ -329,7 +334,7 @@ def test_whole_team_award(data):
 
 
 @pytest.mark.parametrize("replacement, message", [
-    ("Gathe Raho,2013-14,Outstanding Male Solo,,Someone,CMU Deewane,yes,", "needs a team and no people"),
+    ("Gathe Raho,2013-14,Outstanding Male Solo,,Someone,CMU Deewane,yes,", "a whole_team award has no people"),
     ("Gathe Raho,2013-14,Outstanding Male Solo,,,CMU Deewane,true,", "should be 'yes' or blank"),
 ])
 def test_bad_whole_team_rows(data, replacement, message):
@@ -423,24 +428,99 @@ def test_event_results(data):
     db = build(data)
     rows = db.execute("SELECT section, result, team, people, song FROM event_results"
                       " WHERE competition = 'Anahat' AND season = '2019-20'").fetchall()
-    # Placings first, in order, then every award.
+    # Placings first, in order, then the other teams that competed, then every award.
     assert [r[:3] for r in rows[:3]] == [("placement", "1st", "UTD Dhunki"), ("placement", "2nd", "TAMU Swaram"),
                                          ("placement", "3rd", "CMU Saans")]
-    assert {r[0] for r in rows[3:]} == {"award"}
-    assert len(rows) == 3 + one(db, "SELECT count(*) FROM award a JOIN event e ON e.id = a.event_id"
-                                    " WHERE e.name = 'Anahat 2019-20'")
+    order = {"placement": 0, "competed": 1, "award": 2}
+    assert [order[r[0]] for r in rows] == sorted(order[r[0]] for r in rows)
+    assert sum(r[0] == "award" for r in rows) == one(
+        db, "SELECT count(*) FROM award a JOIN performance p ON p.id = a.performance_id"
+            " JOIN event e ON e.id = p.event_id WHERE e.name = 'Anahat 2019-20'")
     assert ("award", "Outstanding Arrangement", "CMU Saans", None, "Aaja Nachle/Please Don't Stop the Music") in rows
-    # Every placement and award appears exactly once.
+    # Every performance and award appears exactly once.
     assert one(db, "SELECT count(*) FROM event_results") == one(
-        db, "SELECT (SELECT count(*) FROM results) + (SELECT count(*) FROM award)")
+        db, "SELECT (SELECT count(*) FROM performance) + (SELECT count(*) FROM award)")
+
+
+def test_lineups_and_videos(data):
+    perfs, links = data / "results" / "performances.csv", data / "results" / "links.csv"
+    # A blank placement: the team competed but didn't place.
+    perfs.write_text(perfs.read_text() + "Jeena,2017-18,,Dhun A Cappella,https://v.example/main,,,\n")
+    links.write_text(links.read_text()
+                     + "Jeena,2017-18,UH Dhun,alternate,https://v.example/alt,From the side,\n"
+                     + "Jeena,2017-18,,event page,https://example.com/jeena,,\n")
+    db = build(data)
+    rows = db.execute("SELECT section, result, team, video_url, more_videos FROM event_results"
+                      " WHERE event = 'Jeena 2017-18' AND section != 'award'").fetchall()
+    assert rows == [
+        ("placement", "1st", "CWRU Dhamakapella", None, None),
+        ("placement", "2nd", "TAMU Swaram", None, None),
+        ("placement", "3rd", "UMiami Tufaan", None, None),
+        ("competed", "competed", "UH Dhun", "https://v.example/main", 1),
+    ]
+    assert one(db, "SELECT count(*) FROM performance p JOIN event e ON e.id = p.event_id"
+                   " WHERE e.name = 'Jeena 2017-18' AND p.placement_label IS NOT NULL") == 3
+    assert ("2017-18", "Jeena", "competed") in db.execute(
+        "SELECT season, competition, result FROM team_history WHERE team = 'UH Dhun'").fetchall()
+    # Every link with a team belongs to that team's performance.
+    assert one(db, "SELECT count(*) FROM link WHERE (team_id IS NULL) != (performance_id IS NULL)") == 0
+    assert db.execute("SELECT kind, url, notes FROM performance_videos"
+                      " WHERE event = 'Jeena 2017-18' AND team = 'UH Dhun'").fetchall() == [
+        ("main", "https://v.example/main", None), ("alternate", "https://v.example/alt", "From the side")]
+    # A video in several parts stays in order; event pages aren't a performance's video.
+    assert [n for n, in db.execute("SELECT notes FROM performance_videos WHERE event = 'Anahat 2011-12'"
+                                   " AND team = 'UCB Dil Se' AND kind = 'part'")] == [
+        "Part 1", "Part 2", "Part 3", "Part 4"]
+    assert one(db, "SELECT count(*) FROM performance_videos WHERE kind = 'event page'") == 0
+    # The report counts performances listed in performances.csv, placed or not.
+    assert "| Performances | 266 |" in (data.parent / "report.md").read_text()
+
+    perfs.write_text(perfs.read_text() + "Jeena,2017-18,,TAMU Swaram,,,,\n")
+    with pytest.raises(SystemExit, match="TAMU Swaram is already listed at this event"):
+        build(data)
+
+
+@pytest.mark.parametrize("file, row, message", [
+    # An award or a team's link needs the team's performances.csv row; nothing makes one up.
+    ("awards.csv", "Jeena,2017-18,Outstanding Male Solo,,,USC Asli Baat,,,,,",
+     "USC Asli Baat isn't in data/results/performances.csv for Jeena 2017-18"),
+    ("links.csv", "Jeena,2017-18,USC Asli Baat,video,https://v.example/asli,,",
+     "USC Asli Baat isn't in data/results/performances.csv for Jeena 2017-18"),
+    ("awards.csv", "Jeena,2017-18,Outstanding Male Solo,,Someone,,,,,,", "team is blank"),
+])
+def test_awards_and_links_need_a_performance(data, file, row, message):
+    path = data / "results" / file
+    path.write_text(path.read_text() + row + "\n")
+    with pytest.raises(SystemExit, match=message):
+        build(data)
+
+
+def test_awards_have_no_video_column(data):
+    """A team's video goes on its performance, so an award video column is refused, not ignored."""
+    awards = data / "results" / "awards.csv"
+    header, first, *rest = awards.read_text().splitlines()
+    awards.write_text("\n".join([header + ",video_url", first + ",https://v.example/x", *rest]) + "\n")
+    with pytest.raises(SystemExit, match="awards.csv line 2: awards.csv has no video_url column"):
+        build(data)
+
+
+def test_award_rows_show_the_performance(data):
+    db = build(data)
+    # The award's event, team and video come from its performance.
+    assert db.execute("SELECT a.team, a.video_url, a.competition, a.season FROM award_winners a"
+                      " JOIN performance p ON p.id = a.performance_id"
+                      " WHERE a.competition = 'Anahat' AND a.season = '2011-12' AND a.team = 'Rutgers RAAG'").fetchone() == (
+        "Rutgers RAAG", "https://www.youtube.com/watch?v=8DSN1F1kk88", "Anahat", "2011-12")
 
 
 def test_team_history(data):
     db = build(data)
     rows = db.execute("SELECT season, competition, type, section, result FROM team_history"
                       " WHERE team = 'UTD Dhunki'").fetchall()
-    # Every placing and team award, once each.
+    # Every placing, other event competed at and team award, once each.
     assert sum(r[3] == "placement" for r in rows) == one(db, "SELECT count(*) FROM results WHERE team = 'UTD Dhunki'")
+    assert sum(r[3] in ("placement", "competed") for r in rows) == one(
+        db, "SELECT count(*) FROM performance p JOIN team t ON t.id = p.team_id WHERE t.name = 'UTD Dhunki'")
     assert sum(r[3] == "award" for r in rows) == one(db, "SELECT count(*) FROM award_winners WHERE team = 'UTD Dhunki'")
     # Oldest first; within a season, the championship comes last.
     seasons = [r[0] for r in rows]

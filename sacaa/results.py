@@ -1,15 +1,19 @@
 """Load competition results from data/results/*.csv.
 
 Every file identifies an event by competition + season. An event used in
-placements, awards or links must be in events.csv or in the Ekta snapshot. Team
+performances, awards or links must be in events.csv or in the Ekta snapshot. Team
 names go through data/teams.csv (names and aliases) and Ekta's names, if a
 snapshot is loaded; an unknown name stops the build so a typo can't quietly
 create a new team.
 
-- events.csv      one row per event: where/when it was, status, full-show video
-- placements.csv  one row per placing team (two rows with the same placement = a tie)
-- awards.csv      one row per award winner: category, people (';'-separated), team, song
-- links.csv       extra videos and pages: alternates, parts, livestreams, event pages
+- events.csv        one row per event: where/when it was, status, full-show video
+- performances.csv  one row per team that competed: its placement (two rows with the
+                    same placement = a tie), or a blank placement if it didn't place
+- awards.csv        one row per award winner: category, people (';'-separated), team, song
+- links.csv         extra videos and pages: alternates, parts, livestreams, event pages
+
+An award or a team's link belongs to that team's performance, so the team needs a
+row in performances.csv for the event first.
 
 Every file has a `secondary_source` column (a compilation the row was taken from)
 and, except links.csv, a `source` column (the primary source); a link's URL is its
@@ -64,15 +68,14 @@ def load_results(ctx: Ctx, after_events=None):
     load_events(ctx)
     if after_events:
         after_events()
-    load_placements(ctx)
+    load_performances(ctx)
     load_awards(ctx)
     load_links(ctx)
     for event_id, name in ctx.db.execute(
             "SELECT id, name FROM event e WHERE status = 'held' AND data_ref LIKE 'data/results/%'"
-            " AND NOT EXISTS (SELECT 1 FROM performance p WHERE p.event_id = e.id)"
-            " AND NOT EXISTS (SELECT 1 FROM award a WHERE a.event_id = e.id)"):
+            " AND NOT EXISTS (SELECT 1 FROM performance p WHERE p.event_id = e.id)"):
         ref = ctx.db.execute("SELECT data_ref FROM event WHERE id = ?", (event_id,)).fetchone()[0]
-        ctx.issue(ref, "info", "no_results", f"{name}: no placements or awards recorded.")
+        ctx.issue(ref, "info", "no_results", f"{name}: no teams or awards recorded.")
 
 
 # ---------------------------------------------------------------- events
@@ -136,26 +139,42 @@ def team_for(ctx: Ctx, name: str, circuits, where: str) -> int:
     return team_id
 
 
-# ---------------------------------------------------------------- placements, awards, links
+def performance_for(ctx: Ctx, event_id: int, team_id: int, what: str, where: str) -> int:
+    """The team's performance at the event, which performances.csv must list."""
+    found = ctx.db.execute("SELECT id FROM performance WHERE event_id = ? AND team_id = ?",
+                           (event_id, team_id)).fetchone()
+    if found is None:
+        event = ctx.db.execute("SELECT name FROM event WHERE id = ?", (event_id,)).fetchone()[0]
+        raise SystemExit(f"{where}: {ctx.team_names[team_id]} isn't in data/results/performances.csv for "
+                         f"{event}; add it there first (placement blank if it didn't place), then the {what}")
+    return found[0]
 
 
-def load_placements(ctx: Ctx):
+# ---------------------------------------------------------------- performances, awards, links
+
+
+def load_performances(ctx: Ctx):
     placed = []
-    for where, row in rows("placements.csv"):
+    for where, row in rows("performances.csv"):
         event_id, circuits = event_for(ctx, row, where)
-        if not row["placement"].isdigit() or int(row["placement"]) < 1:
-            raise SystemExit(f"{where}: placement should be a whole number (1, 2, 3, ...)")
+        placement = None
+        if row["placement"]:
+            if not row["placement"].isdigit() or int(row["placement"]) < 1:
+                raise SystemExit(f"{where}: placement should be a whole number (1, 2, 3, ...), "
+                                 "or blank for a team that competed but didn't place")
+            placement = int(row["placement"])
         team_id = team_for(ctx, row["team"], circuits, where)
         if ctx.db.execute("SELECT 1 FROM performance WHERE event_id = ? AND team_id = ?",
                           (event_id, team_id)).fetchone():
-            raise SystemExit(f"{where}: {ctx.team_names[team_id]} is already placed at this event")
+            raise SystemExit(f"{where}: {ctx.team_names[team_id]} is already listed at this event")
         perf_id = ctx.db.execute(
             "INSERT INTO performance (event_id, team_id, placement, video_url, notes, data_ref)"
             " VALUES (?, ?, ?, ?, ?, ?)",
-            (event_id, team_id, int(row["placement"]), row["video_url"] or None, row["notes"] or None, where),
+            (event_id, team_id, placement, row["video_url"] or None, row["notes"] or None, where),
         ).lastrowid
         cite(ctx, "performance", perf_id, row, where)
-        placed.append((perf_id, event_id, int(row["placement"])))
+        if placement is not None:
+            placed.append((perf_id, event_id, placement))
     # Labels: two teams sharing a placement is a tie.
     ties = Counter((e, p) for _, e, p in placed)
     for perf_id, event_id, p in placed:
@@ -170,22 +189,25 @@ def load_awards(ctx: Ctx):
         if category not in ctx.category_ids:
             raise SystemExit(f"{where}: unknown award category {category!r} (see data/award_categories.csv)")
         people = [squash(p) for p in row["people"].split(";") if p.strip()]
-        team_id = team_for(ctx, row["team"], circuits, where) if row["team"] else None
-        if not (people or team_id or row["song"]):
-            raise SystemExit(f"{where}: an award needs at least a team, people or a song")
+        if not row["team"]:
+            raise SystemExit(f"{where}: team is blank; an award goes to a team's performance")
+        team_id = team_for(ctx, row["team"], circuits, where)
         # whole_team: the award went to the whole team, even if its category usually goes to a person.
         whole_team = (row.get("whole_team") or "").strip().lower()
         if whole_team not in ("", "yes"):
             raise SystemExit(f"{where}: whole_team should be 'yes' or blank")
         whole_team = whole_team == "yes"
-        if whole_team and (not team_id or people):
-            raise SystemExit(f"{where}: a whole_team award needs a team and no people")
-        perf_id = ctx.performance(event_id, team_id, where) if team_id else None
+        if whole_team and people:
+            raise SystemExit(f"{where}: a whole_team award has no people")
+        if row.get("video_url"):
+            raise SystemExit(f"{where}: awards.csv has no video_url column; a team's video goes on its "
+                             "performances.csv row (more videos in links.csv)")
+        perf_id = performance_for(ctx, event_id, team_id, "award", where)
         award_id = ctx.db.execute(
-            "INSERT INTO award (event_id, category_id, label, team_id, performance_id, whole_team, song_title,"
-            " video_url, notes, data_ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (event_id, ctx.category_ids[category], row["award_as_printed"] or category, team_id, perf_id,
-             int(whole_team), row["song"] or None, row["video_url"] or None, row["notes"] or None, where),
+            "INSERT INTO award (performance_id, category_id, label, whole_team, song_title, notes, data_ref)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (perf_id, ctx.category_ids[category], row["award_as_printed"] or category,
+             int(whole_team), row["song"] or None, row["notes"] or None, where),
         ).lastrowid
         cite(ctx, "award", award_id, row, where)
         for name in people:
@@ -203,8 +225,13 @@ def load_links(ctx: Ctx):
             raise SystemExit(f"{where}: url is blank")
         if not row["kind"]:
             raise SystemExit(f"{where}: kind is blank (e.g. video, alternate, part, livestream, event page)")
+        if row["kind"].casefold() == "source":
+            raise SystemExit(f"{where}: a source isn't a link; cite it in the source or secondary_source "
+                             "column of the row it backs (events.csv for the whole event)")
         team_id = team_for(ctx, row["team"], circuits, where) if row["team"] else None
+        perf_id = performance_for(ctx, event_id, team_id, "link", where) if team_id else None
         link_id = ctx.db.execute(
-            "INSERT INTO link (event_id, team_id, kind, url, notes, data_ref) VALUES (?, ?, ?, ?, ?, ?)",
-            (event_id, team_id, row["kind"], row["url"], row["notes"] or None, where)).lastrowid
+            "INSERT INTO link (event_id, team_id, performance_id, kind, url, notes, data_ref)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (event_id, team_id, perf_id, row["kind"], row["url"], row["notes"] or None, where)).lastrowid
         cite(ctx, "link", link_id, row, where)

@@ -20,11 +20,13 @@ from . import build, xlsx_legacy
 
 DEFAULT_XLSX = build.ROOT / "ASA Competition Results.xlsx"
 # Every row cites the spreadsheet as its secondary source; primary sources ('source') start blank.
+# These are the files as first converted: awards.csv's video_url column was later moved to
+# performances.csv by hand, and every awarded team given a performances.csv row.
 FILES = {
     "events.csv": ["competition", "season", "date", "location", "format", "status", "video_url",
                    "notes", "source", "secondary_source"],
-    "placements.csv": ["competition", "season", "placement", "team", "video_url", "notes",
-                       "source", "secondary_source"],
+    "performances.csv": ["competition", "season", "placement", "team", "video_url", "notes",
+                         "source", "secondary_source"],
     "awards.csv": ["competition", "season", "category", "award_as_printed", "people", "team",
                    "whole_team", "song", "video_url", "notes", "source", "secondary_source"],
     "links.csv": ["competition", "season", "team", "kind", "url", "notes", "secondary_source"],
@@ -40,6 +42,13 @@ def convert(xlsx: Path, out: Path, force: bool = False) -> sqlite3.Connection:
                          "conversion. Re-run with --force to overwrite them.")
     db = sqlite3.connect(":memory:")
     ctx = build.setup(db)
+    # The spreadsheet's awards, as it had them: by event, team optional, with a video.
+    # (The database's award table now belongs to a performance; see schema.sql.)
+    db.executescript("""
+        DROP TABLE award;
+        CREATE TABLE award (id INTEGER PRIMARY KEY, event_id INTEGER, category_id INTEGER, label TEXT,
+            team_id INTEGER, performance_id INTEGER, song_title TEXT, video_url TEXT, raw_text TEXT,
+            needs_review INTEGER, notes TEXT, data_ref TEXT);""")
     sheet_to_comp = {row["sheet"]: row["name"] for row in build.read_csv("competitions.csv")}
     xlsx_legacy.import_workbook(ctx, openpyxl.load_workbook(xlsx), sheet_to_comp)
 

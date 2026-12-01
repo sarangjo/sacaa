@@ -11,7 +11,7 @@ uv run python -m sacaa.build      # data/  ->  sacaa.db + reports/data_report.md
 uv run datasette sacaa.db -m metadata.yml --plugins-dir plugins
 ```
 
-Then open http://localhost:8001. Good starting points: `event_results`, `team_summary`, `map`, `results`, `award_winners`, `person_awards`, `ekta_links`, `import_issue`. To add placements and awards from the browser, open http://localhost:8001/-/add-results (local use only: it writes to `data/`).
+Then open http://localhost:8001. Good starting points: `event_results`, `team_summary`, `map`, `results`, `award_winners`, `person_awards`, `ekta_links`, `import_issue`. To add teams and awards from the browser, open http://localhost:8001/-/add-results (local use only: it writes to `data/`).
 
 Run the tests with `uv run --extra ekta pytest`. Most tests use a frozen copy of the data in `tests/fixtures/data/`, so editing `data/` won't break them; `test_live_data_builds` checks that the real `data/` still builds.
 

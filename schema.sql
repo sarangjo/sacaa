@@ -201,7 +201,7 @@ CREATE TABLE performance (
     id               INTEGER PRIMARY KEY,
     event_id         INTEGER NOT NULL REFERENCES event(id),
     team_id          INTEGER NOT NULL REFERENCES team(id),
-    placement        INTEGER,                -- 1, 2, 3 ... NULL = competed, unplaced or unknown
+    placement        INTEGER,                -- 1, 2, 3 ... NULL = competed, didn't place (or not known)
     placement_label  TEXT,                   -- as displayed: "1st", "3rd (tie)", "Finalist"
     set_theme        TEXT,
     video_url        TEXT,
@@ -249,32 +249,32 @@ CREATE TABLE award_category (
     description  TEXT
 );
 
+-- An award belongs to the winning team's performance at the event; the event,
+-- the team and the video are the performance's.
 CREATE TABLE award (
     id              INTEGER PRIMARY KEY,
-    event_id        INTEGER NOT NULL REFERENCES event(id),
+    performance_id  INTEGER NOT NULL REFERENCES performance(id),
     category_id     INTEGER NOT NULL REFERENCES award_category(id),
     label           TEXT,                   -- award name as printed by this competition
-    team_id         INTEGER REFERENCES team(id),
-    performance_id  INTEGER REFERENCES performance(id),
     whole_team      INTEGER NOT NULL DEFAULT 0 CHECK (whole_team IN (0, 1)),  -- 1 = given to the whole team, even if the category is usually individual
     song_title      TEXT,
-    video_url       TEXT,
-    raw_text        TEXT,                   -- original cell text, for review
-    needs_review    INTEGER NOT NULL DEFAULT 0,
     notes           TEXT,
     data_ref        TEXT
 );
 
 -- Extra videos and pages for an event, optionally for one team's set:
 -- alternate recordings, multi-part uploads, livestreams, event pages.
+-- A team's link belongs to its performance (performance_id), so a performance
+-- can have any number of videos besides its main video_url.
 CREATE TABLE link (
-    id          INTEGER PRIMARY KEY,
-    event_id    INTEGER NOT NULL REFERENCES event(id),
-    team_id     INTEGER REFERENCES team(id),
-    kind        TEXT NOT NULL,          -- video, alternate, part, livestream, event page, ...
-    url         TEXT NOT NULL,
-    notes       TEXT,
-    data_ref    TEXT
+    id              INTEGER PRIMARY KEY,
+    event_id        INTEGER NOT NULL REFERENCES event(id),
+    team_id         INTEGER REFERENCES team(id),
+    performance_id  INTEGER REFERENCES performance(id),   -- set when team_id is
+    kind            TEXT NOT NULL,          -- video, alternate, part, livestream, event page, ...
+    url             TEXT NOT NULL,
+    notes           TEXT,
+    data_ref        TEXT
 );
 
 -- Where a fact comes from. role 'primary' is the original source (the video,
@@ -309,10 +309,10 @@ CREATE TABLE import_issue (
 
 CREATE INDEX idx_performance_team ON performance(team_id);
 CREATE INDEX idx_team_season_team ON team_season(team_id);
-CREATE INDEX idx_award_event ON award(event_id);
+CREATE INDEX idx_award_performance ON award(performance_id);
 CREATE INDEX idx_link_event ON link(event_id);
+CREATE INDEX idx_link_performance ON link(performance_id);
 CREATE INDEX idx_citation_entity ON citation(entity, entity_id);
-CREATE INDEX idx_award_team ON award(team_id);
 CREATE INDEX idx_award_person_person ON award_person(person_id);
 
 -- ---------------------------------------------------------------- views
@@ -353,21 +353,25 @@ SELECT
       WHERE ap.award_id = a.id) END  AS people,
     t.name               AS team,
     a.song_title,
-    a.video_url,
+    p.video_url,                               -- the winning team's performance
     (SELECT group_concat(coalesce(s.key, s.url) || coalesce(' ' || ci.locator, ''), '; ')
        FROM citation ci JOIN source s ON s.id = ci.source_id
       WHERE ci.entity = 'award' AND ci.entity_id = a.id AND ci.role = 'primary')  AS primary_sources,
     a.notes,
     a.data_ref,
-    a.id                 AS award_id
+    a.id                 AS award_id,
+    a.performance_id
 FROM award a
-JOIN event e           ON e.id = a.event_id
+JOIN performance p     ON p.id = a.performance_id
+JOIN event e           ON e.id = p.event_id
 JOIN competition c     ON c.id = e.competition_id
+JOIN team t            ON t.id = p.team_id
 JOIN award_category ac ON ac.id = a.category_id
-LEFT JOIN team t       ON t.id = a.team_id
 ORDER BY e.season DESC, c.name, ac.name;
 
--- Everything that happened at one event: placings first, then awards.
+-- Everything that happened at one event: placings first, then the other teams
+-- that competed, then awards. more_videos counts a performance's extra videos
+-- (see performance_videos).
 -- Pick a competition and season with the facets (or ?event=...) in Datasette.
 CREATE VIEW event_results AS
 SELECT * FROM (
@@ -376,26 +380,26 @@ SELECT * FROM (
         c.name               AS competition,
         c.type,
         e.season,
-        'placement'          AS section,
-        p.placement_label    AS result,
+        CASE WHEN p.placement IS NULL THEN 'competed' ELSE 'placement' END  AS section,
+        coalesce(p.placement_label, 'competed')  AS result,
         NULL                 AS award_as_printed,
         t.name               AS team,
         NULL                 AS people,
         NULL                 AS song,
         p.video_url,
+        nullif((SELECT count(*) FROM link l WHERE l.performance_id = p.id AND l.kind != 'event page'), 0)  AS more_videos,
         (SELECT group_concat(coalesce(s.key, s.url) || coalesce(' ' || ci.locator, ''), '; ')
            FROM citation ci JOIN source s ON s.id = ci.source_id
           WHERE ci.entity = 'performance' AND ci.entity_id = p.id AND ci.role = 'primary')  AS primary_sources,
         p.notes,
         p.data_ref,
-        0                    AS section_order,
+        p.placement IS NULL  AS section_order,
         p.placement          AS sort_key,
         e.id                 AS event_id
     FROM performance p
     JOIN event e       ON e.id = p.event_id
     JOIN competition c ON c.id = e.competition_id
     JOIN team t        ON t.id = p.team_id
-    WHERE p.placement IS NOT NULL
     UNION ALL
     SELECT
         e.name,
@@ -411,25 +415,27 @@ SELECT * FROM (
            FROM award_person ap JOIN person pe ON pe.id = ap.person_id
           WHERE ap.award_id = a.id) END,
         a.song_title,
-        a.video_url,
+        p.video_url,
+        NULL,
         (SELECT group_concat(coalesce(s.key, s.url) || coalesce(' ' || ci.locator, ''), '; ')
            FROM citation ci JOIN source s ON s.id = ci.source_id
           WHERE ci.entity = 'award' AND ci.entity_id = a.id AND ci.role = 'primary'),
         a.notes,
         a.data_ref,
-        1,
+        2,
         ac.id,
         e.id
     FROM award a
-    JOIN event e           ON e.id = a.event_id
+    JOIN performance p     ON p.id = a.performance_id
+    JOIN event e           ON e.id = p.event_id
     JOIN competition c     ON c.id = e.competition_id
+    JOIN team t            ON t.id = p.team_id
     JOIN award_category ac ON ac.id = a.category_id
-    LEFT JOIN team t       ON t.id = a.team_id
 )
 ORDER BY season DESC, competition, section_order, sort_key, team;
 
--- One team's history: every placing and award, oldest first. Pick the team
--- with the facet (or ?team=...) in Datasette. Awards with no team aren't listed.
+-- One team's history: every event it competed at (placed or not) and every
+-- award, oldest first. Pick the team with the facet (or ?team=...) in Datasette.
 CREATE VIEW team_history AS
 SELECT * FROM (
     SELECT
@@ -439,18 +445,19 @@ SELECT * FROM (
         e.date,
         c.name               AS competition,
         c.type,
-        'placement'          AS section,
-        p.placement_label    AS result,
+        CASE WHEN p.placement IS NULL THEN 'competed' ELSE 'placement' END  AS section,
+        coalesce(p.placement_label, 'competed')  AS result,
         NULL                 AS award_as_printed,
         NULL                 AS people,
         NULL                 AS song,
         p.video_url,
+        nullif((SELECT count(*) FROM link l WHERE l.performance_id = p.id AND l.kind != 'event page'), 0)  AS more_videos,
         (SELECT group_concat(coalesce(s.key, s.url) || coalesce(' ' || ci.locator, ''), '; ')
            FROM citation ci JOIN source s ON s.id = ci.source_id
           WHERE ci.entity = 'performance' AND ci.entity_id = p.id AND ci.role = 'primary')  AS primary_sources,
         p.notes,
         p.data_ref,
-        0                    AS section_order,
+        p.placement IS NULL  AS section_order,
         p.placement          AS sort_key,
         e.name               AS event,
         e.id                 AS event_id,
@@ -460,7 +467,6 @@ SELECT * FROM (
     JOIN competition c  ON c.id = e.competition_id
     JOIN team t         ON t.id = p.team_id
     LEFT JOIN school sc ON sc.id = t.school_id
-    WHERE p.placement IS NOT NULL
     UNION ALL
     SELECT
         t.name,
@@ -477,22 +483,24 @@ SELECT * FROM (
            FROM award_person ap JOIN person pe ON pe.id = ap.person_id
           WHERE ap.award_id = a.id) END,
         a.song_title,
-        a.video_url,
+        p.video_url,
+        NULL,
         (SELECT group_concat(coalesce(s.key, s.url) || coalesce(' ' || ci.locator, ''), '; ')
            FROM citation ci JOIN source s ON s.id = ci.source_id
           WHERE ci.entity = 'award' AND ci.entity_id = a.id AND ci.role = 'primary'),
         a.notes,
         a.data_ref,
-        1,
+        2,
         ac.id,
         e.name,
         e.id,
         t.id
     FROM award a
-    JOIN event e           ON e.id = a.event_id
+    JOIN performance p     ON p.id = a.performance_id
+    JOIN event e           ON e.id = p.event_id
     JOIN competition c     ON c.id = e.competition_id
+    JOIN team t            ON t.id = p.team_id
     JOIN award_category ac ON ac.id = a.category_id
-    JOIN team t            ON t.id = a.team_id
     LEFT JOIN school sc    ON sc.id = t.school_id
 )
 -- Within a season: by date where known; the championship, which ends the season, last.
@@ -507,16 +515,16 @@ WITH perf AS (
     JOIN event e       ON e.id = p.event_id
     JOIN competition c ON c.id = e.competition_id
 ), aw AS (
-    SELECT a.team_id, c.type
+    SELECT p.team_id, c.type
     FROM award a
-    JOIN event e       ON e.id = a.event_id
+    JOIN performance p ON p.id = a.performance_id
+    JOIN event e       ON e.id = p.event_id
     JOIN competition c ON c.id = e.competition_id
-    WHERE a.team_id IS NOT NULL
 )
 SELECT
     t.name                                                              AS team,
     s.short_name                                                        AS school,
-    count(DISTINCT CASE WHEN p.type = 'competition' THEN p.event_id END)   AS competition_events,
+    count(DISTINCT CASE WHEN p.type = 'competition' THEN p.event_id END)   AS competition_events,  -- competed at, placed or not
     coalesce(sum(p.type = 'competition' AND p.placement = 1), 0)        AS competition_1st,
     coalesce(sum(p.type = 'competition' AND p.placement = 2), 0)        AS competition_2nd,
     coalesce(sum(p.type = 'competition' AND p.placement = 3), 0)        AS competition_3rd,
@@ -536,6 +544,33 @@ GROUP BY t.id
 ORDER BY championship_1st DESC, championship_2nd DESC, championship_3rd DESC,
          competition_1st DESC, competition_2nd DESC, competition_3rd DESC,
          championship_awards + competition_awards DESC;
+
+-- Every video of every performance: its main video_url first, then the links
+-- for that team at that event (alternates, parts, ...), in data file order.
+CREATE VIEW performance_videos AS
+SELECT * FROM (
+    SELECT e.name AS event, c.name AS competition, e.season, t.name AS team,
+           coalesce(p.placement_label, 'competed') AS result,
+           'main' AS kind, p.video_url AS url, NULL AS notes, p.data_ref,
+           0 AS link_order, p.id AS performance_id, e.id AS event_id, t.id AS team_id
+    FROM performance p
+    JOIN event e       ON e.id = p.event_id
+    JOIN competition c ON c.id = e.competition_id
+    JOIN team t        ON t.id = p.team_id
+    WHERE p.video_url IS NOT NULL
+    UNION ALL
+    SELECT e.name, c.name, e.season, t.name,
+           coalesce(p.placement_label, 'competed'),
+           l.kind, l.url, l.notes, l.data_ref,
+           l.id, p.id, e.id, t.id
+    FROM link l
+    JOIN performance p ON p.id = l.performance_id
+    JOIN event e       ON e.id = p.event_id
+    JOIN competition c ON c.id = e.competition_id
+    JOIN team t        ON t.id = p.team_id
+    WHERE l.kind != 'event page'
+)
+ORDER BY season DESC, competition, team, link_order;
 
 -- One row per team and per competition that has a school with coordinates,
 -- placed at its school. datasette-cluster-map draws any table with latitude
@@ -614,10 +649,11 @@ SELECT
 FROM award_person ap
 JOIN person pe         ON pe.id = ap.person_id
 JOIN award a           ON a.id = ap.award_id
-JOIN event e           ON e.id = a.event_id
+JOIN performance p     ON p.id = a.performance_id
+JOIN event e           ON e.id = p.event_id
 JOIN competition c     ON c.id = e.competition_id
 JOIN award_category ac ON ac.id = a.category_id
-LEFT JOIN team t       ON t.id = a.team_id
+JOIN team t            ON t.id = p.team_id
 ORDER BY pe.name, e.season;
 
 -- Which teams and competitions are linked to Ekta, unlinked ones first.
@@ -646,7 +682,7 @@ SELECT
     CASE ci.entity
         WHEN 'event'       THEN e.name
         WHEN 'performance' THEN pe.name || ': ' || pt.name || coalesce(', ' || p.placement_label, '')
-        WHEN 'award'       THEN ae.name || ': ' || ac.name || coalesce(' - ' || at.name, '')
+        WHEN 'award'       THEN ae.name || ': ' || ac.name || ' - ' || at.name
         WHEN 'link'        THEN le.name || ': ' || l.kind || coalesce(' - ' || lt.name, '')
         WHEN 'event_designation' THEN de.name || ': ' || d.name
     END                  AS fact,
@@ -667,9 +703,10 @@ LEFT JOIN performance p      ON ci.entity = 'performance' AND p.id = ci.entity_i
 LEFT JOIN event pe           ON pe.id = p.event_id
 LEFT JOIN team pt            ON pt.id = p.team_id
 LEFT JOIN award a            ON ci.entity = 'award' AND a.id = ci.entity_id
-LEFT JOIN event ae           ON ae.id = a.event_id
+LEFT JOIN performance ap     ON ap.id = a.performance_id
+LEFT JOIN event ae           ON ae.id = ap.event_id
 LEFT JOIN award_category ac  ON ac.id = a.category_id
-LEFT JOIN team at            ON at.id = a.team_id
+LEFT JOIN team at            ON at.id = ap.team_id
 LEFT JOIN link l             ON ci.entity = 'link' AND l.id = ci.entity_id
 LEFT JOIN event le           ON le.id = l.event_id
 LEFT JOIN team lt            ON lt.id = l.team_id

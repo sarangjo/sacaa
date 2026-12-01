@@ -154,32 +154,6 @@ class Ctx:
             ).lastrowid
         return self.person_by_key[k]
 
-    # ---- performances
-
-    def performance(self, event_id, team_id, ref, placement=None, label=None, video=None) -> int:
-        row = self.db.execute(
-            "SELECT id, placement, video_url FROM performance WHERE event_id = ? AND team_id = ?",
-            (event_id, team_id),
-        ).fetchone()
-        if row is None:
-            return self.db.execute(
-                "INSERT INTO performance (event_id, team_id, placement, placement_label, video_url,"
-                " data_ref) VALUES (?, ?, ?, ?, ?, ?)",
-                (event_id, team_id, placement, label, video, ref),
-            ).lastrowid
-        perf_id, old_placement, old_video = row
-        if placement is not None:
-            if old_placement is not None and old_placement != placement:
-                self.issue(ref, "warning", "duplicate_placement",
-                           f"{self.team_names[team_id]} is listed in two placements at the same event.")
-            else:
-                self.db.execute(
-                    "UPDATE performance SET placement = ?, placement_label = ?, data_ref = ?"
-                    " WHERE id = ?", (placement, label, ref, perf_id))
-        if video and not old_video:
-            self.db.execute("UPDATE performance SET video_url = ? WHERE id = ?", (video, perf_id))
-        return perf_id
-
 
 # ---------------------------------------------------------------- seeding
 
@@ -574,19 +548,17 @@ def write_report(db: sqlite3.Connection, path: Path):
     out += ["## Primary sources", "",
             "How many records cite a primary source (the `source` column of the data files).", "",
             "| Records | Total | With a primary source |", "|---|---|---|"]
-    for entity, label, table in (("event", "Events", "event"), ("performance", "Placements", "performance"),
+    for entity, label, table in (("event", "Events", "event"), ("performance", "Performances", "performance"),
                                  ("award", "Awards", "award"),
                                  ("event_designation", "Designations", "event_designation")):
-        where = " WHERE placement IS NOT NULL" if table == "performance" else ""
-        total = q(f"SELECT count(*) FROM {table}{where}")[0][0]
+        total = q(f"SELECT count(*) FROM {table}")[0][0]
         cited = q(f"SELECT count(DISTINCT entity_id) FROM citation WHERE entity = '{entity}' AND role = 'primary'")[0][0]
         out.append(f"| {label} | {total} | {cited} |")
     out.append("")
     out += ["## Events with no results", ""]
     out += [f"- {n}" for n, in q(
         "SELECT name FROM event e WHERE status = 'held' AND NOT EXISTS"
-        " (SELECT 1 FROM performance p WHERE p.event_id = e.id)"
-        " AND NOT EXISTS (SELECT 1 FROM award a WHERE a.event_id = e.id) ORDER BY name")] or ["- (none)"]
+        " (SELECT 1 FROM performance p WHERE p.event_id = e.id) ORDER BY name")] or ["- (none)"]
     out += ["", "## Events with no date", "",
             "After combining data/results/events.csv and Ekta. Add the date to events.csv (a new row if "
             "the event only comes from Ekta), or correct it in Ekta or data/ekta/fixes.csv.", ""]
@@ -594,12 +566,13 @@ def write_report(db: sqlite3.Connection, path: Path):
             + (f" — `{ref}`" if ref.startswith("data/") else " — Ekta only" if ref.startswith("ekta") else "")
             for n, st, ref in q("SELECT name, status, coalesce(data_ref, '') FROM event WHERE date IS NULL"
                                 " ORDER BY name")] or ["- (none)"]
-    out += ["", "## Events with placements but no awards", "",
-            "(Events with no awards and no placements are listed above.)", ""]
+    out += ["", "## Events with performances but no awards", "",
+            "Events with placings or other teams listed, but no awards. (Events with neither are listed above.)", ""]
     out += [f"- {n}" for n, in q(
         "SELECT name FROM event e WHERE status = 'held'"
-        " AND EXISTS (SELECT 1 FROM performance p WHERE p.event_id = e.id AND p.placement IS NOT NULL)"
-        " AND NOT EXISTS (SELECT 1 FROM award a WHERE a.event_id = e.id) ORDER BY name")] or ["- (none)"]
+        " AND EXISTS (SELECT 1 FROM performance p WHERE p.event_id = e.id)"
+        " AND NOT EXISTS (SELECT 1 FROM award a JOIN performance p ON p.id = a.performance_id"
+        " WHERE p.event_id = e.id) ORDER BY name")] or ["- (none)"]
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(out) + "\n", encoding="utf-8")
 
@@ -660,7 +633,7 @@ def populate(db: sqlite3.Connection):
         ekta.link_identities(ctx, snapshot)
 
     # events.csv first, then Ekta's events (filling in what events.csv leaves blank),
-    # then the placements, awards and links, which can refer to events from either.
+    # then the performances, awards and links, which can refer to events from either.
     results.load_results(ctx, after_events=(lambda: ekta.link_events(ctx, snapshot)) if snapshot else None)
     add_result_team_seasons(ctx)
     assign_designations(ctx)

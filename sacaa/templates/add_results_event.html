@@ -48,7 +48,7 @@
     <td>{{ r.team or "" }}</td>
     <td>{{ r.people or "" }}</td>
     <td>{{ r.song or "" }}</td>
-    <td>{% if r.video_url %}<a href="{{ r.video_url }}">video</a>{% endif %}</td>
+    <td>{% if r.video_url %}<a href="{{ r.video_url }}">video</a>{% endif %}{% if r.more_videos %} +{{ r.more_videos }} in links.csv{% endif %}</td>
     <td>{{ r.notes or "" }}</td>
     <td class="ar-meta">{{ r.data_ref or "" }}</td>
   </tr>
@@ -66,26 +66,27 @@
   <label>{{ label }}
     <input type="text" name="{{ name }}" class="{{ cls }}" value="{{ v.get(name, '') }}"
       {%- if list %} list="{{ list }}"{% endif %}{% if required %} required{% endif %}
-      {%- if focus == form and name == ("team" if form == "placements" else "") %} autofocus{% endif %}>
+      {%- if focus == form and name == ("team" if form == "performances" else "") %} autofocus{% endif %}>
   </label>
 {%- endmacro %}
 
-<h2 id="placements">Add a placement</h2>
+<h2 id="performances">Add a team</h2>
 <form class="ar-form" action="{{ base }}/add" method="post">
   <input type="hidden" name="csrftoken" value="{{ csrftoken() }}">
   <input type="hidden" name="event" value="{{ e.name }}">
-  <input type="hidden" name="form" value="placements">
-  {% if error and error[0] == "placements" %}<p class="ar-error">{{ error[1] }}</p>{% endif %}
+  <input type="hidden" name="form" value="performances">
+  {% if error and error[0] == "performances" %}<p class="ar-error">{{ error[1] }}</p>{% endif %}
   <div class="ar-fields">
-    {{ field("placements", "placement", "Place", "ar-num", required=True) }}
-    {{ field("placements", "team", "Team", "ar-wide", list="ar-teams", required=True) }}
-    {{ field("placements", "video_url", "Video URL", "ar-wide") }}
-    {{ field("placements", "notes", "Notes") }}
-    {{ field("placements", "source", "Source (primary)") }}
-    {{ field("placements", "secondary_source", "Secondary source") }}
-    <input type="submit" value="Add placement">
+    {{ field("performances", "placement", "Place", "ar-num") }}
+    {{ field("performances", "team", "Team", "ar-wide", list="ar-teams", required=True) }}
+    {{ field("performances", "video_url", "Video URL", "ar-wide") }}
+    {{ field("performances", "notes", "Notes") }}
+    {{ field("performances", "source", "Source (primary)") }}
+    {{ field("performances", "secondary_source", "Secondary source") }}
+    <input type="submit" value="Add team">
   </div>
-  <p class="ar-meta">Adds a row to <code>{{ files.placements }}</code>. Two teams with the same place is a tie.</p>
+  <p class="ar-meta">Adds a row to <code>{{ files.performances }}</code>. Leave the place blank for a team that competed but
+  didn't place; two teams with the same place is a tie. Extra videos for a team go in <code>data/results/links.csv</code>.</p>
 </form>
 
 <h2 id="awards">Add an award</h2>
@@ -104,16 +105,22 @@
     </label>
     {{ field("awards", "award_as_printed", "As printed (if different)") }}
     {{ field("awards", "people", "People (; between names)", "ar-wide") }}
-    {{ field("awards", "team", "Team", "ar-wide", list="ar-teams") }}
+    <label>Team
+      <select name="team" required>
+        <option value=""></option>
+        {% for t in event_teams %}<option{% if v.get("team") == t %} selected{% endif %}>{{ t }}</option>{% endfor %}
+      </select>
+    </label>
     <label class="ar-check"><input type="checkbox" name="whole_team" value="yes"{% if v.get("whole_team") %} checked{% endif %}> Whole team</label>
     {{ field("awards", "song", "Song") }}
-    {{ field("awards", "video_url", "Video URL", "ar-wide") }}
     {{ field("awards", "notes", "Notes") }}
     {{ field("awards", "source", "Source (primary)") }}
     {{ field("awards", "secondary_source", "Secondary source") }}
     <input type="submit" value="Add award">
   </div>
-  <p class="ar-meta">Adds a row to <code>{{ files.awards }}</code>. A shared award is one row per winning team.</p>
+  <p class="ar-meta">Adds a row to <code>{{ files.awards }}</code>. A shared award is one row per winning team.
+  The team list is the teams added above; add a team there first (place blank if it didn't place).
+  The team's video goes on its row above, not on the award.</p>
 </form>
 <p class="ar-meta">Press Enter in any box to add the row. Sources are a key from <code>data/sources.csv</code> or a URL,
 optionally followed by a locator (e.g. <code>https://youtu.be/abc 1:02:15</code>).</p>

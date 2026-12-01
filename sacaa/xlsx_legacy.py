@@ -207,6 +207,33 @@ def map_columns(header_row, ref_prefix, ctx) -> list[Column]:
     return cols
 
 
+def performance(ctx: Ctx, event_id, team_id, ref, placement=None, label=None, video=None) -> int:
+    """The team's performance at the event, made on first mention (the spreadsheet
+    lists a team under a placing, an award or a comment)."""
+    row = ctx.db.execute(
+        "SELECT id, placement, video_url FROM performance WHERE event_id = ? AND team_id = ?",
+        (event_id, team_id),
+    ).fetchone()
+    if row is None:
+        return ctx.db.execute(
+            "INSERT INTO performance (event_id, team_id, placement, placement_label, video_url,"
+            " data_ref) VALUES (?, ?, ?, ?, ?, ?)",
+            (event_id, team_id, placement, label, video, ref),
+        ).lastrowid
+    perf_id, old_placement, old_video = row
+    if placement is not None:
+        if old_placement is not None and old_placement != placement:
+            ctx.issue(ref, "warning", "duplicate_placement",
+                      f"{ctx.team_names[team_id]} is listed in two placements at the same event.")
+        else:
+            ctx.db.execute(
+                "UPDATE performance SET placement = ?, placement_label = ?, data_ref = ?"
+                " WHERE id = ?", (placement, label, ref, perf_id))
+    if video and not old_video:
+        ctx.db.execute("UPDATE performance SET video_url = ? WHERE id = ?", (video, perf_id))
+    return perf_id
+
+
 def import_workbook(ctx: Ctx, wb, sheet_to_comp: dict[str, str]):
     for ws in wb.worksheets:
         if ws.title not in sheet_to_comp:
@@ -343,7 +370,7 @@ def import_placement(ctx, event_id, circuit_id, col, value, ref) -> list[int]:
     team_ids = []
     for t in teams:
         team_id = ctx.team(t, circuit_id, ref(cell))
-        ctx.performance(event_id, team_id, ref(cell), col.placement, None, url)
+        performance(ctx, event_id, team_id, ref(cell), col.placement, None, url)
         team_ids.append(team_id)
     return team_ids
 
@@ -395,7 +422,7 @@ def import_award(ctx, event_id, circuit_id, col, person_val, team_val, ref, note
 
         for team in teams or [None]:
             team_id = ctx.team(team, circuit_id, cell_ref) if team else None
-            perf_id = ctx.performance(event_id, team_id, cell_ref) if team_id else None
+            perf_id = performance(ctx, event_id, team_id, cell_ref) if team_id else None
             award_id = ctx.db.execute(
                 "INSERT INTO award (event_id, category_id, label, team_id, performance_id, song_title,"
                 " video_url, raw_text, needs_review, notes, data_ref)"

@@ -63,7 +63,7 @@ Seasons: Ekta numbers a season by its spring year (2027 = 2026-27); SACAA writes
 
 ## How the data flows
 
-Everything under `data/` is the source of truth; edit those files (in a text editor or a spreadsheet app) and rebuild, or add placements and awards with the [editor](#adding-results-in-the-browser). `sacaa.db` and `reports/data_report.md` are generated from scratch on every build: never edit them by hand. The build copies its result into the existing `sacaa.db`, so a running Datasette shows the new data after a page reload, without a restart.
+Everything under `data/` is the source of truth; edit those files (in a text editor or a spreadsheet app) and rebuild, or add teams and awards with the [editor](#adding-results-in-the-browser). `sacaa.db` and `reports/data_report.md` are generated from scratch on every build: never edit them by hand. The build copies its result into the existing `sacaa.db`, so a running Datasette shows the new data after a page reload, without a restart.
 
 ### Results: `data/results/`
 
@@ -71,15 +71,17 @@ Each file identifies an event by `competition` and `season`: one event per compe
 
 Every row has two citation columns (see [Sources](#sources)): `source` for the primary source and `secondary_source` for a compilation it was taken from. `links.csv` has only `secondary_source`: a link's URL is its own source.
 
-- **`events.csv`**: one row per event. An event used in the other files must be listed here or exist in Ekta: if Ekta has the competition's season, placements, awards and links attach to it with no row needed here. Add a row when the event isn't in Ekta, or to record something Ekta doesn't have (it fills in only what you leave blank). Columns: `date` (written `YYYY-MM-DD`, e.g. `2016-11-19`; a date outside the season gets a warning), `location` (where it was held; blank for a virtual event), `format` (`in-person`, `virtual` or `hybrid`; blank if unknown, matching Ekta's competition types), `status` (`held` or `cancelled`), `video_url` (full show or playlist), `notes`.
-- **`placements.csv`**: one row per placing team, with `placement` as a number. Two teams with the same placement are a tie.
+- **`events.csv`**: one row per event. An event used in the other files must be listed here or exist in Ekta: if Ekta has the competition's season, performances, awards and links attach to it with no row needed here. Add a row when the event isn't in Ekta, or to record something Ekta doesn't have (it fills in only what you leave blank). Columns: `date` (written `YYYY-MM-DD`, e.g. `2016-11-19`; a date outside the season gets a warning), `location` (where it was held; blank for a virtual event), `format` (`in-person`, `virtual` or `hybrid`; blank if unknown, matching Ekta's competition types), `status` (`held` or `cancelled`), `video_url` (full show or playlist), `notes`.
+- **`performances.csv`**: one row per team that competed at an event (it was called `placements.csv`). `placement` is a number for a team that placed (two teams with the same placement are a tie), or blank for a team that competed but didn't place. `video_url` is the set's main video; any more go in `links.csv`. A team can only be listed once per event. Every team at an event that won an award or has a link must have a row here (the build stops otherwise), so this file is the full record of who competed.
 - **`awards.csv`**: one row per award winner:
+  - `team` is required, and the team needs a `performances.csv` row for the event (with a blank placement if it didn't place). In the database an award belongs to that performance, which gives it its event, team and video.
   - `category` must be in `data/award_categories.csv`. `award_as_printed` is the competition's own wording, if it differs.
-  - `people` is `;`-separated. `team`, `song`, `video_url` and `notes` are optional, but each row needs at least a team, people or a song.
-  - `whole_team` = `yes` means the award went to the whole team, even though its category usually goes to a person (e.g. an "Outstanding Male Solo" given to the whole team). Such a row needs a `team` and no `people`.
+  - `people` is `;`-separated. `song` and `notes` are optional.
+  - There's no video column: the team's video goes on its `performances.csv` row, and any more in `links.csv`. A video of the award being announced is a source: cite it in `source`, with a timestamp.
+  - `whole_team` = `yes` means the award went to the whole team, even though its category usually goes to a person (e.g. an "Outstanding Male Solo" given to the whole team). Such a row has no `people`.
   - A blank `people` on an individual award means the winner's name isn't known.
 
-- **`links.csv`**: extra videos and pages, for the whole event or for one `team`. `kind` is one of: `video`, `alternate`, `part` (with the part number in `notes`), `livestream`, `event page`.
+- **`links.csv`**: extra videos and pages, for the whole event or for one `team`. `kind` is one of: `video`, `alternate`, `part` (with the part number in `notes`), `livestream`, `event page`. A page that backs up a fact isn't a link: cite it in the `source` or `secondary_source` column of the row it backs (in `events.csv` for the whole event). A `source` row here stops the build. A team's link belongs to its performance at that event (the team needs a `performances.csv` row), so a performance can have any number of videos: its main `video_url` in `performances.csv`, then one `links.csv` row for each other video (an alternate angle, each part of a multi-part upload). The `performance_videos` view lists them together, in file order.
 
 Team names go through `data/teams.csv` (names and aliases); competition names go through `data/competitions.csv` (names and aliases). An unknown team, competition, category or event stops the build with the file and line number, so typos can't quietly create new records.
 
@@ -127,11 +129,11 @@ A **primary source** is where a fact was originally published: the competition's
 
 - **`notes/to-verify.md`**: results that look odd and need checking against other sources.
 - **`notes/ideas.md`**: features we might add later.
-- **The original spreadsheet** (`ASA Competition Results.xlsx`, source key `asa-xlsx`) was converted into `data/results/` by `python -m sacaa.convert_xlsx`. That conversion doesn't run again: it refuses to overwrite the results files, which may have been edited since. Cell comments holding extra videos became `links.csv` rows, and two results typed only into comments (A3 2016-17) became award rows. The Awaazein scratch cells (K12–K15) were left out. Once you're happy with the CSVs, the spreadsheet can be deleted.
+- **The original spreadsheet** (`ASA Competition Results.xlsx`, source key `asa-xlsx`) was converted into `data/results/` by `python -m sacaa.convert_xlsx`. That conversion doesn't run again: it refuses to overwrite the results files, which may have been edited since. Cell comments holding extra videos became `links.csv` rows, and two results typed only into comments (A3 2016-17) became award rows. Awards later lost their `video_url` column: each video was moved to the team's performance (a second recording became an `alternate` link; a dead link went into the award's notes), and every awarded team was given a `performances.csv` row. The Awaazein scratch cells (K12–K15) were left out. Once you're happy with the CSVs, the spreadsheet can be deleted.
 
 ## Adding results in the browser
 
-A small editor runs inside Datasette for adding placements and awards one row at a time. Start Datasette with the editor plugin:
+A small editor runs inside Datasette for adding teams (placed or not) and awards one row at a time. Start Datasette with the editor plugin:
 
 ```bash
 uv run datasette sacaa.db -m metadata.yml --plugins-dir plugins
@@ -139,14 +141,14 @@ uv run datasette sacaa.db -m metadata.yml --plugins-dir plugins
 
 then open http://localhost:8001/-/add-results (it's also in Datasette's menu, top right).
 
-- **The start page** lists the events with no results and the events with placements but no awards (the same lists as the data report). Any other event can be picked by name.
-- **An event's page** shows what's recorded so far, a form for a placement and a form for an award. Fill in the boxes and press Enter (or the button) to add the row:
-  - the row is added to the end of `data/results/placements.csv` or `awards.csv`, with the event's competition and season filled in;
+- **The start page** lists the events with no results and the events with teams but no awards (the same lists as the data report). Any other event can be picked by name.
+- **An event's page** shows what's recorded so far (with a count of each performance's extra videos), a form for a team and a form for an award. Fill in the boxes and press Enter (or the button) to add the row:
+  - the row is added to the end of `data/results/performances.csv` or `awards.csv`, with the event's competition and season filled in;
   - the database is rebuilt;
   - the page reloads showing the new row.
 - **Typing is kept short:**
-  - team names autocomplete from the teams and their aliases;
-  - the next place number is filled in;
+  - team names autocomplete from the teams and their aliases; an award's team is picked from the teams already added to the event, so add the team first;
+  - the next place number is filled in; leave it blank for a team that didn't place, and it stays blank for the next row, so a line-up can be typed one team after another;
   - `source` and `secondary_source` carry over from the row you just added.
 - **A row the build rejects** (an unknown team, a team placed twice, a bad source key) is taken back out of the CSV. The error appears above the form, with what you typed still in it.
 - **New warnings** caused by the row (e.g. an individual award with no name) are shown at the top of the page.
@@ -156,11 +158,11 @@ To edit or delete older rows, or to add events or links, edit the CSVs by hand. 
 
 ## One event's results
 
-The `event_results` view lists everything that happened at an event: its placings in order, then its awards, with the team, the winners' names, the song and any primary sources. In Datasette, click a competition and then a season in the facets above the table (or pick the event from the `event` facet). The URL is shareable, e.g. `/sacaa/event_results?competition=Anahat&season=2019-20`. Use `section` to show only `placement` or `award` rows.
+The `event_results` view lists everything that happened at an event: its placings in order, then the other teams that competed (section `competed`), then its awards, with the team, the winners' names, the song and any primary sources. In Datasette, click a competition and then a season in the facets above the table (or pick the event from the `event` facet). The URL is shareable, e.g. `/sacaa/event_results?competition=Anahat&season=2019-20`. Use `section` to show only `placement`, `competed` or `award` rows. `more_videos` counts a performance's extra videos; they're listed in `performance_videos`. An award row's `video_url` is the winning team's performance video.
 
 ## One team's history
 
-The `team_history` view lists every placing and award a team has won, oldest first. Within a season, events are ordered by date where known, with the championship last. Each row shows the competition, whether it's a `competition` or a `championship`, the result, the winners' names, the song and any primary sources. In Datasette, pick a team from the `team` facet, e.g. `/sacaa/team_history?team=UTD+Dhunki`. Use the `type` and `section` facets to narrow it to championships, or to placings or awards. Awards that don't name a team aren't listed. The totals are in `team_summary`.
+The `team_history` view lists every event a team competed at (placed or `competed`) and every award it won, oldest first. Within a season, events are ordered by date where known, with the championship last. Each row shows the competition, whether it's a `competition` or a `championship`, the result, the winners' names, the song and any primary sources. In Datasette, pick a team from the `team` facet, e.g. `/sacaa/team_history?team=UTD+Dhunki`. Use the `type` and `section` facets to narrow it to championships, or to placings, other events competed at, or awards. The totals are in `team_summary`.
 
 ## The map
 
@@ -170,7 +172,7 @@ Only records whose school has coordinates are shown. All-American Awaaz moves ev
 
 ## Data model
 
-`circuit` → `competition` (a `competition` or a `championship`, in one or more circuits via `competition_circuit`) → `event` (one season's edition) → `performance` (a team at an event, with its placement) → `award`, credited to a team and/or `person` through `award_person`.
+`circuit` → `competition` (a `competition` or a `championship`, in one or more circuits via `competition_circuit`) → `event` (one season's edition) → `performance` (a team at an event, with its placement if it placed; extra videos are `link` rows with its `performance_id`) → `award` (each belongs to a performance, which gives its event, team and video; winners are `person` rows through `award_person`).
 
 `team` is a team's lasting identity, with the details of its latest Ekta season. `team_season` records the seasons a team appears in the results. For now, Ekta's per-season team instances are compressed into the team rather than kept season by season. Competitions do keep their seasons: each Ekta competition instance is an `event`. `ekta_org_id` and `ekta_oiid` hold the matching Ekta IDs.
 
@@ -178,7 +180,7 @@ Only records whose school has coordinates are shown. All-American Awaaz moves ev
 
 `link` holds extra videos and pages for an event or a team's set.
 
-`source` is the registry of sources, and `citation` links facts (events, placements, awards, links, designations) to them as `primary` or `secondary`, with an optional locator. The `citations` view lists every citation with a readable description of the fact; `results` and `award_winners` show each row's `primary_sources`.
+`source` is the registry of sources, and `citation` links facts (events, performances, awards, links, designations) to them as `primary` or `secondary`, with an optional locator. The `citations` view lists every citation with a readable description of the fact; `results` and `award_winners` show each row's `primary_sources`.
 
 Every record also has a `data_ref`: the file and line in this repo where it's defined (or `ekta <id>` for records from Ekta). That's where to edit it, as opposed to where the information came from.
 

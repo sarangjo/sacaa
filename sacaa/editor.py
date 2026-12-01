@@ -5,10 +5,13 @@
 then open http://localhost:8001/-/add-results (also in Datasette's menu).
 
 The CSVs stay the source of truth: a row typed into a form is appended to
-data/results/placements.csv or awards.csv, and the database is rebuilt. If the
+data/results/performances.csv or awards.csv, and the database is rebuilt. If the
 build rejects the row (an unknown team, a typo in a category), the CSV is put back
 as it was and the error is shown next to the form. Anything else (editing or
 deleting older rows) is done in the CSVs by hand.
+
+An award goes to a team's performance, so the award form only offers the teams
+already added to the event.
 
 Anyone who can reach the server can write to data/, so don't load this plugin
 (plugins/sacaa_editor.py) on a public Datasette.
@@ -35,10 +38,10 @@ TEMPLATES = Path(__file__).parent / "templates"
 
 # Every form: its CSV and the columns it fills in (competition and season come from the event).
 FORMS = {
-    "placements": ("results/placements.csv",
+    "performances": ("results/performances.csv",
                    ["placement", "team", "video_url", "notes", "source", "secondary_source"]),
     "awards": ("results/awards.csv",
-               ["category", "award_as_printed", "people", "team", "whole_team", "song", "video_url",
+               ["category", "award_as_printed", "people", "team", "whole_team", "song",
                 "notes", "source", "secondary_source"]),
 }
 # Kept from the row just added, since the next row usually comes from the same place.
@@ -134,10 +137,12 @@ def add_row(form: str, competition: str, season: str, values: dict[str, str],
             db_path: Path, report: Path) -> Change:
     """Append a row for this event and rebuild; nothing changes if the build rejects it."""
     row = {c: values.get(c, "") for c in FORMS[form][1]}
-    if form == "placements" and not (row["placement"].strip() and row["team"].strip()):
-        raise EditError("a placement needs a place and a team")
+    if form == "performances" and not row["team"].strip():
+        raise EditError("a performance needs a team")
     if form == "awards" and not row["category"].strip():
         raise EditError("an award needs a category")
+    if form == "awards" and not row["team"].strip():
+        raise EditError("an award needs a team (add the team above first if it isn't listed)")
     with _lock:
         path = _path(form)
         original = path.read_text(encoding="utf-8")
@@ -185,12 +190,12 @@ async def _render(datasette, request, template: str, context: dict, status: int 
 NO_RESULTS = """
 SELECT e.name FROM event e WHERE e.status = 'held'
    AND NOT EXISTS (SELECT 1 FROM performance p WHERE p.event_id = e.id)
-   AND NOT EXISTS (SELECT 1 FROM award a WHERE a.event_id = e.id)
  ORDER BY e.name"""
 NO_AWARDS = """
 SELECT e.name FROM event e WHERE e.status = 'held'
-   AND EXISTS (SELECT 1 FROM performance p WHERE p.event_id = e.id AND p.placement IS NOT NULL)
-   AND NOT EXISTS (SELECT 1 FROM award a WHERE a.event_id = e.id)
+   AND EXISTS (SELECT 1 FROM performance p WHERE p.event_id = e.id)
+   AND NOT EXISTS (SELECT 1 FROM award a JOIN performance p ON p.id = a.performance_id
+                    WHERE p.event_id = e.id)
  ORDER BY e.name"""
 
 
@@ -227,21 +232,23 @@ async def _event_page(datasette, request, error: tuple[str, str] | None = None,
             "missing": name, "no_results": [], "no_awards": [],
             "events": [r[0] for r in (await db.execute("SELECT name FROM event ORDER BY name")).rows]}, 404)
     results = (await db.execute(
-        "SELECT section, result, award_as_printed, team, people, song, video_url, notes, data_ref"
+        "SELECT section, result, award_as_printed, team, people, song, video_url, more_videos, notes, data_ref"
         " FROM event_results WHERE event_id = ?", [event["id"]])).rows
     next_place = (await db.execute(
         "SELECT coalesce(max(placement), 0) + 1 FROM performance WHERE event_id = ?", [event["id"]])).first()[0]
 
-    values = {"placements": {"placement": str(next_place)}, "awards": {}}
+    values = {"performances": {"placement": str(next_place)}, "awards": {}}
     added, line = request.args.get("added"), request.args.get("line", "")
     undo = None
     last = row_at(added, int(line)) if added in FORMS and line.isdigit() else None
     if last:
         values[added].update({k: last.get(k, "") for k in STICKY})
+        if added == "performances" and not last.get("placement"):
+            values[added]["placement"] = ""     # typing a line-up: keep the place blank
         if int(line) == len(_records(_path(added))) and \
                 (last["competition"], last["season"]) == (event["competition"], event["season"]):
             undo = {"form": added, "line": line, "file": f"data/{FORMS[added][0]}"}
-    focus = added if added in FORMS else "placements"
+    focus = added if added in FORMS else "performances"
     if error:
         values[error[0]] = posted
         focus = error[0]
@@ -254,6 +261,10 @@ async def _event_page(datasette, request, error: tuple[str, str] | None = None,
         "results": [dict(r) for r in results],
         "teams": [r[0] for r in (await db.execute(
             "SELECT name FROM team UNION SELECT alias FROM team_alias ORDER BY 1")).rows],
+        # An award can only go to a team already at the event.
+        "event_teams": [r[0] for r in (await db.execute(
+            "SELECT t.name FROM performance p JOIN team t ON t.id = p.team_id WHERE p.event_id = ?"
+            " ORDER BY p.placement IS NULL, p.placement, t.name", [event["id"]])).rows],
         "categories": [r[0] for r in (await db.execute("SELECT name FROM award_category ORDER BY id")).rows],
         "values": values, "error": error, "focus": focus, "undo": undo,
         "files": {f: f"data/{path}" for f, (path, _) in FORMS.items()},

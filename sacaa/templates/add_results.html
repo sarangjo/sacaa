@@ -10,8 +10,8 @@
 {% block content %}
 <h1>Add results</h1>
 {% if missing %}<p class="message-error">No event called “{{ missing }}”.</p>{% endif %}
-<p>Pick an event, then type its placements and awards one row at a time. Each row is added to
-<code>data/results/placements.csv</code> or <code>awards.csv</code> and the database is rebuilt.
+<p>Pick an event, then type the teams that competed (placed or not) and its awards, one row at a time.
+Each row is added to <code>data/results/performances.csv</code> or <code>awards.csv</code> and the database is rebuilt.
 To change or delete older rows, edit the CSVs by hand.</p>
 
 <form class="ar-pick" action="{{ base }}/event" method="get">
@@ -28,7 +28,7 @@ To change or delete older rows, edit the CSVs by hand.</p>
   <ul>{% for n in no_results %}<li><a href="{{ base }}/event?name={{ n|urlencode }}">{{ n }}</a></li>{% else %}<li>(none)</li>{% endfor %}</ul>
 </section>
 <section>
-  <h2>Placements but no awards ({{ no_awards|length }})</h2>
+  <h2>Teams but no awards ({{ no_awards|length }})</h2>
   <ul>{% for n in no_awards %}<li><a href="{{ base }}/event?name={{ n|urlencode }}">{{ n }}</a></li>{% else %}<li>(none)</li>{% endfor %}</ul>
 </section>
 {% endif %}
