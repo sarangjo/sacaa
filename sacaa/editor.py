@@ -27,6 +27,7 @@ import asyncio
 import csv
 import hashlib
 import io
+import re
 import sqlite3
 import threading
 import urllib.parse
@@ -79,6 +80,24 @@ def same_event(row: dict[str, str], competition: str, season: str) -> bool:
     names = {b.key(n): c["name"] for c in b.read_csv("competitions.csv")
              for n in [c["name"], *c["aliases"].split(";")] if n.strip()}
     return row_season == season and names.get(b.key(row.get("competition") or "")) == competition
+
+
+YOUTUBE_HOSTS = {"youtu.be", "youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com"}
+
+
+def strip_share_id(url: str) -> str:
+    """Drop the si= tracking parameter YouTube adds to links copied with its Share button:
+    https://youtu.be/abc?si=xyz -> https://youtu.be/abc. Other parameters (t=, list=) stay."""
+    parts = urllib.parse.urlsplit(url)
+    if parts.hostname not in YOUTUBE_HOSTS:
+        return url
+    query = "&".join(q for q in parts.query.split("&") if q and not q.startswith("si="))
+    return urllib.parse.urlunsplit(parts._replace(query=query)) if query != parts.query else url
+
+
+def clean_links(value: str) -> str:
+    """strip_share_id on every URL in a field (a source can hold several, each with a locator)."""
+    return re.sub(r"https?://[^\s;]+", lambda m: strip_share_id(m.group(0)), value)
 
 
 def _path(form: str) -> Path:
@@ -160,7 +179,7 @@ def _rebuild(originals: dict[Path, str], db_path: Path, report: Path) -> list[tu
 def add_row(form: str, competition: str, season: str, values: dict[str, str],
             db_path: Path, report: Path) -> Change:
     """Append a row for this event and rebuild; nothing changes if the build rejects it."""
-    row = {c: values.get(c, "") for c in FORMS[form][1]}
+    row = {c: clean_links(values.get(c, "")) for c in FORMS[form][1]}
     if form == "performances" and not row["team"].strip():
         raise EditError("a performance needs a team")
     if form == "awards" and not row["category"].strip():
@@ -303,7 +322,7 @@ def edit_row(form: str, line: int, version: str, values: dict[str, str], competi
     """Replace a row of this event with `values` and rebuild; nothing changes if the build
     rejects it. Changing a performance's team changes it on that performance's awards and
     links too. Returns None if nothing changed."""
-    new = {c: values.get(c, "").strip() for c in FORMS[form][1]}
+    new = {c: clean_links(values.get(c, "").strip()) for c in FORMS[form][1]}
     if not new["team"]:
         raise EditError("a performance needs a team" if form == "performances" else "an award needs a team")
     if form == "awards" and not new["category"]:

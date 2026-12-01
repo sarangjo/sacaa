@@ -51,6 +51,31 @@ def test_add_and_undo(data):
     assert ("4th", "UH Dhun") not in performances(db_path)
 
 
+@pytest.mark.parametrize("url, cleaned", [
+    ("https://youtu.be/abc123?si=XyZ_09-a", "https://youtu.be/abc123"),
+    ("https://youtu.be/abc123?si=XyZ&t=95", "https://youtu.be/abc123?t=95"),
+    ("https://www.youtube.com/watch?v=abc123&si=XyZ", "https://www.youtube.com/watch?v=abc123"),
+    ("https://youtu.be/abc123?t=95", "https://youtu.be/abc123?t=95"),             # nothing to drop
+    ("https://example.com/page?si=keep", "https://example.com/page?si=keep"),   # not YouTube
+])
+def test_strip_share_id(url, cleaned):
+    assert editor.strip_share_id(url) == cleaned
+
+
+def test_share_ids_are_dropped_when_a_row_is_saved(data):
+    db_path, report = data.parent / "t.db", data.parent / "report.md"
+    change = editor.add_row("performances", "Jeena", "2017-18", {
+        "team": "UH Dhun", "video_url": "https://youtu.be/abc123?si=XyZ",
+        "source": "https://youtu.be/full?si=Q 1:02:15; asa-xlsx Jeena!B2"}, db_path, report)
+    row = editor.row_at("performances", change.line)
+    assert row["video_url"] == "https://youtu.be/abc123"
+    assert row["source"] == "https://youtu.be/full 1:02:15; asa-xlsx Jeena!B2"
+    rec = editor.find_row("performances", change.line, "Jeena", "2017-18")
+    editor.edit_row("performances", change.line, rec.version, {**rec.values, "video_url": "https://youtu.be/new?si=R"},
+                    "Jeena", "2017-18", db_path, report)
+    assert editor.row_at("performances", change.line)["video_url"] == "https://youtu.be/new"
+
+
 def test_lineup_rows_keep_the_place_blank(data):
     db_path, report = data.parent / "t.db", data.parent / "report.md"
     change = editor.add_row("performances", "Jeena", "2017-18", {"team": "UH Dhun"}, db_path, report)

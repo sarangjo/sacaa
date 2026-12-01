@@ -10,6 +10,9 @@
   .ar-fields .ar-num { width: 4em; }
   .ar-fields .ar-wide { width: 16em; }
   .ar-fields .ar-mid { width: 11em; }
+  .ar-fields .ar-url { width: 34em; }
+  .ar-fields .ar-src { width: 20em; }
+  .ar-break { flex-basis: 100%; height: 0; }   /* the fields after it start a new line */
   .ar-error { color: #b00020; margin: 0.5em 0; }
   .ar-meta { color: #555; }
   .ar-row { white-space: pre-wrap; word-break: break-all; }
@@ -41,10 +44,11 @@
     <datalist id="ar-teams">{% for t in teams %}<option value="{{ t }}">{% endfor %}</datalist>
     {{ field("placement", "Place", "ar-num", autofocus=True) }}
     {{ field("team", "Team", "ar-wide", list="ar-teams", required=True) }}
-    {{ field("video_url", "Video URL", "ar-wide") }}
+    {{ field("video_url", "Video URL", "ar-url") }}
+    <div class="ar-break"></div>
     {{ field("notes", "Notes") }}
-    {{ field("source", "Source (primary)") }}
-    {{ field("secondary_source", "Secondary source") }}
+    {{ field("source", "Source (primary)", "ar-src") }}
+    {{ field("secondary_source", "Secondary source", "ar-src") }}
   {% else %}
     <label>Category
       <select name="category" required autofocus>
@@ -63,8 +67,8 @@
     <label class="ar-check"><input type="checkbox" name="whole_team" value="yes"{% if values.get("whole_team") %} checked{% endif %}> Whole team</label>
     {{ field("song", "Song") }}
     {{ field("notes", "Notes") }}
-    {{ field("source", "Source (primary)") }}
-    {{ field("secondary_source", "Secondary source") }}
+    {{ field("source", "Source (primary)", "ar-src") }}
+    {{ field("secondary_source", "Secondary source", "ar-src") }}
   {% endif %}
     <button type="submit" name="action" value="save">Save</button>
   </div>

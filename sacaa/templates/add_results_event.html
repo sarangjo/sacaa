@@ -10,6 +10,9 @@
   .ar-fields .ar-num { width: 4em; }
   .ar-fields .ar-wide { width: 16em; }
   .ar-fields .ar-mid { width: 11em; }
+  .ar-fields .ar-url { width: 34em; }
+  .ar-fields .ar-src { width: 20em; }
+  .ar-break { flex-basis: 100%; height: 0; }   /* the fields after it start a new line */
   .ar-error { color: #b00020; margin: 0.5em 0; }
   .ar-meta { color: #555; }
   table.ar-results td { vertical-align: top; }
@@ -80,10 +83,11 @@
   <div class="ar-fields">
     {{ field("performances", "placement", "Place", "ar-num") }}
     {{ field("performances", "team", "Team", "ar-wide", list="ar-teams", required=True) }}
-    {{ field("performances", "video_url", "Video URL", "ar-wide") }}
+    {{ field("performances", "video_url", "Video URL", "ar-url") }}
+    <div class="ar-break"></div>
     {{ field("performances", "notes", "Notes") }}
-    {{ field("performances", "source", "Source (primary)") }}
-    {{ field("performances", "secondary_source", "Secondary source") }}
+    {{ field("performances", "source", "Source (primary)", "ar-src") }}
+    {{ field("performances", "secondary_source", "Secondary source", "ar-src") }}
     <input type="submit" value="Add team">
   </div>
   <p class="ar-meta">Adds a row to <code>{{ files.performances }}</code>. Leave the place blank for a team that competed but
@@ -115,8 +119,8 @@
     <label class="ar-check"><input type="checkbox" name="whole_team" value="yes"{% if v.get("whole_team") %} checked{% endif %}> Whole team</label>
     {{ field("awards", "song", "Song") }}
     {{ field("awards", "notes", "Notes") }}
-    {{ field("awards", "source", "Source (primary)") }}
-    {{ field("awards", "secondary_source", "Secondary source") }}
+    {{ field("awards", "source", "Source (primary)", "ar-src") }}
+    {{ field("awards", "secondary_source", "Secondary source", "ar-src") }}
     <input type="submit" value="Add award">
   </div>
   <p class="ar-meta">Adds a row to <code>{{ files.awards }}</code>. A shared award is one row per winning team.

@@ -150,6 +150,7 @@ then open http://localhost:8001/-/add-results (it's also in Datasette's menu, to
   - team names autocomplete from the teams and their aliases; an award's team is picked from the teams already added to the event, so add the team first;
   - the next place number is filled in; leave it blank for a team that didn't place, and it stays blank for the next row, so a line-up can be typed one team after another;
   - `source` and `secondary_source` carry over from the row you just added.
+  - YouTube's `?si=...` share tracking is dropped from any link you paste (`https://youtu.be/abc?si=xyz` is saved as `https://youtu.be/abc`); other parameters, like `t=` for a timestamp, are kept.
 - **A row the build rejects** (an unknown team, a team placed twice, a bad source key) is taken back out of the CSV. The error appears above the form, with what you typed still in it.
 - **New warnings** caused by the row (e.g. an individual award with no name) are shown at the top of the page.
 - **Undo** removes the row you just added, as long as it's still the last row of its file.
