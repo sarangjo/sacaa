@@ -1,6 +1,6 @@
 oiid,organization_id,competition,season,date,location,venue,address,city,state,country,format,host,livestream,elevated,published,label_ids
 652c3d8fc7e3d0000279d6ee,652c3d8ec7e3d0000279d6ed,Alankara,2023-24,2024-01-27,"Cullen Performance Hall, 4300 University Dr, Houston, TX 77204",Cullen Performance Hall,"4300 University Dr, Houston, TX 77204",Houston,TX,US,,,,,1,651e4b35e44b3a00020272ca;6524d761238a39000221dee6
-5f2a638c0a7e31000405a303,5f2a638c0a7e31000405a302,All-American Awaaz,2020-21,2021-05-22,"San Antonio, TX",,,San Antonio,TX,US,,,,1,,
+5f2a638c0a7e31000405a303,5f2a638c0a7e31000405a302,All-American Awaaz,2020-21,2021-05-22,"San Antonio, TX",,,San Antonio,TX,US,virtual,,,1,,
 616f943c54a66e000468c389,5f2a638c0a7e31000405a302,All-American Awaaz,2021-22,2022-04-16,"Lila Cockrell Theatre, 900 E. Market Street San Antonio, Texas 78205",Lila Cockrell Theatre,"900 E. Market Street San Antonio, Texas 78205",San Antonio,TX,US,,,,1,,
 62f87980c3c5e42a6454f1c6,5f2a638c0a7e31000405a302,All-American Awaaz,2022-23,2023-04-08,"Rialto Center for the Arts, Georgia State University, 80 Forsyth St NW, Atlanta, GA 30303","Rialto Center for the Arts, Georgia State University","80 Forsyth St NW, Atlanta, GA 30303",Atlanta,GA,US,,,,1,,
 64e52309aedf8e0ba85ee5de,5f2a638c0a7e31000405a302,All-American Awaaz,2023-24,2024-04-13,"Athenaeum Center for Thought & Culture, 2936 N Southport Ave, Chicago, ILL 60657",Athenaeum Center for Thought & Culture,"2936 N Southport Ave, Chicago, ILL 60657",Chicago,IL,US,,,,1,,

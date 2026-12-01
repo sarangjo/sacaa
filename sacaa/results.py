@@ -101,9 +101,9 @@ def load_events(ctx: Ctx) -> dict:
         name = f"{comp} {season}"
         date = parse_date(ctx, row["date"], start_year, name, where)
         event_id = ctx.db.execute(
-            "INSERT INTO event (name, competition_id, season, season_start_year, date,"
-            " location, format, status, video_url, notes, data_ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (name, comp_id, season, start_year, date, row["location"] or None,
+            "INSERT INTO event (name, competition_id, season, date,"
+            " location, format, status, video_url, notes, data_ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (name, comp_id, season, date, row["location"] or None,
              fmt, status, row["video_url"] or None, row["notes"] or None, where),
         ).lastrowid
         cite(ctx, "event", event_id, row, where)

@@ -30,7 +30,7 @@ FILES = {
     "links.csv": ["competition", "season", "team", "kind", "url", "notes", "secondary_source"],
 }
 SPREADSHEET_KEY = "asa-xlsx"   # its entry in data/sources.csv
-EVENT_ORDER = "c.id, e.season_start_year, e.id"
+EVENT_ORDER = "c.id, e.season, e.id"
 
 
 def convert(xlsx: Path, out: Path, force: bool = False) -> sqlite3.Connection:

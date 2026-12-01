@@ -265,10 +265,10 @@ def import_sheet(ctx: Ctx, ws, comp_name: str):
         # (e.g. "2022 Non-Bid") is kept in the notes. Designations record the rest.
         name = f"{comp_name} {season.season}"
         event_id = db.execute(
-            "INSERT INTO event (name, competition_id, season, season_start_year, season_inferred,"
+            "INSERT INTO event (name, competition_id, season, season_inferred,"
             " location, video_url, notes, data_ref)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (name, comp_id, season.season, season.start_year, int(season.inferred),
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (name, comp_id, season.season, int(season.inferred),
              location, event_video, season.label, ref(season_cell)),
         ).lastrowid
 

@@ -48,7 +48,10 @@ def test_results_import(data):
     assert one(db, "SELECT count(*) FROM award") == 279
     assert one(db, "SELECT count(*) FROM link") == 23
     assert one(db, "SELECT count(*) FROM team") == 51
-    assert db.execute("SELECT season, ekta_season FROM event WHERE name = 'Anahat 2005-06'").fetchone() == ("2005-06", 2006)
+    assert one(db, "SELECT season FROM event WHERE name = 'Anahat 2005-06'") == "2005-06"
+    # Seasons sort correctly as text, so views order by them directly.
+    seasons = [s for s, in db.execute("SELECT season FROM results")]
+    assert seasons == sorted(seasons, reverse=True)
     assert one(db, "SELECT count(*) FROM team_season") > 0
     assert one(db, "SELECT status FROM event WHERE name = 'All-American Awaaz 2019-20'") == "cancelled"
     assert {r[0] for r in db.execute("SELECT placement_label FROM results WHERE competition = 'Anahat'"

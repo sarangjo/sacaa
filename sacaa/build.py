@@ -526,10 +526,10 @@ def add_competition(ctx: Ctx, name: str, circuits: str, notes: str | None, where
 def add_result_team_seasons(ctx: Ctx):
     """A team that appears in a season's results existed that season."""
     ctx.db.execute(
-        "INSERT OR IGNORE INTO team_season (team_id, season, season_start_year)"
-        " SELECT DISTINCT p.team_id, e.season, e.season_start_year"
+        "INSERT OR IGNORE INTO team_season (team_id, season)"
+        " SELECT DISTINCT p.team_id, e.season"
         " FROM performance p JOIN event e ON e.id = p.event_id"
-        " WHERE e.season_start_year IS NOT NULL")
+        " WHERE e.season IS NOT NULL")
 
 
 def post_checks(ctx: Ctx):

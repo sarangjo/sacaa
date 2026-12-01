@@ -127,9 +127,7 @@ CREATE TABLE team_season (
     id                 INTEGER PRIMARY KEY,
     team_id            INTEGER NOT NULL REFERENCES team(id),
     season             TEXT NOT NULL,          -- "2017-18"
-    season_start_year  INTEGER NOT NULL,       -- 2017
-    ekta_season        INTEGER GENERATED ALWAYS AS (season_start_year + 1) VIRTUAL,
-    UNIQUE (team_id, season_start_year)
+    UNIQUE (team_id, season)
 );
 
 -- Every spelling of a team name seen in a source, mapped to the team.
@@ -172,8 +170,6 @@ CREATE TABLE event (
     name               TEXT NOT NULL,          -- "Anahat 2017-18"
     competition_id     INTEGER NOT NULL REFERENCES competition(id),
     season             TEXT,                   -- academic season, "2017-18"
-    season_start_year  INTEGER,                -- 2017
-    ekta_season        INTEGER GENERATED ALWAYS AS (season_start_year + 1) VIRTUAL,  -- Ekta numbers seasons by spring year: 2018
     season_inferred    INTEGER NOT NULL DEFAULT 0,  -- 1 if season was guessed from a bare year
     date               TEXT,                   -- ISO date, when known
     location           TEXT,                   -- where it was held; blank for a virtual event
@@ -342,7 +338,7 @@ JOIN competition c  ON c.id = e.competition_id
 JOIN team t         ON t.id = p.team_id
 LEFT JOIN school s  ON s.id = t.school_id
 WHERE p.placement IS NOT NULL
-ORDER BY e.season_start_year DESC, c.name, p.placement;
+ORDER BY e.season DESC, c.name, p.placement;
 
 CREATE VIEW award_winners AS
 SELECT
@@ -369,7 +365,7 @@ JOIN event e           ON e.id = a.event_id
 JOIN competition c     ON c.id = e.competition_id
 JOIN award_category ac ON ac.id = a.category_id
 LEFT JOIN team t       ON t.id = a.team_id
-ORDER BY e.season_start_year DESC, c.name, ac.name;
+ORDER BY e.season DESC, c.name, ac.name;
 
 -- Everything that happened at one event: placings first, then awards.
 -- Pick a competition and season with the facets (or ?event=...) in Datasette.
@@ -392,7 +388,6 @@ SELECT * FROM (
           WHERE ci.entity = 'performance' AND ci.entity_id = p.id AND ci.role = 'primary')  AS primary_sources,
         p.notes,
         p.data_ref,
-        e.season_start_year,
         0                    AS section_order,
         p.placement          AS sort_key,
         e.id                 AS event_id
@@ -422,7 +417,6 @@ SELECT * FROM (
           WHERE ci.entity = 'award' AND ci.entity_id = a.id AND ci.role = 'primary'),
         a.notes,
         a.data_ref,
-        e.season_start_year,
         1,
         ac.id,
         e.id
@@ -432,7 +426,7 @@ SELECT * FROM (
     JOIN award_category ac ON ac.id = a.category_id
     LEFT JOIN team t       ON t.id = a.team_id
 )
-ORDER BY season_start_year DESC, competition, section_order, sort_key, team;
+ORDER BY season DESC, competition, section_order, sort_key, team;
 
 -- One team's history: every placing and award, oldest first. Pick the team
 -- with the facet (or ?team=...) in Datasette. Awards with no team aren't listed.
@@ -456,7 +450,6 @@ SELECT * FROM (
           WHERE ci.entity = 'performance' AND ci.entity_id = p.id AND ci.role = 'primary')  AS primary_sources,
         p.notes,
         p.data_ref,
-        e.season_start_year,
         0                    AS section_order,
         p.placement          AS sort_key,
         e.name               AS event,
@@ -490,7 +483,6 @@ SELECT * FROM (
           WHERE ci.entity = 'award' AND ci.entity_id = a.id AND ci.role = 'primary'),
         a.notes,
         a.data_ref,
-        e.season_start_year,
         1,
         ac.id,
         e.name,
@@ -504,13 +496,13 @@ SELECT * FROM (
     LEFT JOIN school sc    ON sc.id = t.school_id
 )
 -- Within a season: by date where known; the championship, which ends the season, last.
-ORDER BY team, season_start_year, type = 'championship', date, competition, section_order, sort_key;
+ORDER BY team, season, type = 'championship', date, competition, section_order, sort_key;
 
 -- Each team's record. Competition and championship results are counted
 -- separately and never added together.
 CREATE VIEW team_summary AS
 WITH perf AS (
-    SELECT p.team_id, p.event_id, p.placement, c.type, e.season, e.season_start_year
+    SELECT p.team_id, p.event_id, p.placement, c.type, e.season
     FROM performance p
     JOIN event e       ON e.id = p.event_id
     JOIN competition c ON c.id = e.competition_id
@@ -534,8 +526,8 @@ SELECT
     coalesce(sum(p.type = 'championship' AND p.placement = 2), 0)       AS championship_2nd,
     coalesce(sum(p.type = 'championship' AND p.placement = 3), 0)       AS championship_3rd,
     (SELECT count(*) FROM aw WHERE aw.team_id = t.id AND aw.type = 'championship')  AS championship_awards,
-    (SELECT season FROM perf WHERE perf.team_id = t.id ORDER BY season_start_year LIMIT 1)       AS first_season,
-    (SELECT season FROM perf WHERE perf.team_id = t.id ORDER BY season_start_year DESC LIMIT 1)  AS last_season,
+    (SELECT season FROM perf WHERE perf.team_id = t.id ORDER BY season LIMIT 1)       AS first_season,
+    (SELECT season FROM perf WHERE perf.team_id = t.id ORDER BY season DESC LIMIT 1)  AS last_season,
     t.id                                                                AS team_id
 FROM team t
 LEFT JOIN school s ON s.id = t.school_id
@@ -607,7 +599,7 @@ JOIN competition c            ON c.id = e.competition_id
 LEFT JOIN event_designation ed ON ed.event_id = e.id
 LEFT JOIN circuit_manager cm   ON cm.id = ed.circuit_manager_id
 LEFT JOIN designation d        ON d.id = ed.designation_id
-ORDER BY e.season_start_year DESC, e.name, cm.abbreviation;
+ORDER BY e.season DESC, e.name, cm.abbreviation;
 
 CREATE VIEW person_awards AS
 SELECT
@@ -626,7 +618,7 @@ JOIN event e           ON e.id = a.event_id
 JOIN competition c     ON c.id = e.competition_id
 JOIN award_category ac ON ac.id = a.category_id
 LEFT JOIN team t       ON t.id = a.team_id
-ORDER BY pe.name, e.season_start_year;
+ORDER BY pe.name, e.season;
 
 -- Which teams and competitions are linked to Ekta, unlinked ones first.
 CREATE VIEW ekta_links AS

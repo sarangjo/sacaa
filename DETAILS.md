@@ -59,7 +59,7 @@ Ekta's data needs cleaning before it can be used: some organizations are duplica
    - **championships and designations:** Ekta's `elevated` flag marks a national championship, so it's checked against the competition's `type`. The report warns when Ekta elevates a season of a competition that isn't a `championship` (`ekta_elevated_not_championship`), or doesn't elevate a championship's season (`ekta_championship_not_elevated`). Ekta labels (e.g. "A3 Bid Competition") become designations of the circuit manager running that circuit that season, matched by name to `designations.csv`; a label with no matching designation is reported as `ekta_label_unknown`.
 4. **Review** the `ekta_*` entries in the data report, and the `ekta_links` view. To fix a match, set `ekta_org_id` in `data/teams.csv` or `data/competitions.csv` to the right organization ID, or to `none` for a team or competition that isn't in Ekta. Problems in Ekta's own data belong in `fixes.csv`.
 
-Seasons: Ekta numbers a season by its spring year (2027 = 2026-27). SACAA's `event` and `team_season` tables have an `ekta_season` column with that number.
+Seasons: Ekta numbers a season by its spring year (2027 = 2026-27); SACAA writes it `2026-27` everywhere, and converts Ekta's numbers on import. Seasons written this way sort correctly as text.
 
 ## How the data flows
 

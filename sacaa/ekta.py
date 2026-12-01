@@ -355,8 +355,8 @@ def link_events(ctx: Ctx, snap: Snapshot):
                       f"{comp_names[comp_id]} {e.season}: unknown competition type {fmt!r}; left blank.")
             fmt = None
         row = db.execute(
-            "SELECT id, name, ekta_oiid, date, format FROM event WHERE competition_id = ? AND season_start_year = ?",
-            (comp_id, e.start_year)).fetchone()
+            "SELECT id, name, ekta_oiid, date, format FROM event WHERE competition_id = ? AND season = ?",
+            (comp_id, e.season)).fetchone()
         if row and row[2]:
             ctx.issue(f"ekta {e.oiid}", "warning", "ekta_duplicate_instance",
                       f"{row[1]} is already linked to Ekta instance {row[2]}; skipped {e.oiid}. Two Ekta "
@@ -374,9 +374,9 @@ def link_events(ctx: Ctx, snap: Snapshot):
                        (e.oiid, date, location if fmt != "virtual" else None, fmt, event_id))
         else:
             event_id = db.execute(
-                "INSERT INTO event (name, competition_id, season, season_start_year, date, location, format,"
-                " ekta_oiid, data_ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (f"{comp_names[comp_id]} {e.season}", comp_id, e.season, e.start_year, date,
+                "INSERT INTO event (name, competition_id, season, date, location, format,"
+                " ekta_oiid, data_ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (f"{comp_names[comp_id]} {e.season}", comp_id, e.season, date,
                  location if fmt != "virtual" else None, fmt, e.oiid, f"ekta {e.oiid}"),
             ).lastrowid
         ctx.event_by_oiid[e.oiid] = event_id
