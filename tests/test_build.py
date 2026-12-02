@@ -342,6 +342,30 @@ def test_whole_team_award(data):
                    " AND data_ref LIKE 'data/results/awards.csv line 134'") == 0
 
 
+def test_a_persons_awards_for_different_teams(data):
+    awards = data / "results" / "awards.csv"
+    issues = lambda db: db.execute("SELECT severity, kind, message FROM import_issue"
+                                   " WHERE kind LIKE 'person_awards%'").fetchall()
+    assert issues(build(data)) == []
+    # At another event: maybe they moved, so only noted.
+    later = "Jeena,2018-19,Outstanding Male Solo,,Keshav Kalathoor,UGA Kalakaar,"
+    assert later in awards.read_text()
+    awards.write_text(awards.read_text().replace(later, later.replace("Keshav Kalathoor", "Madhav Nandan")))
+    assert issues(build(data)) == [(
+        "info", "person_awards_several_teams",
+        ("Madhav Nandan has awards for 2 teams: CWRU Dhamakapella (Yaadein 2016-17, data/results/awards.csv line 249); "
+        "UGA Kalakaar (Jeena 2018-19, data/results/awards.csv line 6). Fine if they moved or sang with more than "
+        "one team; otherwise check the team on each award."))]
+    # At the same event: almost certainly a mistake.
+    same = "Jeena,2017-18,Outstanding Female Solo,,Elle Knowlton,UMiami Tufaan,"
+    awards.write_text(awards.read_text().replace(same, same.replace("Elle Knowlton", "Madhav Nandan")))
+    assert issues(build(data)) == [(
+        "warning", "person_awards_two_teams_one_event",
+        ("Madhav Nandan has awards for different teams at Jeena 2017-18: CWRU Dhamakapella "
+        "(data/results/awards.csv line 2); UMiami Tufaan (data/results/awards.csv line 3). "
+        "Check the team on each award, or whether these are two people with the same name."))]
+
+
 MALE_SOLO = "Gathe Raho,2013-14,Outstanding Male Solo,,,CMU Deewane,,"
 ARRANGEMENT = "Jeena,2018-19,Outstanding Arrangement,,,UMD Anokha,,"
 

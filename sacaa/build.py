@@ -9,6 +9,7 @@ data/*.csv, never in the .db file itself.
 from __future__ import annotations
 
 import argparse
+import collections
 import csv
 import difflib
 import re
@@ -512,6 +513,37 @@ def post_checks(ctx: Ctx):
             if difflib.SequenceMatcher(None, key(a), key(b)).ratio() >= 0.85:
                 ctx.issue(None, "warning", "similar_people",
                           f"{a!r} and {b!r} look like the same person spelled differently.")
+    award_teams(ctx)
+
+
+def award_teams(ctx: Ctx):
+    """A person whose awards are for different teams: a warning when it's at one event (almost
+    certainly a mistake), info otherwise (they may have moved schools or sung with two teams)."""
+    awards = collections.defaultdict(list)    # person -> [(event, team, data_ref), ...]
+    for person, event, team, ref in ctx.db.execute(
+            "SELECT pe.name, e.name, t.name, a.data_ref FROM award_person ap"
+            " JOIN person pe ON pe.id = ap.person_id JOIN award a ON a.id = ap.award_id"
+            " JOIN performance p ON p.id = a.performance_id JOIN event e ON e.id = p.event_id"
+            " JOIN team t ON t.id = p.team_id ORDER BY pe.name, e.season, e.date, e.name, a.id"):
+        awards[person].append((event, team, ref))
+    def listed(rows, events=True):
+        return "; ".join(f"{team} ({event + ', ' if events else ''}{ref or 'Ekta'})" for event, team, ref in rows)
+
+    for person, rows in awards.items():
+        clashes = [event for event in dict.fromkeys(e for e, _, _ in rows)
+                   if len({t for e, t, _ in rows if e == event}) > 1]
+        for event in clashes:
+            ctx.issue(None, "warning", "person_awards_two_teams_one_event",
+                      f"{person} has awards for different teams at {event}: "
+                      f"{listed((r for r in rows if r[0] == event), events=False)}. Check the team on each award, "
+                      "or whether these are two people with the same name.")
+        teams = {}    # team -> its first award
+        for row in rows:
+            teams.setdefault(row[1], row)
+        if len(teams) > 1 and not clashes:
+            ctx.issue(None, "info", "person_awards_several_teams",
+                      f"{person} has awards for {len(teams)} teams: {listed(teams.values())}. Fine if they "
+                      "moved or sang with more than one team; otherwise check the team on each award.")
 
 
 def write_report(db: sqlite3.Connection, path: Path):
