@@ -9,10 +9,14 @@ data/results/performances.csv or awards.csv, and the database is rebuilt. If the
 build rejects the row (an unknown team, a typo in a category), the CSV is put back
 as it was and the error is shown next to the form.
 
-Any performance or award row of an event can also be edited or deleted. Only that
-line of the CSV is rewritten (the others keep their exact text), and a row that
-changed since the page was loaded is never overwritten. Events and links are
-edited in the CSVs by hand.
+The team form also takes the team's other videos and links (alternates, or every
+part of a video in parts), written to data/results/links.csv: video_url holds the main
+video only, and is blank for a video in parts.
+
+Any performance or award row of an event can also be edited or deleted, along with
+a performance's links. Only those lines of the CSVs are rewritten (the others keep
+their exact text), and a row that changed since the page was loaded is never
+overwritten. Events and the event's own links are edited in the CSVs by hand.
 
 An award goes to a team's performance, so the award form only offers the teams
 already added to the event.
@@ -39,6 +43,7 @@ from datasette.database import Database
 from datasette.utils.asgi import Response
 
 from . import build as b
+from .results import LINK_KINDS, URL
 
 BASE = "/-/add-results"
 TEMPLATES = Path(__file__).parent / "templates"
@@ -65,6 +70,7 @@ class EditError(Exception):
 class Change:
     line: int                                   # the row's line, as the build counts them
     new_issues: list[tuple[str, str]] = field(default_factory=list)   # (severity, message)
+    links: list[int] = field(default_factory=list)                  # links.csv lines added with it
 
 
 # ---------------------------------------------------------------- CSV changes
@@ -96,8 +102,10 @@ def strip_share_id(url: str) -> str:
 
 
 def clean_links(value: str) -> str:
-    """strip_share_id on every URL in a field (a source can hold several, each with a locator)."""
-    return re.sub(r"https?://[^\s;]+", lambda m: strip_share_id(m.group(0)), value)
+    """strip_share_id on every URL in a field (a source can hold several, each with a locator).
+    A URL ends at whitespace, ';' or ',' (YouTube links never contain them), so a list of
+    links loses only the si= parts."""
+    return URL.sub(lambda m: strip_share_id(m.group(0)), value)
 
 
 def _path(form: str) -> Path:
@@ -118,11 +126,15 @@ def _records(path: Path) -> list[list[str]]:
 def append_row(form: str, row: dict[str, str]) -> int:
     """Append a row to the form's CSV, in its column order. Returns the row's line
     as the build counts them (the header is line 1)."""
-    path = _path(form)
+    return _append(FORMS[form][0], row)
+
+
+def _append(rel: str, row: dict[str, str]) -> int:
+    path = b.DATA / rel
     records = _records(path)
     header = records[0]
     if unknown := set(row) - set(header):
-        raise EditError(f"data/{FORMS[form][0]} has no column {', '.join(sorted(unknown))}")
+        raise EditError(f"data/{rel} has no column {', '.join(sorted(unknown))}")
     text = path.read_text(encoding="utf-8")
     with open(path, "a", newline="", encoding="utf-8") as f:
         if text and not text.endswith("\n"):
@@ -176,34 +188,95 @@ def _rebuild(originals: dict[Path, str], db_path: Path, report: Path) -> list[tu
     return [(s, m) for s, _, _, m in sorted(_issues(db_path) - before)]
 
 
+LINK_FIELDS = ("kind", "url", "notes")
+_LINK_KEY = re.compile(r"link-(\d+)-(\w+)")
+
+
+def link_entries(values: dict[str, str]) -> list[dict]:
+    """The links typed into a team form, in order: boxes named link-1-kind, link-1-url,
+    link-1-notes, ... A link already in links.csv also has link-N-line and link-N-version."""
+    numbers = sorted({int(m.group(1)) for k in values if (m := _LINK_KEY.fullmatch(k))})
+    out = []
+    for n in numbers:
+        get = lambda f, n=n: (values.get(f"link-{n}-{f}") or "").strip()
+        out.append({"line": int(get("line")) if get("line").isdigit() else None, "version": get("version"),
+                    "kind": get("kind") or LINK_KINDS[0], "url": clean_links(get("url")), "notes": get("notes")})
+    return out
+
+
+def _check_videos(row: dict[str, str], links: list[dict]) -> None:
+    """What the build would reject, said in the form's terms."""
+    if len(URL.findall(row.get("video_url", ""))) > 1:
+        raise EditError("the Video URL box takes one video, the main one; add each of the others as a link")
+    if row.get("video_url", "").strip() and any(x["kind"] == "part" and x["url"] for x in links):
+        raise EditError("a video in parts has no main video: add every part as a link (Part 1, Part 2, ...) "
+                        "and leave the Video URL box blank")
+    for n, link in enumerate(links, 1):
+        if link["kind"] not in LINK_KINDS:
+            raise EditError(f"link {n}: kind must be one of {', '.join(LINK_KINDS)}")
+        if link["notes"] and not link["url"] and link["line"] is None:
+            raise EditError(f"link {n} has notes but no URL")
+        if len(URL.findall(link["url"])) > 1:
+            raise EditError(f"link {n} holds more than one URL; give each its own link")
+
+
+def _plain(message: str, refs: dict[str, str]) -> str:
+    """A build error about rows that were just taken out again: their line numbers mean
+    nothing now, so name them the way the form does ({"data/... line 12": "link 1", ...})."""
+    for ref, name in refs.items():
+        if message.startswith(ref + ": "):
+            message = message[len(ref) + 2:] if name in ("", "this row") else f"{name}: {message[len(ref) + 2:]}"
+    for ref, name in refs.items():
+        message = re.sub(re.escape(ref) + r"\b", name or "this row", message)    # line 3, not line 31
+    return message
+
+
 def add_row(form: str, competition: str, season: str, values: dict[str, str],
             db_path: Path, report: Path) -> Change:
-    """Append a row for this event and rebuild; nothing changes if the build rejects it."""
+    """Append a row for this event (and, for a team, its links) and rebuild; nothing
+    changes if the build rejects it."""
     row = {c: clean_links(values.get(c, "")) for c in FORMS[form][1]}
+    links = [x for x in link_entries(values) if x["url"] or x["notes"]] if form == "performances" else []
     if form == "performances" and not row["team"].strip():
         raise EditError("a performance needs a team")
     if form == "awards" and not row["category"].strip():
         raise EditError("an award needs a category")
     if form == "awards" and not row["team"].strip():
         raise EditError("an award needs a team (add the team above first if it isn't listed)")
+    if form == "performances":
+        _check_videos(row, links)
     with _lock:
-        path = _path(form)
-        original = path.read_text(encoding="utf-8")
+        rels = [FORMS[form][0]] + ([LINKS] if links else [])
+        originals = {b.DATA / rel: (b.DATA / rel).read_text(encoding="utf-8") for rel in rels}
         line = append_row(form, {"competition": competition, "season": season, **row})
+        link_lines = [_append(LINKS, {"competition": competition, "season": season, "team": row["team"],
+                                      **{f: x[f] for f in LINK_FIELDS}}) for x in links]
         try:
-            return Change(line, _rebuild({path: original}, db_path, report))
+            return Change(line, _rebuild(originals, db_path, report), link_lines)
         except EditError as e:
-            # The row's line number means nothing once it's been taken out again.
-            raise EditError(str(e).removeprefix(f"data/{FORMS[form][0]} line {line}: ")) from None
+            refs = {f"data/{FORMS[form][0]} line {line}": "",
+                    **{f"data/{LINKS} line {n}": f"link {k}" for k, n in enumerate(link_lines, 1)}}
+            raise EditError(_plain(str(e), refs)) from None
 
 
 def undo_row(form: str, line: int, competition: str, season: str, db_path: Path, report: Path) -> dict:
+    """Remove the row just added (and a team's links). Returns the removed row, with the
+    number of links removed under "links"."""
     with _lock:
         path = _path(form)
-        original = path.read_text(encoding="utf-8")
+        originals = {path: path.read_text(encoding="utf-8")}
+        links = []
+        if form == "performances":
+            attached = _attached(db_path, line)
+            if attached[FORMS["awards"][0]]:
+                raise EditError("this team has awards now; delete them first, or edit the team instead")
+            links = attached[LINKS]
         row = remove_last_row(form, line, competition, season)
-        _rebuild({path: original}, db_path, report)
-        return row
+        if links:
+            originals[b.DATA / LINKS] = (b.DATA / LINKS).read_text(encoding="utf-8")
+            _rewrite(b.DATA / LINKS, {n: None for n in links})
+        _rebuild(originals, db_path, report)
+        return {**row, "links": len(links)}
 
 
 def row_at(form: str, line: int) -> dict[str, str] | None:
@@ -315,58 +388,113 @@ def _check(form: str, line: int, version: str, competition: str, season: str) ->
 class Edited:
     new_issues: list[tuple[str, str]] = field(default_factory=list)
     also: list[str] = field(default_factory=list)    # other rows changed with it, e.g. "data/results/awards.csv line 29"
+    links: list[str] = field(default_factory=list)   # what happened to the links, e.g. "added line 31"
 
 
 def edit_row(form: str, line: int, version: str, values: dict[str, str], competition: str, season: str,
              db_path: Path, report: Path) -> Edited | None:
     """Replace a row of this event with `values` and rebuild; nothing changes if the build
-    rejects it. Changing a performance's team changes it on that performance's awards and
-    links too. Returns None if nothing changed."""
+    rejects it. For a performance, `values` also holds its links (see link_entries): a
+    changed one is rewritten, one with its URL cleared is deleted, a new one is added.
+    Changing a performance's team changes it on that performance's awards and links too.
+    Returns None if nothing changed."""
     new = {c: clean_links(values.get(c, "").strip()) for c in FORMS[form][1]}
     if not new["team"]:
         raise EditError("a performance needs a team" if form == "performances" else "an award needs a team")
     if form == "awards" and not new["category"]:
         raise EditError("an award needs a category")
+    entries = link_entries(values) if form == "performances" else []
+    if form == "performances":
+        _check_videos(new, entries)
     with _lock:
         rec = _check(form, line, version, competition, season)
-        if all(rec.values.get(c, "").strip() == v for c, v in new.items()):
-            return None
-        changes: dict[str, dict[int, dict[str, str] | None]] = {FORMS[form][0]: {line: new}}
+        changes: dict[str, dict[int, dict[str, str] | None]] = {FORMS[form][0]: {}, LINKS: {}}
+        if any(rec.values.get(c, "").strip() != v for c, v in new.items()):
+            changes[FORMS[form][0]][line] = new
+        attached = _attached(db_path, line) if form == "performances" else {}
+
+        # The links shown on the form.
+        lpath = b.DATA / LINKS
+        added, done = [], []
+        for k, x in enumerate(entries, 1):
+            if x["line"] is None:
+                if x["url"]:
+                    added.append(x)
+                continue
+            r = _record(lpath, x["line"])
+            if x["line"] not in attached[LINKS] or r is None or r.version != x["version"]:
+                raise EditError(f"link {k} (data/{LINKS} line {x['line']}) changed since this page was loaded; "
+                                "reload it and make the change again")
+            if not x["url"]:
+                changes[LINKS][x["line"]] = None
+                done.append(f"removed line {x['line']}")
+            elif any(r.values.get(f, "").strip() != x[f] for f in LINK_FIELDS):
+                changes[LINKS][x["line"]] = {f: x[f] for f in LINK_FIELDS}
+                done.append(f"changed line {x['line']}")
+
         also = []
         if form == "performances" and new["team"].casefold() != rec.values.get("team", "").strip().casefold():
             # The performance's awards and links follow it to the new team.
-            for rel, lines in _attached(db_path, line).items():
+            for rel, lines in attached.items():
                 for n in lines:
                     r = _record(b.DATA / rel, n)
                     if r is None or not same_event(r.values, competition, season):
                         raise EditError(f"data/{rel} line {n} doesn't match the database; "
                                         "rebuild (python -m sacaa.build) and try again")
-                    changes.setdefault(rel, {})[n] = {"team": new["team"]}
+                    ch = changes.setdefault(rel, {})
+                    if n in ch and ch[n] is None:
+                        continue                    # being deleted anyway
+                    ch.setdefault(n, {})["team"] = new["team"]
                     also.append(f"data/{rel} line {n}")
-        originals = {b.DATA / rel: (b.DATA / rel).read_text(encoding="utf-8") for rel in changes}
+
+        changes = {rel: ch for rel, ch in changes.items() if ch}
+        if not changes and not added:
+            return None
+        rels = set(changes) | ({LINKS} if added else set())
+        originals = {b.DATA / rel: (b.DATA / rel).read_text(encoding="utf-8") for rel in rels}
         for rel, ch in changes.items():
             _rewrite(b.DATA / rel, ch)
-        return Edited(_rebuild(originals, db_path, report), also)
+        new_lines = [_append(LINKS, {"competition": competition, "season": season, "team": new["team"],
+                                     **{f: x[f] for f in LINK_FIELDS}}) for x in added]
+        done += [f"added line {n}" for n in new_lines]
+        try:
+            return Edited(_rebuild(originals, db_path, report), also, done)
+        except EditError as e:
+            # Name the links the way the form numbers them, by their lines in the file the build read.
+            deleted = sorted(n for n, v in changes.get(LINKS, {}).items() if v is None)
+            refs = {f"data/{FORMS[form][0]} line {line}": "this row"}
+            new_at = iter(new_lines)
+            for k, x in enumerate(entries, 1):
+                if x["line"] is None:
+                    if x["url"]:
+                        refs[f"data/{LINKS} line {next(new_at)}"] = f"link {k}"
+                elif x["url"]:
+                    refs[f"data/{LINKS} line {x['line'] - sum(d < x['line'] for d in deleted)}"] = f"link {k}"
+            raise EditError(_plain(str(e), refs)) from None
 
 
 def delete_row(form: str, line: int, version: str, competition: str, season: str,
                db_path: Path, report: Path) -> dict[str, str]:
-    """Delete a row of this event and rebuild. A performance with awards or links can't be
-    deleted until they are. Returns the deleted row."""
+    """Delete a row of this event and rebuild; a performance's links go with it. A performance
+    with awards can't be deleted until they are. Returns the deleted row, with the number of
+    links deleted under "links"."""
     with _lock:
         rec = _check(form, line, version, competition, season)
+        links = []
         if form == "performances":
             attached = _attached(db_path, line)
-            parts = [f"{len(attached[rel])} {name}{'s' if len(attached[rel]) > 1 else ''}"
-                     for rel, name in ((FORMS["awards"][0], "award"), (LINKS, "link")) if attached[rel]]
-            if parts:
-                raise EditError(f"{rec.values.get('team')} has {' and '.join(parts)} at this event; "
-                                "delete those first (links are in data/results/links.csv)")
+            if n := len(attached[FORMS["awards"][0]]):
+                raise EditError(f"{rec.values.get('team')} has {n} award{'s' if n > 1 else ''} at this event; "
+                                "delete those first")
+            links = attached[LINKS]
         path = _path(form)
-        original = path.read_text(encoding="utf-8")
+        originals = {path: path.read_text(encoding="utf-8")}
+        if links:
+            originals[b.DATA / LINKS] = (b.DATA / LINKS).read_text(encoding="utf-8")
+            _rewrite(b.DATA / LINKS, {n: None for n in links})
         _rewrite(path, {line: None})
-        _rebuild({path: original}, db_path, report)
-        return rec.values
+        _rebuild(originals, db_path, report)
+        return {**rec.values, "links": len(links)}
 
 
 # ---------------------------------------------------------------- Datasette pages
@@ -431,8 +559,13 @@ async def _event_page(datasette, request, error: tuple[str, str] | None = None,
             "missing": name, "no_results": [], "no_awards": [],
             "events": [r[0] for r in (await db.execute("SELECT name FROM event ORDER BY name")).rows]}, 404)
     results = (await db.execute(
-        "SELECT section, result, award_as_printed, team, people, song, video_url, more_videos, notes, data_ref"
+        "SELECT section, result, award_as_printed, team, people, song, video_url, notes, data_ref"
         " FROM event_results WHERE event_id = ?", [event["id"]])).rows
+    videos: dict[str, list[dict]] = {}       # team -> its main video, then its links
+    for v in (await db.execute("SELECT team, kind, url, notes FROM performance_videos WHERE event_id = ?"
+                               " ORDER BY performance_id, link_order", [event["id"]])).rows:
+        label = "video" if v["kind"] == "main" else (v["notes"] if v["kind"] == "part" and v["notes"] else v["kind"])
+        videos.setdefault(v["team"], []).append({"url": v["url"], "label": label, "notes": v["notes"]})
     next_place = (await db.execute(
         "SELECT coalesce(max(placement), 0) + 1 FROM performance WHERE event_id = ?", [event["id"]])).first()[0]
 
@@ -446,18 +579,29 @@ async def _event_page(datasette, request, error: tuple[str, str] | None = None,
             values[added]["placement"] = ""     # typing a line-up: keep the place blank
         if int(line) == len(_records(_path(added))) and \
                 same_event(last, event["competition"], event["season"]):
-            undo = {"form": added, "line": line, "file": f"data/{FORMS[added][0]}"}
+            links = 0
+            if added == "performances":
+                links = len((await asyncio.to_thread(_attached, Path(db.path), int(line)))[LINKS])
+            undo = {"form": added, "line": line, "file": f"data/{FORMS[added][0]}", "links": links}
     focus = added if added in FORMS else "performances"
+    links = [{}]
     if error:
         values[error[0]] = posted
         focus = error[0]
+        if error[0] == "performances":
+            links = _with_blank(link_entries(posted))
 
     return await _render(datasette, request, "add_results_event.html", {
         "event": dict(event),
         "from_ekta": not event["data_ref"].startswith("data/"),
         "event_results_url": datasette.urls.path(
             f"/{db.route}/event_results?" + urllib.parse.urlencode({"event": event["name"]})),
-        "results": [{**dict(r), "edit_url": _edit_url(datasette, event["name"], r["data_ref"])} for r in results],
+        "results": [{**dict(r), "edit_url": _edit_url(datasette, event["name"], r["data_ref"]),
+                     # An award row shows only the team's main video.
+                     "videos": videos.get(r["team"], []) if r["section"] != "award" else
+                     [{"url": r["video_url"], "label": "video"}] if r["video_url"] else []}
+                    for r in results],
+        "links": links, "link_kinds": LINK_KINDS,
         "teams": [r[0] for r in (await db.execute(
             "SELECT name FROM team UNION SELECT alias FROM team_alias ORDER BY 1")).rows],
         # An award can only go to a team already at the event.
@@ -468,6 +612,15 @@ async def _event_page(datasette, request, error: tuple[str, str] | None = None,
         "values": values, "error": error, "focus": focus, "undo": undo,
         "files": {f: f"data/{path}" for f, (path, _) in FORMS.items()},
     }, 400 if error else 200)
+
+
+def _with_blank(links: list[dict]) -> list[dict]:
+    """The link rows to show: these, then an empty one to type a new link into."""
+    return links if links and not (links[-1]["line"] or links[-1]["url"] or links[-1]["notes"]) else [*links, {}]
+
+
+def _plural(n: int, word: str) -> str:
+    return f"{n} {word}{'s' if n != 1 else ''}"
 
 
 async def _change(datasette, request, fn):
@@ -492,7 +645,11 @@ async def add(datasette, request):
             form, event["competition"], event["season"], posted, db_path, report))
     except EditError as e:
         return await _event_page(datasette, request, error=(form, str(e)), posted=posted)
-    datasette.add_message(request, f"Added to data/{FORMS[form][0]} line {change.line}.", datasette.INFO)
+    msg = f"Added to data/{FORMS[form][0]} line {change.line}"
+    if change.links:
+        msg += f", and {_plural(len(change.links), 'link')} to data/{LINKS} " + \
+            (f"line {change.links[0]}" if len(change.links) == 1 else f"lines {change.links[0]}–{change.links[-1]}")
+    datasette.add_message(request, msg + ".", datasette.INFO)
     for severity, message in change.new_issues:
         datasette.add_message(request, f"{severity}: {message}",
                               datasette.WARNING if severity != "info" else datasette.INFO)
@@ -508,9 +665,10 @@ async def undo(datasette, request):
     if form not in FORMS or not line.isdigit() or event is None:
         return Response.text("Unknown form, line or event", status=400)
     try:
-        await _change(datasette, request, lambda db_path, report: undo_row(
+        row = await _change(datasette, request, lambda db_path, report: undo_row(
             form, int(line), event["competition"], event["season"], db_path, report))
-        datasette.add_message(request, f"Removed line {line} from data/{FORMS[form][0]}.", datasette.INFO)
+        links = f", and its {_plural(row['links'], 'link')} from data/{LINKS}" if row["links"] else ""
+        datasette.add_message(request, f"Removed line {line} from data/{FORMS[form][0]}{links}.", datasette.INFO)
     except EditError as e:
         datasette.add_message(request, f"Couldn't undo: {e}", datasette.ERROR)
     return Response.redirect(_event_url(datasette, event["name"]))
@@ -546,14 +704,22 @@ async def _edit_page(datasette, request, event, form: str, line: int, error: str
         " ORDER BY p.placement IS NULL, p.placement, t.name", [event["id"]])).rows]
     if values.get("team") and values["team"] not in event_teams:
         event_teams.append(values["team"])      # e.g. an alias, as the row spells it
-    attached = None
+    attached, links = None, []
     if form == "performances":
         found = await asyncio.to_thread(_attached, Path(db.path), line)
         attached = {"awards": len(found[FORMS["awards"][0]]), "links": len(found[LINKS])}
+        if posted is not None:
+            links = link_entries(posted)
+        else:
+            for n in found[LINKS]:
+                if r := _record(b.DATA / LINKS, n):
+                    links.append({"line": n, "version": r.version, **{f: r.values.get(f, "") for f in LINK_FIELDS}})
+        links = _with_blank(links)
     return await _render(datasette, request, "add_results_edit.html", {
         "event": dict(event), "form": form, "line": line, "file": f"data/{FORMS[form][0]}",
         "version": posted.get("version", rec.version) if posted else rec.version,
         "row_text": rec.text.rstrip("\n"), "values": values, "error": error, "attached": attached,
+        "links": links, "link_kinds": LINK_KINDS, "links_file": f"data/{LINKS}",
         "event_url": _event_url(datasette, event["name"]),
         "teams": [r[0] for r in (await db.execute(
             "SELECT name FROM team UNION SELECT alias FROM team_alias ORDER BY 1")).rows],
@@ -579,8 +745,9 @@ async def edit(datasette, request):
         if params.get("action") == "delete":
             row = await _change(datasette, request, lambda db_path, report: delete_row(
                 form, line, params.get("version", ""), event["competition"], event["season"], db_path, report))
-            datasette.add_message(request, f"Deleted {file} line {line} ({row.get('team') or row.get('category')}); "
-                                  "the rows below it moved up a line.", datasette.INFO)
+            links = f", and its {_plural(row['links'], 'link')} from data/{LINKS}" if row.get("links") else ""
+            datasette.add_message(request, f"Deleted {file} line {line} ({row.get('team') or row.get('category')})"
+                                  f"{links}; the rows below moved up.", datasette.INFO)
             return Response.redirect(_event_url(datasette, event["name"]))
         result = await _change(datasette, request, lambda db_path, report: edit_row(
             form, line, params.get("version", ""), params, event["competition"], event["season"], db_path, report))
@@ -589,7 +756,10 @@ async def edit(datasette, request):
     if result is None:
         datasette.add_message(request, f"Nothing changed on {file} line {line}.", datasette.INFO)
     else:
-        datasette.add_message(request, f"Changed {file} line {line}.", datasette.INFO)
+        datasette.add_message(request, f"Saved {file} line {line}.", datasette.INFO)
+        if result.links:
+            datasette.add_message(request, f"Links (data/{LINKS}): " + ", ".join(result.links) + ".",
+                                  datasette.INFO)
         if result.also:
             datasette.add_message(request, "Also changed the team on " + ", ".join(result.also) + ".",
                                   datasette.INFO)

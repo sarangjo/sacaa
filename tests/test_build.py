@@ -46,7 +46,7 @@ def test_results_import(data):
     db = build(data)
     assert one(db, "SELECT count(*) FROM event") == 79
     assert one(db, "SELECT count(*) FROM award") == 279
-    assert one(db, "SELECT count(*) FROM link") == 25
+    assert one(db, "SELECT count(*) FROM link") == 23
     # Every award belongs to a performance listed in performances.csv.
     assert one(db, "SELECT count(*) FROM award a JOIN performance p ON p.id = a.performance_id"
                    " WHERE p.data_ref LIKE 'data/results/performances.csv line %'") == 279
@@ -123,7 +123,7 @@ def test_citations(data):
                    " AND category = 'Outstanding Male Solo'") == "anahat-2013-video 1:02:03; https://instagram.com/p/xyz"
     # Every row still points back to its spreadsheet cell(s).
     assert one(db, "SELECT count(DISTINCT entity || entity_id) FROM citation WHERE role = 'secondary'") == (
-        79 + 265 + 279 + 25)
+        79 + 265 + 279 + 23)
 
 
 def test_unknown_source_key_stops_the_build(data):
@@ -477,9 +477,10 @@ def test_lineups_and_videos(data):
                       " WHERE event = 'Jeena 2017-18' AND team = 'UH Dhun'").fetchall() == [
         ("main", "https://v.example/main", None), ("alternate", "https://v.example/alt", "From the side")]
     # A video in several parts stays in order; event pages aren't a performance's video.
-    assert [n for n, in db.execute("SELECT notes FROM performance_videos WHERE event = 'Anahat 2011-12'"
-                                   " AND team = 'UCB Dil Se' AND kind = 'part'")] == [
-        "Part 1", "Part 2", "Part 3", "Part 4"]
+    # A video in parts has no main video: every part is a link.
+    assert db.execute("SELECT kind, notes FROM performance_videos WHERE event = 'Anahat 2011-12'"
+                      " AND team = 'UCB Dil Se'").fetchall() == [
+        ("part", "Part 1"), ("part", "Part 2"), ("part", "Part 3"), ("part", "Part 4")]
     assert one(db, "SELECT count(*) FROM performance_videos WHERE kind = 'event page'") == 0
     # The report counts performances listed in performances.csv, placed or not.
     assert "| Performances | 266 |" in (data.parent / "report.md").read_text()
@@ -598,3 +599,89 @@ def test_school_aliases(data):
     schools.write_text(text.replace("UC Irvine; Irvine", "UC Irvine; UCLA"))   # another school's short name
     with pytest.raises(SystemExit, match="alias 'UCLA' is already a short name or alias of another school"):
         build(data)
+
+
+def add_lines(path: Path, *lines: str) -> int:
+    """Append rows to a CSV; returns the first new row's line."""
+    text = path.read_text()
+    path.write_text(text + "".join(line + "\n" for line in lines))
+    return len(text.splitlines()) + 1
+
+
+@pytest.mark.parametrize("video, error", [
+    ("https://youtu.be/a; https://youtu.be/b",
+     ("video_url holds 2 links; it takes one, the main video; add each of the others to data/results/links.csv")),
+    ("https://youtu.be/a https://youtu.be/b", "video_url holds 2 links"),
+    ("TBD", r"video_url should be a single link \(https://...\)"),
+])
+def test_a_performance_has_one_main_video(data, video, error):
+    line = add_lines(data / "results" / "performances.csv", f'Jeena,2017-18,,UH Dhun,"{video}",,,')
+    with pytest.raises(SystemExit, match=f"performances.csv line {line}: {error}"):
+        build(data)
+
+
+def test_an_event_has_one_main_video(data):
+    events = data / "results" / "events.csv"
+    events.write_text(events.read_text().replace("watch?v=k7jCFx5c8BM,", "watch?v=k7jCFx5c8BM; https://youtu.be/b,", 1))
+    with pytest.raises(SystemExit, match="events.csv line 2: video_url holds 2 links; it takes one, the full show"):
+        build(data)
+
+
+def test_a_link_holds_one_url(data):
+    line = add_lines(data / "results" / "links.csv", "Jeena,2017-18,,livestream,https://a.example/1 https://a.example/2,,")
+    with pytest.raises(SystemExit, match=f"links.csv line {line}: url holds 2 links; it takes one, so give each"):
+        build(data)
+
+
+def test_a_link_kind_is_one_of_the_list(data):
+    line = add_lines(data / "results" / "links.csv", "Jeena,2017-18,,highlight,https://a.example/1,,")
+    with pytest.raises(SystemExit, match=f"links.csv line {line}: kind must be one of alternate, part, video, "
+                                         "livestream, event page"):
+        build(data)
+
+
+@pytest.mark.parametrize("link", [
+    "https://www.youtube.com/watch?v=abcdefghijk&t=30",      # the main video, written another way
+    "https://youtu.be/second00000",                          # the same link twice
+])
+def test_a_video_is_listed_once(data, link):
+    add_lines(data / "results" / "performances.csv", "Jeena,2017-18,,UH Dhun,https://youtu.be/abcdefghijk,,,")
+    line = add_lines(data / "results" / "links.csv", "Jeena,2017-18,UH Dhun,alternate,https://youtu.be/second00000,,",
+                     f"Jeena,2017-18,UH Dhun,alternate,{link},,") + 1
+    with pytest.raises(SystemExit, match=f"links.csv line {line}: this video is already listed for UH Dhun at "
+                                         "this event"):
+        build(data)
+
+
+def test_a_video_on_the_event_is_listed_once(data):
+    line = add_lines(data / "results" / "links.csv", "Jeena,2017-18,,livestream,https://youtu.be/k7jCFx5c8BM,,")
+    with pytest.raises(SystemExit, match=rf"links.csv line {line}: this video is already listed for this event "
+                                         r"\(the video_url in data/results/events.csv line 2\)"):
+        build(data)
+
+
+def test_an_alternate_needs_a_main_video(data):
+    add_lines(data / "results" / "performances.csv", "Jeena,2017-18,,UH Dhun,,,,")
+    links = data / "results" / "links.csv"
+    line = add_lines(links, "Jeena,2017-18,UH Dhun,alternate,https://youtu.be/second00000,,")
+    with pytest.raises(SystemExit, match=f"links.csv line {line}: an alternate needs a main video, and UH Dhun at "
+                                         "this event has none"):
+        build(data)
+    # A plain video doesn't.
+    links.write_text(links.read_text().replace("UH Dhun,alternate,", "UH Dhun,video,"))
+    build(data)
+
+
+def test_a_video_in_parts_has_no_main_video(data):
+    perfs = data / "results" / "performances.csv"
+    perf = add_lines(perfs, "Jeena,2017-18,,UH Dhun,https://youtu.be/main0000000,,,")
+    line = add_lines(data / "results" / "links.csv", "Jeena,2017-18,UH Dhun,part,https://youtu.be/part0000001,Part 1,",
+                     "Jeena,2017-18,UH Dhun,part,https://youtu.be/part0000002,Part 2,")
+    with pytest.raises(SystemExit, match=rf"links.csv line {line}: a video in parts has no main video, but UH Dhun "
+                                         rf"at this event has one \(the video_url in data/results/performances.csv "
+                                         rf"line {perf}\); list every part here"):
+        build(data)
+    perfs.write_text(perfs.read_text().replace("UH Dhun,https://youtu.be/main0000000,", "UH Dhun,,"))
+    db = build(data)
+    assert db.execute("SELECT kind, notes FROM performance_videos WHERE event = 'Jeena 2017-18'"
+                      " AND team = 'UH Dhun'").fetchall() == [("part", "Part 1"), ("part", "Part 2")]

@@ -133,7 +133,7 @@ Sahana,2019-20,3,UW Awaaz,https://www.youtube.com/watch?v=lkWDfzpLQ84,,,asa-xlsx
 Sahana,2019-20,,UGA Kalakaar,https://www.youtube.com/watch?v=ZAxMCEdTmIM,,,asa-xlsx Sahana!K4
 Gathe Raho,2008-09,1,UCB Dil Se,,,,asa-xlsx Gathe Raho!B2
 Gathe Raho,2008-09,2,UMich Maize Mirchi,https://www.youtube.com/watch?v=5pDJHzHteQY,,,asa-xlsx Gathe Raho!C2
-Gathe Raho,2009-10,1,Northwestern Brown Sugar,https://www.youtube.com/watch?v=BLZcAhyWUvY,,,asa-xlsx Gathe Raho!B3
+Gathe Raho,2009-10,1,Northwestern Brown Sugar,,,,asa-xlsx Gathe Raho!B3
 Gathe Raho,2009-10,2,UMich Maize Mirchi,https://www.youtube.com/watch?v=Zf-1RmIvi-g,,,asa-xlsx Gathe Raho!C3
 Gathe Raho,2009-10,3,UIUC Chai Town,https://www.youtube.com/watch?v=hrQS8DHC-bQ,,,asa-xlsx Gathe Raho!D3
 Gathe Raho,2010-11,1,Northwestern Brown Sugar,https://www.youtube.com/watch?v=2OO3mYpsycA,,,asa-xlsx Gathe Raho!B4
@@ -252,7 +252,7 @@ A3,2016-17,,Rutgers RAAG,,,a3-2017-lineup,
 A3,2016-17,,UMD Anokha,,,a3-2017-lineup,
 A3,2017-18,1,TAMU Swaram,https://www.youtube.com/watch?v=fTxxKDjBK7Q,,,asa-xlsx A3!C3
 A3,2017-18,2,CWRU Dhamakapella,,,a3-2018-lineup,asa-xlsx A3!D3
-A3,2017-18,3,SLU Astha,https://youtu.be/rUbXVFMFg28; https://youtu.be/c2dDJFiHzzU; https://youtu.be/YqDzK834ijI,,a3-2018-lineup,asa-xlsx A3!E3
+A3,2017-18,3,SLU Astha,,,a3-2018-lineup,asa-xlsx A3!E3
 A3,2017-18,,UCLA Naya Zamaana,,,a3-2018-lineup,asa-xlsx A3!Q3
 A3,2017-18,,GT Taal Tadka,,,a3-2018-lineup,
 A3,2017-18,,BU Suno,,,a3-2018-lineup,
@@ -265,10 +265,10 @@ A3,2018-19,,CWRU Dhamakapella,https://youtu.be/IV7ENj8b6_Y,,,asa-xlsx A3!J4
 A3,2020-21,1,UH Dhun,https://youtu.be/yBO8cJVPXCk,,,asa-xlsx A3!C6
 A3,2020-21,2,Rutgers RAAG,https://youtu.be/smawRnXR_h4,,,asa-xlsx A3!D6
 A3,2020-21,3,UT Hum,https://youtu.be/Q_Cezz62g5Y,,,asa-xlsx A3!E6
-A3,2021-22,1,UTD Dhunki,,,,asa-xlsx A3!C7
-A3,2021-22,2,CWRU Dhamakapella,,,,asa-xlsx A3!D7
-A3,2021-22,3,VU Spectrum,,,,asa-xlsx A3!E7
-A3,2021-22,,UT Hum,,,,asa-xlsx A3!J7; asa-xlsx A3!L7; asa-xlsx A3!N7
+A3,2021-22,1,UTD Dhunki,https://youtu.be/XKDK1j42_4A,,,asa-xlsx A3!C7
+A3,2021-22,2,CWRU Dhamakapella,https://youtu.be/NB5XSTM3GdM,,,asa-xlsx A3!D7
+A3,2021-22,3,VU Spectrum,https://youtu.be/7x47nrH6LrM,,,asa-xlsx A3!E7
+A3,2021-22,,UT Hum,https://youtu.be/s-Uu-E-V73o,,a3-2022-lineup,asa-xlsx A3!J7; asa-xlsx A3!L7; asa-xlsx A3!N7
 A3,2022-23,1,CWRU Dhamakapella,https://youtu.be/QWnZ1c9vS-Y,,,asa-xlsx A3!C8
 A3,2022-23,2,UCLA Naya Zamaana,https://youtu.be/1HXulZz1J7U,,,asa-xlsx A3!D8
 A3,2022-23,3,UT Hum,https://youtu.be/Bdy2bQ7dLAU,,,asa-xlsx A3!E8
@@ -289,11 +289,11 @@ A3,2024-25,2,UMD Anokha,https://youtu.be/uqUg-81Ajgg,,https://www.instagram.com/
 A3,2024-25,3,Humraah at IU,https://youtu.be/zZQI_zBIxhI,,https://www.instagram.com/p/DIF-8-eRvUM/,
 A3,2024-25,,TAMU Swaram,https://youtu.be/_Ql0kqRqYHs,,https://www.instagram.com/p/DIF-8-eRvUM/,
 A3,2024-25,,UGA Kalakaar,https://youtu.be/JFYMx4G4XhM,,https://www.instagram.com/p/DIF-8-eRvUM/,
-A3,2025-26,1,TAMU Swaram,https://youtu.be/sEOfYcehDxs,,https://www.instagram.com/p/DXBcwtXFSEm/,
-A3,2025-26,2,Rutgers RAAG,https://youtu.be/3X-k8M3os3g,,https://www.instagram.com/p/DXBcwtXFSEm/,
-A3,2025-26,3,CWRU Dhamakapella,https://youtu.be/TgCGTPUKfho,,https://www.instagram.com/p/DXBcwtXFSEm/,
-A3,2025-26,,Purdue Taal,https://youtu.be/HSUH7G-XuF4,,https://www.instagram.com/p/DXBcwtXFSEm/,
-A3,2025-26,,UMD Anokha,https://youtu.be/ML2HdhdYgjA,,https://www.instagram.com/p/DXBcwtXFSEm/,
+A3,2025-26,1,TAMU Swaram,https://youtu.be/AWA86LzlqIs,,https://www.instagram.com/p/DXBcwtXFSEm/,
+A3,2025-26,2,Rutgers RAAG,https://youtu.be/3Hts_TDfJyY,,https://www.instagram.com/p/DXBcwtXFSEm/,
+A3,2025-26,3,CWRU Dhamakapella,https://youtu.be/mxHu7Srmv50,,https://www.instagram.com/p/DXBcwtXFSEm/,
+A3,2025-26,,Purdue Taal,https://youtu.be/HqfncvnaMxI,,https://www.instagram.com/p/DXBcwtXFSEm/,
+A3,2025-26,,UMD Anokha,https://youtu.be/6Y8Crav25XI,,https://www.instagram.com/p/DXBcwtXFSEm/,
 Alankara,2023-24,1,Emory Suri,https://youtu.be/RQr2lnEWrq0,,https://www.instagram.com/p/C3jb8uFMoEE/,
 Alankara,2023-24,2,UGA Kalakaar,https://youtu.be/zsMxchqRAvs,,https://www.instagram.com/p/C3jb8uFMoEE/,
 Alankara,2023-24,3,Duke Deewana,https://youtu.be/SlhTch9eB_I,,https://www.instagram.com/p/C3jb8uFMoEE/,
@@ -306,3 +306,19 @@ All-American Awaaz,2020-21,,UW Awaaz,https://youtu.be/xg4paoMLP2k,,,
 All-American Awaaz,2020-21,,UCSC Taza Tal,,,,
 All-American Awaaz,2020-21,,UCB Dil Se,https://youtu.be/u--2IyP3udg,,,
 All-American Awaaz,2020-21,,UCLA Naya Zamaana,https://youtu.be/Du0-_Ka4Ax8,,,
+All-American Awaaz,2021-22,,UW Awaaz,https://youtu.be/uL-POn_8_mA,,,
+All-American Awaaz,2021-22,,UMD Anokha,https://youtu.be/sCA1FCWBRr8,,,
+All-American Awaaz,2021-22,,Rutgers RAAG,https://youtu.be/z3unnr6U8fI,,,
+All-American Awaaz,2021-22,,Basmati Beats,https://youtu.be/eOjELOazfNM,,,
+All-American Awaaz,2022-23,,Swaram A Cappella,https://youtu.be/DWBj1DsUdeQ,,,
+All-American Awaaz,2022-23,,Dhunki A Cappella,https://youtu.be/sEBrSIkfJNE,,,
+All-American Awaaz,2022-23,,SLU Astha,https://youtu.be/wXLx24gsnR0,,,
+All-American Awaaz,2023-24,,Anokha,https://youtu.be/O8NqnDf-yaY,,,
+All-American Awaaz,2023-24,,Swaram A Cappella,https://youtu.be/_w6GWUR9TD8,,,
+All-American Awaaz,2023-24,,UGA Kalakaar,https://youtu.be/sVErhn33GVg,,,
+All-American Awaaz,2024-25,,Dhunki A Cappella,https://youtu.be/s3zGR6m4804,,,
+All-American Awaaz,2024-25,,Hum A Cappella,https://youtu.be/1kvJt0MzKGY,,,
+All-American Awaaz,2024-25,,Illini Awaaz,https://youtu.be/OSNRO8KM2vU,,,
+All-American Awaaz,2025-26,,Dhunki A Cappella,https://youtu.be/4P-dcnA580k,,,
+All-American Awaaz,2025-26,,MN Fitoor,https://youtu.be/_46nBNM6zqU,,,
+All-American Awaaz,2025-26,,UC Davis Jhankaar,https://youtu.be/US50wd7LEng,,,

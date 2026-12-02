@@ -15,6 +15,11 @@ create a new team.
 An award or a team's link belongs to that team's performance, so the team needs a
 row in performances.csv for the event first.
 
+A video_url (events.csv, performances.csv) holds one video, the main one; every other
+video goes in links.csv. A video is listed once per performance (or event), and an
+alternate needs the main video it's an alternate of. A video in parts has no main
+video: every part is a links.csv row (Part 1, Part 2, ...) and video_url is blank.
+
 Every file has a `secondary_source` column (a compilation the row was taken from)
 and, except links.csv, a `source` column (the primary source); a link's URL is its
 own source. See build.cite for the format.
@@ -31,6 +36,30 @@ from .build import Ctx, cite, csv_season, read_csv, squash
 ORDINALS = {1: "1st", 2: "2nd", 3: "3rd"}
 STATUSES = ("held", "cancelled")
 FORMATS = ("in-person", "virtual", "hybrid")    # Ekta's competitionType: inPerson, virtual, hybrid
+LINK_KINDS = ("alternate", "part", "video", "livestream", "event page")
+
+# A URL in a field ends at whitespace, ';' or ',' (YouTube links never contain them).
+URL = re.compile(r"https?://[^\s;,]+")
+YOUTUBE_ID = re.compile(r"(?:youtu\.be/|youtube\.com/(?:watch\?(?:[^#]*&)?v=|shorts/|embed/|live/))([\w-]{11})")
+
+
+def one_url(value: str, column: str, where: str, others: str) -> str | None:
+    """A column that holds a single link (or nothing). `others` says where any more go."""
+    value = value.strip()
+    if not value:
+        return None
+    urls = URL.findall(value)
+    if len(urls) > 1:
+        raise SystemExit(f"{where}: {column} holds {len(urls)} links; it takes one, {others}")
+    if urls != [value]:
+        raise SystemExit(f"{where}: {column} should be a single link (https://...)")
+    return value
+
+
+def video_key(url: str) -> str:
+    """The same video written two ways (youtu.be/x, youtube.com/watch?v=x&t=5) gets one key."""
+    m = YOUTUBE_ID.search(url)
+    return f"youtube:{m.group(1)}" if m else url.rstrip("/")
 
 
 def ordinal(n: int) -> str:
@@ -107,7 +136,8 @@ def load_events(ctx: Ctx) -> dict:
             "INSERT INTO event (name, competition_id, season, date,"
             " location, format, status, video_url, notes, data_ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (name, comp_id, season, date, row["location"] or None,
-             fmt, status, row["video_url"] or None, row["notes"] or None, where),
+             fmt, status, one_url(row["video_url"], "video_url", where, OTHER_EVENT_VIDEOS),
+             row["notes"] or None, where),
         ).lastrowid
         cite(ctx, "event", event_id, row, where)
         events[k] = (event_id, circuits)
@@ -170,7 +200,8 @@ def load_performances(ctx: Ctx):
         perf_id = ctx.db.execute(
             "INSERT INTO performance (event_id, team_id, placement, video_url, notes, data_ref)"
             " VALUES (?, ?, ?, ?, ?, ?)",
-            (event_id, team_id, placement, row["video_url"] or None, row["notes"] or None, where),
+            (event_id, team_id, placement, one_url(row["video_url"], "video_url", where, OTHER_VIDEOS),
+             row["notes"] or None, where),
         ).lastrowid
         cite(ctx, "performance", perf_id, row, where)
         if placement is not None:
@@ -218,20 +249,51 @@ def load_awards(ctx: Ctx):
                       f"{row['award_as_printed'] or category}: no winner name recorded.")
 
 
+OTHER_VIDEOS = ("the main video; add each of the others to data/results/links.csv for this team as an "
+                "alternate (a video in parts lists every part there and leaves video_url blank)")
+OTHER_EVENT_VIDEOS = "the full show; add any others to data/results/links.csv with the team left blank"
+
+
 def load_links(ctx: Ctx):
+    seen: dict[tuple[str, int], dict[str, str]] = {}    # (performance|event, id) -> {video_key: where listed}
+    main: dict[tuple[str, int], str | None] = {}         # where its main video is, if it has one
     for where, row in rows("links.csv"):
         event_id, circuits = event_for(ctx, row, where)
         if not row["url"]:
             raise SystemExit(f"{where}: url is blank")
         if not row["kind"]:
-            raise SystemExit(f"{where}: kind is blank (e.g. video, alternate, part, livestream, event page)")
+            raise SystemExit(f"{where}: kind is blank ({', '.join(LINK_KINDS)})")
         if row["kind"].casefold() == "source":
             raise SystemExit(f"{where}: a source isn't a link; cite it in the source or secondary_source "
                              "column of the row it backs (events.csv for the whole event)")
+        if row["kind"] not in LINK_KINDS:
+            raise SystemExit(f"{where}: kind must be one of {', '.join(LINK_KINDS)}")
+        url = one_url(row["url"], "url", where, "so give each link its own row")
         team_id = team_for(ctx, row["team"], circuits, where) if row["team"] else None
         perf_id = performance_for(ctx, event_id, team_id, "link", where) if team_id else None
+
+        # A video is listed once per performance (or event), main video included.
+        owner = ("performance", perf_id) if perf_id else ("event", event_id)
+        if owner not in seen:
+            main_url, data_ref = ctx.db.execute(f"SELECT video_url, data_ref FROM {owner[0]} WHERE id = ?",
+                                                (owner[1],)).fetchone()
+            main[owner] = f"the video_url in {data_ref or 'Ekta'}" if main_url else None
+            seen[owner] = {video_key(main_url): main[owner]} if main_url else {}
+        whose = f"{ctx.team_names[team_id]} at this event" if team_id else "this event"
+        if (k := video_key(url)) in seen[owner]:
+            raise SystemExit(f"{where}: this video is already listed for {whose} ({seen[owner][k]}); "
+                             "list it once")
+        main_file = "data/results/performances.csv" if team_id else "data/results/events.csv"
+        if row["kind"] == "alternate" and not main[owner]:
+            raise SystemExit(f"{where}: an alternate needs a main video, and {whose} has none; put the main "
+                             f"video in video_url in {main_file}")
+        if row["kind"] == "part" and main[owner]:
+            raise SystemExit(f"{where}: a video in parts has no main video, but {whose} has one ({main[owner]}); "
+                             f"list every part here (Part 1, Part 2, ...) and leave video_url blank in {main_file}")
+        seen[owner][k] = where
+
         link_id = ctx.db.execute(
             "INSERT INTO link (event_id, team_id, performance_id, kind, url, notes, data_ref)"
             " VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (event_id, team_id, perf_id, row["kind"], row["url"], row["notes"] or None, where)).lastrowid
+            (event_id, team_id, perf_id, row["kind"], url, row["notes"] or None, where)).lastrowid
         cite(ctx, "link", link_id, row, where)

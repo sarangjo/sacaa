@@ -4,7 +4,8 @@
 <style>
   .ar-form { margin: 1em 0 2em; }
   .ar-fields { display: flex; flex-wrap: wrap; gap: 0.6em 0.8em; align-items: flex-end; }
-  .ar-fields label { display: flex; flex-direction: column; font-size: 0.85em; color: #555; gap: 0.2em; }
+  .ar-fields label { display: flex; flex-direction: column; font-size: 0.85em; color: #555; gap: 0.2em;
+                    width: auto; }   /* Datasette sets form label { width: 15% } */
   .ar-fields label.ar-check { flex-direction: row; align-items: center; gap: 0.3em; padding-bottom: 0.4em; }
   .ar-fields input[type=text], .ar-fields select { font-size: 1rem; padding: 0.25em 0.4em; }
   .ar-fields .ar-num { width: 4em; }
@@ -17,6 +18,10 @@
   .ar-meta { color: #555; }
   table.ar-results td { vertical-align: top; }
   .ar-undo { display: inline; }
+  .ar-links { border: 1px solid #ddd; border-radius: 4px; margin: 0.8em 0; padding: 0.4em 0.8em 0.8em; }
+  .ar-links legend { font-size: 0.9em; color: #555; padding: 0 0.3em; }
+  .ar-links .ar-fields + .ar-fields { margin-top: 0.4em; }
+  .ar-links .ar-add-link { margin-top: 0.6em; }
 </style>
 {% endblock %}
 {% block crumbs %}<p class="crumbs"><a href="{{ urls.instance() }}">home</a> / <a href="{{ base }}">add results</a></p>{% endblock %}
@@ -36,7 +41,7 @@
   <input type="hidden" name="event" value="{{ e.name }}">
   <input type="hidden" name="form" value="{{ undo.form }}">
   <input type="hidden" name="line" value="{{ undo.line }}">
-  <button type="submit">Undo: remove line {{ undo.line }} of {{ undo.file }}</button>
+  <button type="submit">Undo: remove line {{ undo.line }} of {{ undo.file }}{% if undo.links %} and its {{ undo.links }} link{{ "s" if undo.links > 1 }}{% endif %}</button>
 </form>
 {% endif %}
 
@@ -51,7 +56,7 @@
     <td>{{ r.team or "" }}</td>
     <td>{{ r.people or "" }}</td>
     <td>{{ r.song or "" }}</td>
-    <td>{% if r.video_url %}<a href="{{ r.video_url }}">video</a>{% endif %}{% if r.more_videos %} +{{ r.more_videos }} in links.csv{% endif %}</td>
+    <td>{% for v in r.videos %}{% if not loop.first %}, {% endif %}<a href="{{ v.url }}"{% if v.notes %} title="{{ v.notes }}"{% endif %}>{{ v.label }}</a>{% endfor %}</td>
     <td>{{ r.notes or "" }}</td>
     <td class="ar-meta">{{ r.data_ref or "" }}</td>
     <td>{% if r.edit_url %}<a href="{{ r.edit_url }}">Edit</a>{% endif %}</td>
@@ -62,6 +67,32 @@
 {% else %}
 <p>Nothing yet.</p>
 {% endif %}
+
+{# One row of a team's other videos and links; i is its number on the form. #}
+{% macro link_row(i, l) -%}
+  <div class="ar-fields ar-link">
+    {%- if l.line %}
+    <input type="hidden" name="link-{{ i }}-line" value="{{ l.line }}">
+    <input type="hidden" name="link-{{ i }}-version" value="{{ l.version }}">
+    {%- endif %}
+    <label>Kind
+      <select name="link-{{ i }}-kind">
+        {% for k in link_kinds %}<option{% if (l.kind or link_kinds[0]) == k %} selected{% endif %}>{{ k }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>URL <input type="text" name="link-{{ i }}-url" class="ar-url" value="{{ l.url or '' }}"></label>
+    <label>Notes <input type="text" name="link-{{ i }}-notes" class="ar-mid" value="{{ l.notes or '' }}" placeholder="e.g. Part 1"></label>
+  </div>
+{%- endmacro %}
+{% macro link_rows(links, hint) -%}
+<fieldset class="ar-links" data-next="{{ links|length + 1 }}">
+  <legend>Other videos and links (optional)</legend>
+  {% for l in links %}{{ link_row(loop.index, l) }}{% endfor %}
+  <template>{{ link_row("__i__", {}) }}</template>
+  <button type="button" class="ar-add-link">Add another link</button>
+  <p class="ar-meta">{{ hint }}</p>
+</fieldset>
+{%- endmacro %}
 
 <datalist id="ar-teams">{% for t in teams %}<option value="{{ t }}">{% endfor %}</datalist>
 
@@ -83,15 +114,16 @@
   <div class="ar-fields">
     {{ field("performances", "placement", "Place", "ar-num") }}
     {{ field("performances", "team", "Team", "ar-wide", list="ar-teams", required=True) }}
-    {{ field("performances", "video_url", "Video URL", "ar-url") }}
+    {{ field("performances", "video_url", "Video URL (main)", "ar-url") }}
     <div class="ar-break"></div>
     {{ field("performances", "notes", "Notes") }}
     {{ field("performances", "source", "Source (primary)", "ar-src") }}
     {{ field("performances", "secondary_source", "Secondary source", "ar-src") }}
-    <input type="submit" value="Add team">
   </div>
+  {{ link_rows(links, "The Video URL above is the main video; add any alternate recordings of it here. For a video in parts, add every part here (Part 1, Part 2, ...) and leave the Video URL blank. They go in data/results/links.csv.") }}
+  <input type="submit" value="Add team">
   <p class="ar-meta">Adds a row to <code>{{ files.performances }}</code>. Leave the place blank for a team that competed but
-  didn't place; two teams with the same place is a tie. Extra videos for a team go in <code>data/results/links.csv</code>.</p>
+  didn't place; two teams with the same place is a tie.</p>
 </form>
 
 <h2 id="awards">Add an award</h2>
@@ -129,4 +161,14 @@
 </form>
 <p class="ar-meta">Press Enter in any box to add the row. Sources are a key from <code>data/sources.csv</code> or a URL,
 optionally followed by a locator (e.g. <code>https://youtu.be/abc 1:02:15</code>).</p>
+<script>
+// "Add another link": a copy of the empty link row, numbered after the others.
+document.querySelectorAll(".ar-add-link").forEach(button => button.addEventListener("click", () => {
+  const box = button.closest(".ar-links");
+  const n = Number(box.dataset.next);
+  box.dataset.next = n + 1;
+  button.insertAdjacentHTML("beforebegin", box.querySelector("template").innerHTML.replaceAll("__i__", n));
+  box.querySelector(`[name="link-${n}-url"]`).focus();
+}));
+</script>
 {% endblock %}

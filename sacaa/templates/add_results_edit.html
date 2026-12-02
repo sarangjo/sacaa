@@ -4,7 +4,8 @@
 <style>
   .ar-form { margin: 1em 0 1.5em; }
   .ar-fields { display: flex; flex-wrap: wrap; gap: 0.6em 0.8em; align-items: flex-end; }
-  .ar-fields label { display: flex; flex-direction: column; font-size: 0.85em; color: #555; gap: 0.2em; }
+  .ar-fields label { display: flex; flex-direction: column; font-size: 0.85em; color: #555; gap: 0.2em;
+                    width: auto; }   /* Datasette sets form label { width: 15% } */
   .ar-fields label.ar-check { flex-direction: row; align-items: center; gap: 0.3em; padding-bottom: 0.4em; }
   .ar-fields input[type=text], .ar-fields select { font-size: 1rem; padding: 0.25em 0.4em; }
   .ar-fields .ar-num { width: 4em; }
@@ -17,6 +18,10 @@
   .ar-meta { color: #555; }
   .ar-row { white-space: pre-wrap; word-break: break-all; }
   .ar-delete { margin-top: 2em; }
+  .ar-links { border: 1px solid #ddd; border-radius: 4px; margin: 0.8em 0; padding: 0.4em 0.8em 0.8em; }
+  .ar-links legend { font-size: 0.9em; color: #555; padding: 0 0.3em; }
+  .ar-links .ar-fields + .ar-fields { margin-top: 0.4em; }
+  .ar-links .ar-add-link { margin-top: 0.6em; }
 </style>
 {% endblock %}
 {% block crumbs %}<p class="crumbs"><a href="{{ urls.instance() }}">home</a> / <a href="{{ base }}">add results</a> / <a href="{{ event_url }}">{{ event.name }}</a></p>{% endblock %}
@@ -32,6 +37,32 @@
   </label>
 {%- endmacro %}
 
+{# One row of a team's other videos and links; i is its number on the form. #}
+{% macro link_row(i, l) -%}
+  <div class="ar-fields ar-link">
+    {%- if l.line %}
+    <input type="hidden" name="link-{{ i }}-line" value="{{ l.line }}">
+    <input type="hidden" name="link-{{ i }}-version" value="{{ l.version }}">
+    {%- endif %}
+    <label>Kind
+      <select name="link-{{ i }}-kind">
+        {% for k in link_kinds %}<option{% if (l.kind or link_kinds[0]) == k %} selected{% endif %}>{{ k }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>URL <input type="text" name="link-{{ i }}-url" class="ar-url" value="{{ l.url or '' }}"></label>
+    <label>Notes <input type="text" name="link-{{ i }}-notes" class="ar-mid" value="{{ l.notes or '' }}" placeholder="e.g. Part 1"></label>
+  </div>
+{%- endmacro %}
+{% macro link_rows(links, hint) -%}
+<fieldset class="ar-links" data-next="{{ links|length + 1 }}">
+  <legend>Other videos and links (optional)</legend>
+  {% for l in links %}{{ link_row(loop.index, l) }}{% endfor %}
+  <template>{{ link_row("__i__", {}) }}</template>
+  <button type="button" class="ar-add-link">Add another link</button>
+  <p class="ar-meta">{{ hint }}</p>
+</fieldset>
+{%- endmacro %}
+
 <form class="ar-form" action="{{ base }}/edit" method="post">
   <input type="hidden" name="csrftoken" value="{{ csrftoken() }}">
   <input type="hidden" name="event" value="{{ event.name }}">
@@ -44,11 +75,14 @@
     <datalist id="ar-teams">{% for t in teams %}<option value="{{ t }}">{% endfor %}</datalist>
     {{ field("placement", "Place", "ar-num", autofocus=True) }}
     {{ field("team", "Team", "ar-wide", list="ar-teams", required=True) }}
-    {{ field("video_url", "Video URL", "ar-url") }}
+    {{ field("video_url", "Video URL (main)", "ar-url") }}
     <div class="ar-break"></div>
     {{ field("notes", "Notes") }}
     {{ field("source", "Source (primary)", "ar-src") }}
     {{ field("secondary_source", "Secondary source", "ar-src") }}
+  </div>
+  {{ link_rows(links, "The Video URL above is the main video; add any alternate recordings of it here. For a video in parts, add every part here (Part 1, Part 2, ...) and leave the Video URL blank. Clear a link's URL to remove it.") }}
+  <div class="ar-fields">
   {% else %}
     <label>Category
       <select name="category" required autofocus>
@@ -72,8 +106,9 @@
   {% endif %}
     <button type="submit" name="action" value="save">Save</button>
   </div>
-  <p class="ar-meta">Saving rewrites only this line and rebuilds the database; if the build rejects the change, the file is
-  put back as it was.
+  <p class="ar-meta">Saving rewrites only this line{% if form == "performances" %} and the links you changed (in
+  <code>{{ links_file }}</code>){% endif %}, and rebuilds the database; if the build rejects the change, the files are
+  put back as they were.
   {% if form == "performances" and attached and (attached.awards or attached.links) %}
   Changing the team also changes it on this team's
   {% if attached.awards %}{{ attached.awards }} award{{ "s" if attached.awards > 1 }}{% endif %}
@@ -85,7 +120,7 @@
 </form>
 
 <form class="ar-delete" action="{{ base }}/edit" method="post"
-      onsubmit="return confirm('Delete line {{ line }} of {{ file }}?');">
+      onsubmit="return confirm('Delete line {{ line }} of {{ file }}{% if attached and attached.links %} and its {{ attached.links }} link{{ "s" if attached.links > 1 }}{% endif %}?');">
   <input type="hidden" name="csrftoken" value="{{ csrftoken() }}">
   <input type="hidden" name="event" value="{{ event.name }}">
   <input type="hidden" name="form" value="{{ form }}">
@@ -93,11 +128,23 @@
   <input type="hidden" name="version" value="{{ version }}">
   <button type="submit" name="action" value="delete">Delete this {{ "team" if form == "performances" else "award" }}</button>
   <span class="ar-meta">
-  {% if form == "performances" and attached and (attached.awards or attached.links) %}
-  Its awards and links have to be deleted first.
+  {% if form == "performances" and attached and attached.awards %}
+  Its awards have to be deleted first.
+  {% elif form == "performances" and attached and attached.links %}
+  Its {{ attached.links }} link{{ "s" if attached.links > 1 }} {{ "are" if attached.links > 1 else "is" }} deleted with it, and the rows below move up.
   {% else %}
   The rows below it move up a line.
   {% endif %}
   </span>
 </form>
+<script>
+// "Add another link": a copy of the empty link row, numbered after the others.
+document.querySelectorAll(".ar-add-link").forEach(button => button.addEventListener("click", () => {
+  const box = button.closest(".ar-links");
+  const n = Number(box.dataset.next);
+  box.dataset.next = n + 1;
+  button.insertAdjacentHTML("beforebegin", box.querySelector("template").innerHTML.replaceAll("__i__", n));
+  box.querySelector(`[name="link-${n}-url"]`).focus();
+}));
+</script>
 {% endblock %}
