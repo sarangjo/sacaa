@@ -230,6 +230,9 @@ def load_awards(ctx: Ctx):
         whole_team = whole_team == "yes"
         if whole_team and people:
             raise SystemExit(f"{where}: a whole_team award has no people")
+        if whole_team and ctx.category_kind[category] == "team":
+            raise SystemExit(f"{where}: {category} is a team award (data/award_categories.csv), so it already "
+                             "goes to the whole team; leave whole_team blank")
         if row.get("video_url"):
             raise SystemExit(f"{where}: awards.csv has no video_url column; a team's video goes on its "
                              "performances.csv row (more videos in links.csv)")

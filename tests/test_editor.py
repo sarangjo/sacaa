@@ -110,6 +110,9 @@ def test_awards_go_to_teams_at_the_event(data):
                        db_path, report)
     with pytest.raises(editor.EditError, match="needs a team"):
         editor.add_row("awards", "Jeena", "2017-18", {"category": "Outstanding Male Solo"}, db_path, report)
+    with pytest.raises(editor.EditError, match="Outstanding Arrangement is a team award"):
+        editor.add_row("awards", "Jeena", "2017-18", {"category": "Outstanding Arrangement",
+                                                      "team": "TAMU Swaram", "whole_team": "yes"}, db_path, report)
     assert awards.read_bytes() == original
 
 
@@ -349,6 +352,10 @@ def test_pages(data):
         award_teams = re.search(r'<select name="team".*?</select>', page.text, re.DOTALL).group(0)
         assert re.findall(r"<option>(.*?)</option>", award_teams) == [
             "CWRU Dhamakapella", "TAMU Swaram", "UMiami Tufaan"]
+        # "Whole team" is hidden for a team category; the page knows each category's kind.
+        assert '<option data-kind="team">Outstanding Arrangement</option>' in page.text
+        assert '<option data-kind="individual">Outstanding Male Solo</option>' in page.text
+        assert '<label class="ar-check ar-whole-team"><input type="checkbox" name="whole_team"' in page.text
         token = page.cookies["ds_csrftoken"]
         cookies = {"ds_csrftoken": token}
 
@@ -424,6 +431,11 @@ def test_pages(data):
         assert stale.status_code == 400 and "changed since this page was loaded" in stale.text
         award = await ds.client.get("/-/add-results/edit?event=Jeena+2017-18&form=awards&line=2", cookies=cookies)
         assert "<option selected>CWRU Dhamakapella</option>" in award.text
+        assert '<label class="ar-check ar-whole-team"><input' in award.text      # Outstanding Male Solo
+        arrangement = await ds.client.get("/-/add-results/edit?event=Jeena+2017-18&form=awards&line=4",
+                                          cookies=cookies)
+        assert '<option data-kind="team" selected>Outstanding Arrangement</option>' in arrangement.text
+        assert '<label class="ar-check ar-whole-team" hidden><input' in arrangement.text
         version = re.search(r'name="version" value="(\w+)"', award.text).group(1)
         deleted = await ds.client.post("/-/add-results/edit", cookies=cookies, data={
             "csrftoken": token, "event": "Jeena 2017-18", "form": "awards", "line": "2", "version": version,

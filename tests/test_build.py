@@ -204,7 +204,7 @@ def test_ekta_snapshot(data):
     placements = data / "results" / "performances.csv"
     placements.write_text(placements.read_text() + "Anahat,2026-27,1,UT Hum,,,,\n")
     db = build(data)
-    q = lambda sql: db.execute(sql).fetchall()  # noqa: E731
+    q = lambda sql: db.execute(sql).fetchall()
 
     # Matched by an alias, by a pinned id; ambiguous matches are left alone and flagged.
     assert one(db, "SELECT ekta_org_id FROM team WHERE name = 'UT Hum'") == "org_hum"
@@ -281,7 +281,7 @@ def test_ekta_fixes(data):
                     "set,org_hum,name,UT Hum A Cappella,\n"
                     "drop,oi_gone,,,already fixed in Ekta\n")
     db = build(data)
-    q = lambda sql: db.execute(sql).fetchall()  # noqa: E731
+    q = lambda sql: db.execute(sql).fetchall()
     # Merged: one Dhamakapella org, so CWRU Dhamakapella now matches it.
     assert one(db, "SELECT ekta_org_id FROM team WHERE name = 'CWRU Dhamakapella'") == "org_dha1"
     assert one(db, "SELECT count(*) FROM team WHERE ekta_org_id = 'org_dha2'") == 0
@@ -342,13 +342,20 @@ def test_whole_team_award(data):
                    " AND data_ref LIKE 'data/results/awards.csv line 134'") == 0
 
 
-@pytest.mark.parametrize("replacement, message", [
-    ("Gathe Raho,2013-14,Outstanding Male Solo,,Someone,CMU Deewane,yes,", "a whole_team award has no people"),
-    ("Gathe Raho,2013-14,Outstanding Male Solo,,,CMU Deewane,true,", "should be 'yes' or blank"),
+MALE_SOLO = "Gathe Raho,2013-14,Outstanding Male Solo,,,CMU Deewane,,"
+ARRANGEMENT = "Jeena,2018-19,Outstanding Arrangement,,,UMD Anokha,,"
+
+
+@pytest.mark.parametrize("row, replacement, message", [
+    (MALE_SOLO, "Gathe Raho,2013-14,Outstanding Male Solo,,Someone,CMU Deewane,yes,", "a whole_team award has no people"),
+    (MALE_SOLO, "Gathe Raho,2013-14,Outstanding Male Solo,,,CMU Deewane,true,", "should be 'yes' or blank"),
+    (ARRANGEMENT, "Jeena,2018-19,Outstanding Arrangement,,,UMD Anokha,yes,",
+     "Outstanding Arrangement is a team award .* leave whole_team blank"),
 ])
-def test_bad_whole_team_rows(data, replacement, message):
+def test_bad_whole_team_rows(data, row, replacement, message):
     awards = data / "results" / "awards.csv"
-    awards.write_text(awards.read_text().replace("Gathe Raho,2013-14,Outstanding Male Solo,,,CMU Deewane,,", replacement))
+    assert row in awards.read_text()
+    awards.write_text(awards.read_text().replace(row, replacement, 1))
     with pytest.raises(SystemExit, match=message):
         build(data)
 

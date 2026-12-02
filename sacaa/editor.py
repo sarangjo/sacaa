@@ -608,10 +608,16 @@ async def _event_page(datasette, request, error: tuple[str, str] | None = None,
         "event_teams": [r[0] for r in (await db.execute(
             "SELECT t.name FROM performance p JOIN team t ON t.id = p.team_id WHERE p.event_id = ?"
             " ORDER BY p.placement IS NULL, p.placement, t.name", [event["id"]])).rows],
-        "categories": [r[0] for r in (await db.execute("SELECT name FROM award_category ORDER BY id")).rows],
+        "categories": await _categories(db),
         "values": values, "error": error, "focus": focus, "undo": undo,
         "files": {f: f"data/{path}" for f, (path, _) in FORMS.items()},
     }, 400 if error else 200)
+
+
+async def _categories(db) -> list[dict]:
+    """The award categories, in file order, each with its kind ('individual' or 'team')."""
+    return [{"name": r[0], "kind": r[1]}
+            for r in (await db.execute("SELECT name, kind FROM award_category ORDER BY id")).rows]
 
 
 def _with_blank(links: list[dict]) -> list[dict]:
@@ -724,7 +730,7 @@ async def _edit_page(datasette, request, event, form: str, line: int, error: str
         "teams": [r[0] for r in (await db.execute(
             "SELECT name FROM team UNION SELECT alias FROM team_alias ORDER BY 1")).rows],
         "event_teams": event_teams,
-        "categories": [r[0] for r in (await db.execute("SELECT name FROM award_category ORDER BY id")).rows],
+        "categories": await _categories(db),
     }, 400 if error else 200)
 
 

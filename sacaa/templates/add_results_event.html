@@ -7,6 +7,7 @@
   .ar-fields label { display: flex; flex-direction: column; font-size: 0.85em; color: #555; gap: 0.2em;
                     width: auto; }   /* Datasette sets form label { width: 15% } */
   .ar-fields label.ar-check { flex-direction: row; align-items: center; gap: 0.3em; padding-bottom: 0.4em; }
+  .ar-fields label[hidden] { display: none; }
   .ar-fields input[type=text], .ar-fields select { font-size: 1rem; padding: 0.25em 0.4em; }
   .ar-fields .ar-num { width: 4em; }
   .ar-fields .ar-wide { width: 16em; }
@@ -137,7 +138,7 @@
     <label>Category
       <select name="category" required{% if focus == "awards" %} autofocus{% endif %}>
         <option value=""></option>
-        {% for c in categories %}<option{% if v.get("category") == c %} selected{% endif %}>{{ c }}</option>{% endfor %}
+        {% for c in categories %}<option data-kind="{{ c.kind }}"{% if v.get("category") == c.name %} selected{% endif %}>{{ c.name }}</option>{% endfor %}
       </select>
     </label>
     {{ field("awards", "award_as_printed", "As printed (if different)") }}
@@ -148,7 +149,7 @@
         {% for t in event_teams %}<option{% if v.get("team") == t %} selected{% endif %}>{{ t }}</option>{% endfor %}
       </select>
     </label>
-    <label class="ar-check"><input type="checkbox" name="whole_team" value="yes"{% if v.get("whole_team") %} checked{% endif %}> Whole team</label>
+    <label class="ar-check ar-whole-team"{% if (categories|selectattr("name", "equalto", v.get("category"))|map(attribute="kind")|first) == "team" %} hidden{% endif %}><input type="checkbox" name="whole_team" value="yes"{% if v.get("whole_team") %} checked{% endif %}> Whole team</label>
     {{ field("awards", "song", "Song") }}
     {{ field("awards", "notes", "Notes") }}
     {{ field("awards", "source", "Source (primary)", "ar-src") }}
@@ -170,5 +171,17 @@ document.querySelectorAll(".ar-add-link").forEach(button => button.addEventListe
   button.insertAdjacentHTML("beforebegin", box.querySelector("template").innerHTML.replaceAll("__i__", n));
   box.querySelector(`[name="link-${n}-url"]`).focus();
 }));
+// "Whole team" is for an individual category given to a whole team; a team category
+// already goes to the whole team, so the box is hidden (and cleared) for one.
+document.querySelectorAll("select[name=category]").forEach(select => {
+  const box = select.form.querySelector(".ar-whole-team");
+  const update = () => {
+    const team = select.selectedOptions[0]?.dataset.kind === "team";
+    box.hidden = team;
+    if (team) box.querySelector("input").checked = false;
+  };
+  select.addEventListener("change", update);
+  update();
+});
 </script>
 {% endblock %}

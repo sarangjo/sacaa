@@ -15,7 +15,7 @@ import datetime as dt
 import re
 from dataclasses import dataclass
 
-from .build import Ctx, clean_url, key, lines, squash
+from .build import Ctx, clean_url, lines, squash
 
 PLACEMENTS = {"first": 1, "second": 2, "third": 3}
 
@@ -38,7 +38,7 @@ CATEGORY_HEADERS: list[tuple[str, str]] = [
 ]
 
 HYPERLINK_RE = re.compile(
-    r'^=HYPERLINK\(\s*"((?:[^"]|"")*)"\s*,\s*"((?:[^"]|"")*)"\s*\)$', re.I | re.S
+    r'^=HYPERLINK\(\s*"((?:[^"]|"")*)"\s*,\s*"((?:[^"]|"")*)"\s*\)$', re.IGNORECASE | re.DOTALL
 )
 SEASON_RE = re.compile(r"^(\d{4})\s*[-–]\s*(\d{4}|\d{2})\s*(?:\((.*)\))?$")
 YEAR_RE = re.compile(r"^(\d{4})\s*(?:\((.*)\))?$")
@@ -78,7 +78,7 @@ def comment_text(cell) -> str | None:
     'Marked as resolved' / 'Re-opened' replies."""
     if not cell.comment:
         return None
-    t = re.sub(r"^\[Threaded comment\].*?Comment:\s*", "", cell.comment.text, flags=re.S)
+    t = re.sub(r"^\[Threaded comment\].*?Comment:\s*", "", cell.comment.text, flags=re.DOTALL)
     t = re.split(r"\n\s*Reply:", t)[0]
     return t.strip() or None
 
@@ -151,13 +151,13 @@ def parse_winner(ctx: Ctx, text: str) -> Winner:
     rest, songs = extract_songs(text)
     rest = re.sub(r"\s+for\s*$", "", squash(rest)).strip(" ,;:")
     # Connectors left behind once songs are removed: '("A") and ("B")' -> 'and'.
-    rest = re.sub(r"^(?:and|&|\+)(?:\s+|$)|\s+(?:and|&|\+)$", "", rest, flags=re.I).strip(" ,;:")
+    rest = re.sub(r"^(?:and|&|\+)(?:\s+|$)|\s+(?:and|&|\+)$", "", rest, flags=re.IGNORECASE).strip(" ,;:")
     if not rest:
         return Winner([], songs, None, text)
     if teams := ctx.split_known_teams(rest):
         return Winner([], songs, teams, text)
     inline = None
-    if m := re.match(r"^(.*),\s*([^,]+)$", rest):
+    if m := re.match(r"^(.*),\s*([^,]+)$", rest):  # noqa: SIM102 -- clearer than one `if` with two walruses
         if teams := ctx.split_known_teams(m.group(2)):
             rest, inline = m.group(1).strip(" ,"), teams
     persons = [p.strip(" .") for p in PERSON_SPLIT_RE.split(rest) if p.strip(" .")]
@@ -245,7 +245,7 @@ def import_workbook(ctx: Ctx, wb, sheet_to_comp: dict[str, str]):
 
 def import_sheet(ctx: Ctx, ws, comp_name: str):
     db = ctx.db
-    ref = lambda cell: f"{ws.title}!{cell.coordinate}"  # noqa: E731
+    ref = lambda cell: f"{ws.title}!{cell.coordinate}"
     comp_id, circuit_ids = ctx.competition_by_name[comp_name]
     ctx.lookup_circuits = list(circuit_ids)
     circuit_id = circuit_ids[0]

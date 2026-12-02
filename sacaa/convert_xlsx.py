@@ -53,8 +53,8 @@ def convert(xlsx: Path, out: Path, force: bool = False) -> sqlite3.Connection:
     xlsx_legacy.import_workbook(ctx, openpyxl.load_workbook(xlsx), sheet_to_comp)
 
     # (primary source, secondary source) for a row taken from spreadsheet cell `ref`
-    origin = lambda ref: ["", f"{SPREADSHEET_KEY} {ref}" if ref else ""]  # noqa: E731
-    v = lambda x: "" if x is None else x  # noqa: E731
+    origin = lambda ref: ["", f"{SPREADSHEET_KEY} {ref}" if ref else ""]
+    v = lambda x: "" if x is None else x
     key_cols = "c.name, e.season"
 
     events = [[c, s, v(d), v(loc), "", st, v(url), v(notes), *origin(ref)]
@@ -109,5 +109,5 @@ def main():
 
 
 if __name__ == "__main__":
-    from sacaa.convert_xlsx import main as _main   # one module copy, as in sacaa.build
+    from sacaa.convert_xlsx import main as _main  # one module copy, as in sacaa.build
     _main()

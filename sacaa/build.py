@@ -17,7 +17,6 @@ import urllib.parse
 from dataclasses import dataclass, field
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 DEFAULT_DB = ROOT / "sacaa.db"
@@ -516,7 +515,7 @@ def post_checks(ctx: Ctx):
 
 
 def write_report(db: sqlite3.Connection, path: Path):
-    q = lambda sql: db.execute(sql).fetchall()  # noqa: E731
+    q = lambda sql: db.execute(sql).fetchall()
     counts = {t: q(f"SELECT count(*) FROM {t}")[0][0] for t in
               ("competition", "event", "team", "performance", "award", "person")}
     out = [
@@ -560,9 +559,9 @@ def write_report(db: sqlite3.Connection, path: Path):
         "SELECT name FROM event e WHERE status = 'held' AND NOT EXISTS"
         " (SELECT 1 FROM performance p WHERE p.event_id = e.id) ORDER BY name")] or ["- (none)"]
     out += ["", "## Events with no date", "",
-            "After combining data/results/events.csv and Ekta. Add the date to events.csv (a new row if "
-            "the event only comes from Ekta), or correct it in Ekta or data/ekta/fixes.csv. "
-            "Cancelled events aren't listed.", ""]
+            ("After combining data/results/events.csv and Ekta. Add the date to events.csv (a new row if "
+             "the event only comes from Ekta), or correct it in Ekta or data/ekta/fixes.csv. "
+             "Cancelled events aren't listed."), ""]
     out += [f"- {n}"
             + (f" — `{ref}`" if ref.startswith("data/") else " — Ekta only" if ref.startswith("ekta") else "")
             for n, ref in q("SELECT name, coalesce(data_ref, '') FROM event WHERE date IS NULL"
