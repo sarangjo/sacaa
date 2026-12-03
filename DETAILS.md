@@ -170,9 +170,30 @@ then open http://localhost:8001/-/add-results (it's also in Datasette's menu, to
   - If the line (or one of its links) changed after the page was loaded (another edit, or the file edited by hand), nothing is saved: reload and make the change again.
   - There's no undo for an edit or a delete; `git diff data/` shows what changed.
 
-To add or change events or an event's own links (livestreams, event pages), or to move a row to another event, edit the CSVs by hand. The editor writes to `data/`, so only use it locally: don't pass `--plugins-dir plugins` to a public Datasette. The code is in `sacaa/editor.py`, its pages in `sacaa/templates/`, and `plugins/sacaa_editor.py` loads it into Datasette.
+To add or change events or an event's own links (livestreams, event pages), or to move a row to another event, edit the CSVs by hand. The editor writes to `data/`, so only use it locally: don't pass `--plugins-dir plugins` to a public Datasette (the public site below leaves it out). The code is in `sacaa/editor.py`, its pages in `sacaa/templates/`, and `plugins/sacaa_editor.py` loads it into Datasette.
 
-`plugins/` also holds `sacaa_links.py`, which only changes how cells look. On its own, Datasette links a cell only when the whole value is one URL, so a note or a source that mentions a link or two showed as plain text. The plugin keeps the text as written and makes each URL in it a link. It writes nothing, so unlike the editor it's safe on a public server (copy just that file into the public plugins folder).
+`plugins/` also holds `sacaa_links.py`, which only changes how cells look. On its own, Datasette links a cell only when the whole value is one URL, so a note or a source that mentions a link or two showed as plain text. The plugin keeps the text as written and makes each URL in it a link. It writes nothing, so unlike the editor it's safe on a public server; it's the only plugin the public site gets.
+
+## Sharing the site
+
+The site can be shared read-only on Heroku, behind one shared login. `sacaa/publish.py` writes the folder Heroku runs, and `scripts/publish_heroku.sh` builds it and deploys it.
+
+What the folder holds (`dist/heroku/`, ignored by git):
+
+- **`sacaa.db`:** a copy of the built database, exactly as you see it locally: every table and column, including the contact details from Ekta.
+- **`plugins/`:** only `sacaa_links.py`. Never the editor, so the site can't change anything; Datasette opens the database read-only (`-i`) and only runs `SELECT` queries.
+- **`metadata.json`:** `metadata.yml`, plus the login settings.
+- **`requirements.txt`, `.python-version`, `Procfile`:** what Heroku needs to run it as a Python app, with the same Datasette and map plugin versions as here.
+
+Every page asks for the login: username `sacaa`, and the password you set. It's HTTP basic auth, from the `datasette-auth-passwords` plugin, which only the public site installs. Heroku keeps only the password's hash, in the `SACAA_PASSWORD_HASH` config var, so the password never goes in the folder or in git. Without that config var nobody can log in.
+
+To set it up once:
+
+1. Install the [Heroku CLI](https://devcenter.heroku.com/articles/heroku-cli) and run `heroku login`.
+2. Create the app: `heroku create APP` (the site will be at `https://APP-....herokuapp.com`), and pick a dyno type covered by your plan (e.g. `heroku ps:type eco -a APP` once it's deployed).
+3. Set the password: `scripts/publish_heroku.sh APP --password`. Run it again to change the password; tell your friends the new one.
+
+To publish, or update the site after changing the data: `scripts/publish_heroku.sh APP`. It rebuilds `sacaa.db`, writes `dist/heroku/` and pushes it to the app's Heroku git remote (a throwaway repository with only the public folder, so nothing else from this repository is uploaded). The site doesn't change until you run it again.
 
 ## One event's results
 
