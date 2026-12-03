@@ -71,6 +71,21 @@ Each file identifies an event by `competition` and `season`: one event per compe
 
 Every row has two citation columns (see [Sources](#sources)): `source` for the primary source and `secondary_source` for a compilation it was taken from. `links.csv` has only `secondary_source`: a link's URL is its own source.
 
+Every row also has an `id`, the first column: a whole number, unique within its file. Data refs, the data report and the editor point at a row by its id (`data/results/awards.csv id 41`), so they stay right when rows are added, deleted or sorted. In the database, a performance, award or link has its row's id as its own, so its Datasette page (`/sacaa/award/41`) stays the same from build to build. Rows can be in any order. A deleted row leaves a gap in the numbers, which is fine: a new row gets one more than the file's largest id, so a number in the middle is never given out again. `event_designations.csv` has ids too. The code is in `sacaa/ids.py`.
+
+- **Adding rows by hand:** leave `id` blank, then number them with:
+
+  ```bash
+  uv run python -m sacaa.ids fill
+  ```
+
+  The build stops on a blank id, an id that isn't a whole number (`02` isn't), or two rows with the same id. For a copied row, blank the copy's id and run `fill`. The editor numbers the rows it adds itself.
+- **Checking for gaps:** the build doesn't care about gaps, but to list them (exits with status 1 if there are any):
+
+  ```bash
+  uv run python -m sacaa.ids gaps
+  ```
+
 - **`events.csv`**: one row per event. An event used in the other files must be listed here or exist in Ekta: if Ekta has the competition's season, performances, awards and links attach to it with no row needed here. Add a row when the event isn't in Ekta, or to record something Ekta doesn't have (it fills in only what you leave blank). Columns: `date` (written `YYYY-MM-DD`, e.g. `2016-11-19`; a date outside the season gets a warning), `location` (where it was held; blank for a virtual event), `format` (`in-person`, `virtual` or `hybrid`; blank if unknown, matching Ekta's competition types), `status` (`held` or `cancelled`), `video_url` (the full show or playlist, one link; any others go in `links.csv` with the team left blank), `notes`.
 - **`performances.csv`**: one row per team that competed at an event (it was called `placements.csv`). `placement` is a number for a team that placed (two teams with the same placement are a tie), or blank for a team that competed but didn't place. `video_url` is the set's main video, and holds one link: any other videos go in `links.csv` (the build stops on a second link here, or on a value that isn't a link). A team can only be listed once per event. Every team at an event that won an award or has a link must have a row here (the build stops otherwise), so this file is the full record of who competed.
 - **`awards.csv`**: one row per award winner:
@@ -82,14 +97,14 @@ Every row has two citation columns (see [Sources](#sources)): `source` for the p
   - A person whose awards are for different teams is flagged in the data report: a warning (`person_awards_two_teams_one_event`) when it happens at one event, which is almost certainly a wrong team or two people with the same name, and a note (`person_awards_several_teams`) when it's across events, which is fine if they moved or sang with more than one team.
   - A blank `people` on an individual award means the winner's name isn't known.
 
-- **`links.csv`**: extra videos and pages, for the whole event or for one `team`. `kind` is one of: `video`, `alternate`, `part` (with the part number in `notes`), `livestream`, `event page`. A page that backs up a fact isn't a link: cite it in the `source` or `secondary_source` column of the row it backs (in `events.csv` for the whole event). A `source` row here stops the build. A team's link belongs to its performance at that event (the team needs a `performances.csv` row), so a performance can have any number of videos: its main `video_url` in `performances.csv`, then one `links.csv` row for each other video (an alternate angle, each part of a multi-part upload). The `performance_videos` view lists them together, in file order. The build holds these to one shape:
+- **`links.csv`**: extra videos and pages, for the whole event or for one `team`. `kind` is one of: `video`, `alternate`, `part` (with the part number in `notes`), `livestream`, `event page`. A page that backs up a fact isn't a link: cite it in the `source` or `secondary_source` column of the row it backs (in `events.csv` for the whole event). A `source` row here stops the build. A team's link belongs to its performance at that event (the team needs a `performances.csv` row), so a performance can have any number of videos: its main `video_url` in `performances.csv`, then one `links.csv` row for each other video (an alternate angle, each part of a multi-part upload). The `performance_videos` view lists them together, in order of their ids (normally the order they were added). The build holds these to one shape:
   - `kind` must be one of `alternate`, `part`, `video`, `livestream`, `event page`, and `url` holds one link.
   - A video is listed once per performance (or event): a link that repeats the main video, or another link, stops the build. The same YouTube video written two ways (`youtu.be/x`, `youtube.com/watch?v=x&t=30`) counts as one.
   - An `alternate` needs the main video it's an alternate of.
   - A video in parts has no main video: leave `video_url` blank and list every part as a `part` row, with `Part 1`, `Part 2`, ... in `notes`, in order. A `part` for a performance that has a `video_url` stops the build.
   - Editing a team's links in the editor (below) keeps to this too.
 
-Team names go through `data/teams.csv` (names and aliases); competition names go through `data/competitions.csv` (names and aliases). An unknown team, competition, category or event stops the build with the file and line number, so typos can't quietly create new records.
+Team names go through `data/teams.csv` (names and aliases); competition names go through `data/competitions.csv` (names and aliases). An unknown team, competition, category or event stops the build with the file and the row's id (or line number, in files without ids), so typos can't quietly create new records.
 
 ### Sources
 
@@ -129,7 +144,7 @@ A **primary source** is where a fact was originally published: the competition's
 ### Generated
 
 - **`sacaa.db`**: the database, rebuilt on every run. A failed build leaves the previous one as it was.
-- **`reports/data_report.md`**: data-quality warnings, each pointing at the file and line to fix (also available as the `import_issue` table), how many records cite a primary source, and the events with no results, no awards or no date (cancelled events aren't listed as missing a date).
+- **`reports/data_report.md`**: data-quality warnings, each pointing at the file and row to fix (by id in the files that have ids, otherwise by line) (also available as the `import_issue` table), how many records cite a primary source, and the events with no results, no awards or no date (cancelled events aren't listed as missing a date).
 
   One of the checks is `placeholder_value`: a cell in any CSV the build reads, ours or Ekta's cleaned files (`data/ekta/clean/`), that holds a stand-in for "nothing": `NA`, `N/A`, `none`, `null`, `-`, `TBD`, `TBA`, `?`, `unknown` or `x` (any capitalization). Leave such a cell blank instead. For Ekta's data, the message gives the line to add to `data/ekta/fixes.csv` to blank it (`set,<id>,<column>,,`), or correct it in Ekta. `ekta_org_id` = `none` in `teams.csv` and `competitions.csv` is meant (not in Ekta) and isn't reported. The archive's pages don't turn these values into links.
 
@@ -151,7 +166,7 @@ then open http://localhost:8001/-/add-results (it's also in Datasette's menu, to
 
 - **The start page** lists the events with no results and the events with teams but no awards (the same lists as the data report). Any other event can be picked by name.
 - **An event's page** shows what's recorded so far (each team's main video, then its other videos by kind, e.g. `video, alternate`; a video in parts shows as `Part 1, Part 2, ...`), a form for a team and a form for an award. Fill in the boxes and press Enter (or the button) to add the row:
-  - the row is added to the end of `data/results/performances.csv` or `awards.csv`, with the event's competition and season filled in;
+  - the row is added to the end of `data/results/performances.csv` or `awards.csv`, with the next id and the event's competition and season filled in;
   - the database is rebuilt;
   - the page reloads showing the new row.
 - **Typing is kept short:**
@@ -163,13 +178,13 @@ then open http://localhost:8001/-/add-results (it's also in Datasette's menu, to
   - YouTube's `?si=...` share tracking is dropped from any link you paste (`https://youtu.be/abc?si=xyz` is saved as `https://youtu.be/abc`); other parameters, like `t=` for a timestamp, are kept.
 - **A row the build rejects** (an unknown team, a team placed twice, a bad source key) is taken back out of the CSV. The error appears above the form, with what you typed still in it.
 - **New warnings** caused by the row (e.g. an individual award with no name) are shown at the top of the page.
-- **Undo** removes the row you just added, as long as it's still the last row of its file, along with any links added with it.
+- **Undo** removes the row you just added, found by its id (so it works even after other rows were added), along with any links added with it.
 - **Edit** (next to each team and award in the "Recorded so far" table) opens that row in a form:
   - **Save** rewrites only that line of the CSV (every other line keeps its exact text) and rebuilds. If the build rejects the change, the file is put back and the error is shown.
   - A team's form also lists its links, which can be changed the same way. Clear a link's URL to remove it, or fill in the empty row (or **Add another link**) to add one. Only the links you changed are rewritten.
-  - Changing a team's name on a performance also changes it on that performance's awards and links, so they stay with it. The page says how many there are, and the message after saving lists the lines changed.
-  - **Delete** removes the row, and the rows below it move up a line. Deleting a team deletes its links too; a team with awards at the event can't be deleted until those are.
-  - If the line (or one of its links) changed after the page was loaded (another edit, or the file edited by hand), nothing is saved: reload and make the change again.
+  - Changing a team's name on a performance also changes it on that performance's awards and links, so they stay with it. The page says how many there are, and the message after saving lists the rows changed.
+  - **Delete** removes the row; no other row's id changes. Deleting a team deletes its links too; a team with awards at the event can't be deleted until those are.
+  - If the row (or one of its links) changed after the page was loaded (another edit, or the file edited by hand), nothing is saved: reload and make the change again.
   - There's no undo for an edit or a delete; `git diff data/` shows what changed.
 
 To add or change events or an event's own links (livestreams, event pages), or to move a row to another event, edit the CSVs by hand. The editor writes to `data/`, so only use it locally: don't pass `--plugins-dir plugins` to a public Datasette (the public site below leaves it out). The code is in `sacaa/editor.py`, its pages in `sacaa/templates/`, and `plugins/sacaa_editor.py` loads it into Datasette.
@@ -245,6 +260,6 @@ Only records whose school has coordinates are shown. All-American Awaaz moves ev
 
 `source` is the registry of sources, and `citation` links facts (events, performances, awards, links, designations) to them as `primary` or `secondary`, with an optional locator. The `citations` view lists every citation with a readable description of the fact; `results` and `award_winners` show each row's `primary_sources`.
 
-Every record also has a `data_ref`: the file and line in this repo where it's defined (or `ekta <id>` for records from Ekta). That's where to edit it, as opposed to where the information came from.
+Every record also has a `data_ref`: the file and row in this repo where it's defined, by id for the results files and `event_designations.csv` (`data/results/awards.csv id 41`) and by line for the others (`data/teams.csv line 8`), or `ekta <id>` for records from Ekta. That's where to edit it, as opposed to where the information came from.
 
 `set_song`, `performance_credit` (soloists, choreographers) and `event_role` (judges) exist in the schema but aren't filled yet.

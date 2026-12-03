@@ -1,24 +1,24 @@
-competition,season,team,kind,url,notes,secondary_source
-Jeena,2018-19,UH Dhun,alternate,https://www.youtube.com/watch?v=TiboRx3t4y4,,asa-xlsx Jeena!B3
-Jeena,2018-19,UH Dhun,alternate,https://www.youtube.com/watch?v=McyEd29IlEU,Alt 2,asa-xlsx Jeena!B3
-Anahat,2011-12,UCB Dil Se,part,https://www.youtube.com/watch?v=gjR-mk_jc-8,Part 1,asa-xlsx Anahat!B8
-Anahat,2011-12,UCB Dil Se,part,https://www.youtube.com/watch?v=UBx0UBc6MfY,Part 2,asa-xlsx Anahat!B8
-Anahat,2011-12,UCB Dil Se,part,https://www.youtube.com/watch?v=jR0PL6AArik,Part 3,asa-xlsx Anahat!B8
-Anahat,2011-12,UCB Dil Se,part,https://www.youtube.com/watch?v=q_mGC-k9sLY,Part 4,asa-xlsx Anahat!B8
-Anahat,2013-14,UCLA Naya Zamaana,alternate,https://www.youtube.com/watch?v=c2NgIWbn7kk,(has info about category awards),asa-xlsx Anahat!B10
-Anahat,2014-15,USC Asli Baat,alternate,https://www.youtube.com/watch?v=jeIUwTWpc2c,,asa-xlsx Anahat!C11
-Anahat,2015-16,UTD Dhunki,alternate,https://www.youtube.com/watch?v=_IZKjc06ce4,,asa-xlsx Anahat!G12
-Anahat,2016-17,,event page,https://www.eventbrite.com/e/uc-berkeley-indus-presents-anahat-2016-tickets-29063797601?fbclid=IwAR2cYswA2blDYsWZ0G7g8k7zPA_A8OSD6xJ-JweK3qArz8yKPXe9IVmohIY#,,asa-xlsx Anahat!A13
-Anahat,2016-17,USC Asli Baat,alternate,https://www.youtube.com/watch?v=erEZ1nLmvbI,,asa-xlsx Anahat!Q13
-Anahat,2018-19,,livestream,https://www.facebook.com/ucbindus/videos/vb.100009311764636/2185808005072904/,,asa-xlsx Anahat!A15
-Mehfil@UCSB,2020-21,UC Davis Jhankaar,video,https://www.youtube.com/watch?v=qAosLbg84Cc,Outstanding South-Asian Solo,asa-xlsx Mehfil@UCSB!E2
-Sahana,2018-19,,livestream,https://www.youtube.com/watch?v=EHhsMNOJPBw,,asa-xlsx Sahana!A3
-Gathe Raho,2008-09,UMich Maize Mirchi,video,https://www.youtube.com/watch?v=ge_1nRvmF3A,,asa-xlsx Gathe Raho!C2
-Gathe Raho,2008-09,UMich Maize Mirchi,video,https://www.youtube.com/watch?v=Q4q0HOf7ASw,,asa-xlsx Gathe Raho!C2
-Gathe Raho,2009-10,Northwestern Brown Sugar,part,https://www.youtube.com/watch?v=BLZcAhyWUvY,Part 1,asa-xlsx Gathe Raho!B3
-Gathe Raho,2009-10,Northwestern Brown Sugar,part,https://www.youtube.com/watch?v=oXOEKhhjak0,Part 2,asa-xlsx Gathe Raho!B3
-Gathe Raho,2012-13,CMU Deewane,alternate,https://www.youtube.com/watch?v=I__Xb3a9WlE,,asa-xlsx Gathe Raho!C6
-Awaazein,2017-18,UT Hum,alternate,https://www.youtube.com/watch?v=CinVKQ1NjG4,,asa-xlsx Awaazein!C5
-A3,2017-18,SLU Astha,video,https://www.youtube.com/watch?v=YqDzK834ijI,,asa-xlsx A3!E3
-A3,2017-18,SLU Astha,video,https://www.youtube.com/watch?v=c2dDJFiHzzU,,asa-xlsx A3!E3
-A3,2017-18,SLU Astha,video,https://www.youtube.com/watch?v=rUbXVFMFg28,,asa-xlsx A3!E3
+id,competition,season,team,kind,url,notes,secondary_source
+1,Jeena,2018-19,UH Dhun,alternate,https://www.youtube.com/watch?v=TiboRx3t4y4,,asa-xlsx Jeena!B3
+2,Jeena,2018-19,UH Dhun,alternate,https://www.youtube.com/watch?v=McyEd29IlEU,Alt 2,asa-xlsx Jeena!B3
+3,Anahat,2011-12,UCB Dil Se,part,https://www.youtube.com/watch?v=gjR-mk_jc-8,Part 1,asa-xlsx Anahat!B8
+4,Anahat,2011-12,UCB Dil Se,part,https://www.youtube.com/watch?v=UBx0UBc6MfY,Part 2,asa-xlsx Anahat!B8
+5,Anahat,2011-12,UCB Dil Se,part,https://www.youtube.com/watch?v=jR0PL6AArik,Part 3,asa-xlsx Anahat!B8
+6,Anahat,2011-12,UCB Dil Se,part,https://www.youtube.com/watch?v=q_mGC-k9sLY,Part 4,asa-xlsx Anahat!B8
+7,Anahat,2013-14,UCLA Naya Zamaana,alternate,https://www.youtube.com/watch?v=c2NgIWbn7kk,(has info about category awards),asa-xlsx Anahat!B10
+8,Anahat,2014-15,USC Asli Baat,alternate,https://www.youtube.com/watch?v=jeIUwTWpc2c,,asa-xlsx Anahat!C11
+9,Anahat,2015-16,UTD Dhunki,alternate,https://www.youtube.com/watch?v=_IZKjc06ce4,,asa-xlsx Anahat!G12
+10,Anahat,2016-17,,event page,https://www.eventbrite.com/e/uc-berkeley-indus-presents-anahat-2016-tickets-29063797601?fbclid=IwAR2cYswA2blDYsWZ0G7g8k7zPA_A8OSD6xJ-JweK3qArz8yKPXe9IVmohIY#,,asa-xlsx Anahat!A13
+11,Anahat,2016-17,USC Asli Baat,alternate,https://www.youtube.com/watch?v=erEZ1nLmvbI,,asa-xlsx Anahat!Q13
+12,Anahat,2018-19,,livestream,https://www.facebook.com/ucbindus/videos/vb.100009311764636/2185808005072904/,,asa-xlsx Anahat!A15
+13,Mehfil@UCSB,2020-21,UC Davis Jhankaar,video,https://www.youtube.com/watch?v=qAosLbg84Cc,Outstanding South-Asian Solo,asa-xlsx Mehfil@UCSB!E2
+14,Sahana,2018-19,,livestream,https://www.youtube.com/watch?v=EHhsMNOJPBw,,asa-xlsx Sahana!A3
+15,Gathe Raho,2008-09,UMich Maize Mirchi,video,https://www.youtube.com/watch?v=ge_1nRvmF3A,,asa-xlsx Gathe Raho!C2
+16,Gathe Raho,2008-09,UMich Maize Mirchi,video,https://www.youtube.com/watch?v=Q4q0HOf7ASw,,asa-xlsx Gathe Raho!C2
+17,Gathe Raho,2009-10,Northwestern Brown Sugar,part,https://www.youtube.com/watch?v=BLZcAhyWUvY,Part 1,asa-xlsx Gathe Raho!B3
+18,Gathe Raho,2009-10,Northwestern Brown Sugar,part,https://www.youtube.com/watch?v=oXOEKhhjak0,Part 2,asa-xlsx Gathe Raho!B3
+19,Gathe Raho,2012-13,CMU Deewane,alternate,https://www.youtube.com/watch?v=I__Xb3a9WlE,,asa-xlsx Gathe Raho!C6
+20,Awaazein,2017-18,UT Hum,alternate,https://www.youtube.com/watch?v=CinVKQ1NjG4,,asa-xlsx Awaazein!C5
+21,A3,2017-18,SLU Astha,video,https://www.youtube.com/watch?v=YqDzK834ijI,,asa-xlsx A3!E3
+22,A3,2017-18,SLU Astha,video,https://www.youtube.com/watch?v=c2dDJFiHzzU,,asa-xlsx A3!E3
+23,A3,2017-18,SLU Astha,video,https://www.youtube.com/watch?v=rUbXVFMFg28,,asa-xlsx A3!E3

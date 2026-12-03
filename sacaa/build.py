@@ -18,6 +18,8 @@ import urllib.parse
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import ids
+
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 DEFAULT_DB = ROOT / "sacaa.db"
@@ -422,8 +424,8 @@ def assign_designations(ctx: Ctx):
 
     An event is identified by competition + season. An event can hold designations from several managers, but only one from each."""
     db = ctx.db
-    for n, row in enumerate(read_csv("event_designations.csv"), start=2):
-        where = f"data/event_designations.csv line {n}"
+    data = read_csv("event_designations.csv")
+    for where, row in zip(ids.refs("event_designations.csv", data), data):
         comp_name, comp_id, circuit_ids = ctx.competition(row["competition"], where)
         season, start_year = csv_season(row["season"], where)
         if season is None:
@@ -564,11 +566,12 @@ def placeholders(ctx: Ctx):
         from_ekta = path.parent == ekta / "clean"
         with open(path, newline="", encoding="utf-8") as f:
             for n, row in enumerate(csv.DictReader(f), start=2):
+                ref = f"data/{rel} id {row['id']}" if rel in ids.FILES else f"data/{rel} line {n}"
                 for column, value in row.items():
                     if (not isinstance(value, str) or value.strip().lower() not in PLACEHOLDERS
                             or (path.name, column) in PLACEHOLDER_OK and not from_ekta):
                         continue
-                    where = f"data/{rel} line {n}"
+                    where = ref
                     if not from_ekta:
                         ctx.issue(where, "warning", "placeholder_value",
                                   f"{column} is {value.strip()!r}, which looks like a placeholder; "

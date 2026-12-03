@@ -23,6 +23,9 @@ video: every part is a links.csv row (Part 1, Part 2, ...) and video_url is blan
 Every file has a `secondary_source` column (a compilation the row was taken from)
 and, except links.csv, a `source` column (the primary source); a link's URL is its
 own source. See build.cite for the format.
+
+Every row has an id (see sacaa/ids.py). A performance, award or link in the database
+has its row's id as its own.
 """
 
 from __future__ import annotations
@@ -31,6 +34,7 @@ import datetime as dt
 import re
 from collections import Counter
 
+from . import ids
 from .build import Ctx, cite, csv_season, read_csv, squash
 
 ORDINALS = {1: "1st", 2: "2nd", 3: "3rd"}
@@ -87,8 +91,9 @@ def parse_date(ctx: Ctx, value: str, start_year: int, name: str, where: str) -> 
 
 
 def rows(name: str):
-    for n, row in enumerate(read_csv(f"results/{name}"), start=2):
-        yield f"data/results/{name} line {n}", row
+    """(data_ref, row) for each row of a results file: "data/results/awards.csv id 41"."""
+    data = read_csv(f"results/{name}")
+    yield from zip(ids.refs(f"results/{name}", data), data)
 
 
 def load_results(ctx: Ctx, after_events=None):
@@ -198,9 +203,9 @@ def load_performances(ctx: Ctx):
                           (event_id, team_id)).fetchone():
             raise SystemExit(f"{where}: {ctx.team_names[team_id]} is already listed at this event")
         perf_id = ctx.db.execute(
-            "INSERT INTO performance (event_id, team_id, placement, video_url, notes, data_ref)"
-            " VALUES (?, ?, ?, ?, ?, ?)",
-            (event_id, team_id, placement, one_url(row["video_url"], "video_url", where, OTHER_VIDEOS),
+            "INSERT INTO performance (id, event_id, team_id, placement, video_url, notes, data_ref)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (int(row["id"]), event_id, team_id, placement, one_url(row["video_url"], "video_url", where, OTHER_VIDEOS),
              row["notes"] or None, where),
         ).lastrowid
         cite(ctx, "performance", perf_id, row, where)
@@ -238,9 +243,9 @@ def load_awards(ctx: Ctx):
                              "performances.csv row (more videos in links.csv)")
         perf_id = performance_for(ctx, event_id, team_id, "award", where)
         award_id = ctx.db.execute(
-            "INSERT INTO award (performance_id, category_id, label, whole_team, song_title, notes, data_ref)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (perf_id, ctx.category_ids[category], row["award_as_printed"] or category,
+            "INSERT INTO award (id, performance_id, category_id, label, whole_team, song_title, notes, data_ref)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (int(row["id"]), perf_id, ctx.category_ids[category], row["award_as_printed"] or category,
              int(whole_team), row["song"] or None, row["notes"] or None, where),
         ).lastrowid
         cite(ctx, "award", award_id, row, where)
@@ -296,7 +301,7 @@ def load_links(ctx: Ctx):
         seen[owner][k] = where
 
         link_id = ctx.db.execute(
-            "INSERT INTO link (event_id, team_id, performance_id, kind, url, notes, data_ref)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (event_id, team_id, perf_id, row["kind"], url, row["notes"] or None, where)).lastrowid
+            "INSERT INTO link (id, event_id, team_id, performance_id, kind, url, notes, data_ref)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (int(row["id"]), event_id, team_id, perf_id, row["kind"], url, row["notes"] or None, where)).lastrowid
         cite(ctx, "link", link_id, row, where)

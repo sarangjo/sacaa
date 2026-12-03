@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Edit {{ file }} line {{ line }}{% endblock %}
+{% block title %}Edit {{ file }} id {{ id }}{% endblock %}
 {% block extra_head %}
 <style>
   .ar-form { margin: 1em 0 1.5em; }
@@ -28,7 +28,7 @@
 {% block crumbs %}<p class="crumbs"><a href="{{ urls.instance() }}">home</a> / <a href="{{ base }}">add results</a> / <a href="{{ event_url }}">{{ event.name }}</a></p>{% endblock %}
 {% block content %}
 <h1>Edit {{ "team" if form == "performances" else "award" }}: {{ event.name }}</h1>
-<p class="ar-meta"><code>{{ file }}</code> line {{ line }}, as written now:</p>
+<p class="ar-meta"><code>{{ file }}</code> id {{ id }}, as written now:</p>
 <p><code class="ar-row">{{ row_text }}</code></p>
 
 {% macro field(name, label, cls="ar-mid", list=None, required=False, autofocus=False) -%}
@@ -41,8 +41,8 @@
 {# One row of a team's other videos and links; i is its number on the form. #}
 {% macro link_row(i, l) -%}
   <div class="ar-fields ar-link">
-    {%- if l.line %}
-    <input type="hidden" name="link-{{ i }}-line" value="{{ l.line }}">
+    {%- if l.id %}
+    <input type="hidden" name="link-{{ i }}-id" value="{{ l.id }}">
     <input type="hidden" name="link-{{ i }}-version" value="{{ l.version }}">
     {%- endif %}
     <label>Kind
@@ -68,7 +68,7 @@
   <input type="hidden" name="csrftoken" value="{{ csrftoken() }}">
   <input type="hidden" name="event" value="{{ event.name }}">
   <input type="hidden" name="form" value="{{ form }}">
-  <input type="hidden" name="line" value="{{ line }}">
+  <input type="hidden" name="id" value="{{ id }}">
   <input type="hidden" name="version" value="{{ version }}">
   {% if error %}<p class="ar-error">{{ error }}</p>{% endif %}
   <div class="ar-fields">
@@ -107,7 +107,7 @@
   {% endif %}
     <button type="submit" name="action" value="save">Save</button>
   </div>
-  <p class="ar-meta">Saving rewrites only this line{% if form == "performances" %} and the links you changed (in
+  <p class="ar-meta">Saving rewrites only this row{% if form == "performances" %} and the links you changed (in
   <code>{{ links_file }}</code>){% endif %}, and rebuilds the database; if the build rejects the change, the files are
   put back as they were.
   {% if form == "performances" and attached and (attached.awards or attached.links) %}
@@ -121,20 +121,18 @@
 </form>
 
 <form class="ar-delete" action="{{ base }}/edit" method="post"
-      onsubmit="return confirm('Delete line {{ line }} of {{ file }}{% if attached and attached.links %} and its {{ attached.links }} link{{ "s" if attached.links > 1 }}{% endif %}?');">
+      onsubmit="return confirm('Delete {{ file }} id {{ id }}{% if attached and attached.links %} and its {{ attached.links }} link{{ "s" if attached.links > 1 }}{% endif %}?');">
   <input type="hidden" name="csrftoken" value="{{ csrftoken() }}">
   <input type="hidden" name="event" value="{{ event.name }}">
   <input type="hidden" name="form" value="{{ form }}">
-  <input type="hidden" name="line" value="{{ line }}">
+  <input type="hidden" name="id" value="{{ id }}">
   <input type="hidden" name="version" value="{{ version }}">
   <button type="submit" name="action" value="delete">Delete this {{ "team" if form == "performances" else "award" }}</button>
   <span class="ar-meta">
   {% if form == "performances" and attached and attached.awards %}
   Its awards have to be deleted first.
   {% elif form == "performances" and attached and attached.links %}
-  Its {{ attached.links }} link{{ "s" if attached.links > 1 }} {{ "are" if attached.links > 1 else "is" }} deleted with it, and the rows below move up.
-  {% else %}
-  The rows below it move up a line.
+  Its {{ attached.links }} link{{ "s" if attached.links > 1 }} {{ "are" if attached.links > 1 else "is" }} deleted with it.
   {% endif %}
   </span>
 </form>

@@ -51,7 +51,7 @@ databases:
       competition:
         description: Competitions, with their type (competition or championship), the school they're held at and the organization that hosts them. Curated in data/competitions.csv; website, logo and contact details come from Ekta.
       import_issue:
-        description: Data-quality warnings from the last build, each pointing at the file and line to fix.
+        description: Data-quality warnings from the last build, each pointing at the file and row to fix (by id, or by line in files without ids).
       team:
         description: Teams. A team's location is its school's. Names and schools are curated in data/teams.csv; the other details come from the team's latest season in Ekta (data/ekta/clean/teams.csv).
       school_alias:

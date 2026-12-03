@@ -41,8 +41,8 @@
   <input type="hidden" name="csrftoken" value="{{ csrftoken() }}">
   <input type="hidden" name="event" value="{{ e.name }}">
   <input type="hidden" name="form" value="{{ undo.form }}">
-  <input type="hidden" name="line" value="{{ undo.line }}">
-  <button type="submit">Undo: remove line {{ undo.line }} of {{ undo.file }}{% if undo.links %} and its {{ undo.links }} link{{ "s" if undo.links > 1 }}{% endif %}</button>
+  <input type="hidden" name="id" value="{{ undo.id }}">
+  <button type="submit">Undo: remove {{ undo.file }} id {{ undo.id }}{% if undo.links %} and its {{ undo.links }} link{{ "s" if undo.links > 1 }}{% endif %}</button>
 </form>
 {% endif %}
 
@@ -72,8 +72,8 @@
 {# One row of a team's other videos and links; i is its number on the form. #}
 {% macro link_row(i, l) -%}
   <div class="ar-fields ar-link">
-    {%- if l.line %}
-    <input type="hidden" name="link-{{ i }}-line" value="{{ l.line }}">
+    {%- if l.id %}
+    <input type="hidden" name="link-{{ i }}-id" value="{{ l.id }}">
     <input type="hidden" name="link-{{ i }}-version" value="{{ l.version }}">
     {%- endif %}
     <label>Kind

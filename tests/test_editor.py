@@ -9,9 +9,20 @@ import pytest
 from datasette.app import Datasette
 
 import sacaa.build as b
-from sacaa import editor
+from sacaa import editor, ids
 
 ROOT = Path(__file__).parent.parent
+
+
+def next_id(path):
+    return ids.next_id(ids.raw_records(path)[2])
+
+
+def add_text(path, row: str) -> int:
+    """Append a row by hand ("Jeena,2017-18,..."), with the next id. Returns the id."""
+    row_id = next_id(path)
+    path.write_text(path.read_text() + f"{row_id},{row}\n")
+    return row_id
 
 
 def performances(db_path, event="Jeena 2017-18"):
@@ -24,16 +35,19 @@ def test_add_and_undo(data):
     db_path, report = data.parent / "t.db", data.parent / "report.md"
     csv_path = data / "results" / "performances.csv"
     original = csv_path.read_bytes()
-    line = len(csv_path.read_text().splitlines()) + 1
+    row_id = next_id(csv_path)
 
     change = editor.add_row("performances", "Jeena", "2017-18",
                             {"placement": "4", "team": "Dhun A Cappella", "notes": "a, b", "ignored": "x"},
                             db_path, report)
-    assert change.line == line
-    assert csv_path.read_text().endswith('\nJeena,2017-18,4,Dhun A Cappella,,"a, b",,\n')
+    assert change.id == row_id
+    assert csv_path.read_text().endswith(f'\n{row_id},Jeena,2017-18,4,Dhun A Cappella,,"a, b",,\n')
     assert ("4th", "UH Dhun") in performances(db_path)
+    with sqlite3.connect(db_path) as db:      # the database has the row's id too
+        assert db.execute("SELECT data_ref FROM performance WHERE id = ?", (row_id,)).fetchone() == (
+            f"data/results/performances.csv id {row_id}",)
 
-    removed = editor.undo_row("performances", line, "Jeena", "2017-18", db_path, report)
+    removed = editor.undo_row("performances", row_id, "Jeena", "2017-18", db_path, report)
     assert removed["team"] == "Dhun A Cappella"
     assert csv_path.read_bytes() == original
     assert ("4th", "UH Dhun") not in performances(db_path)
@@ -62,20 +76,20 @@ def test_share_ids_are_dropped_when_a_row_is_saved(data):
     change = editor.add_row("performances", "Jeena", "2017-18", {
         "team": "UH Dhun", "video_url": "https://youtu.be/abc123?si=XyZ",
         "source": "https://youtu.be/full?si=Q 1:02:15; asa-xlsx Jeena!B2"}, db_path, report)
-    row = editor.row_at("performances", change.line)
+    row = editor.row_at("performances", change.id)
     assert row["video_url"] == "https://youtu.be/abc123"
     assert row["source"] == "https://youtu.be/full 1:02:15; asa-xlsx Jeena!B2"
-    rec = editor.find_row("performances", change.line, "Jeena", "2017-18")
-    editor.edit_row("performances", change.line, rec.version, {**rec.values, "video_url": "https://youtu.be/new?si=R"},
-                    "Jeena", "2017-18", db_path, report)
-    assert editor.row_at("performances", change.line)["video_url"] == "https://youtu.be/new"
+    rec = editor.find_row("performances", change.id, "Jeena", "2017-18")
+    editor.edit_row("performances", change.id, editor.version(rec),
+                    {**rec.values, "video_url": "https://youtu.be/new?si=R"}, "Jeena", "2017-18", db_path, report)
+    assert editor.row_at("performances", change.id)["video_url"] == "https://youtu.be/new"
 
 
 def test_lineup_rows_keep_the_place_blank(data):
     db_path, report = data.parent / "t.db", data.parent / "report.md"
     change = editor.add_row("performances", "Jeena", "2017-18", {"team": "UH Dhun"}, db_path, report)
     assert ("competed", "UH Dhun") in performances(db_path)
-    assert editor.row_at("performances", change.line)["placement"] == ""
+    assert editor.row_at("performances", change.id)["placement"] == ""
 
 
 def test_rejected_row_changes_nothing(data):
@@ -116,14 +130,20 @@ def test_awards_go_to_teams_at_the_event(data):
     assert awards.read_bytes() == original
 
 
-def test_undo_refuses_a_row_it_did_not_just_add(data):
+def test_undo_finds_the_row_by_its_id(data):
+    """Undo works after other rows were added (it needn't be the last row), but only for this event."""
     db_path, report = data.parent / "t.db", data.parent / "report.md"
-    change = editor.add_row("performances", "Jeena", "2017-18", {"placement": "4", "team": "UH Dhun"},
-                            db_path, report)
-    with pytest.raises(editor.EditError, match="no longer the last row"):
-        editor.undo_row("performances", change.line - 1, "Jeena", "2017-18", db_path, report)
-    with pytest.raises(editor.EditError, match="no longer the last row"):
-        editor.undo_row("performances", change.line, "Jeena", "2018-19", db_path, report)
+    csv_path = data / "results" / "performances.csv"
+    first = editor.add_row("performances", "Jeena", "2017-18", {"placement": "4", "team": "UH Dhun"},
+                           db_path, report)
+    second = editor.add_row("performances", "Jeena", "2017-18", {"team": "USC Asli Baat"}, db_path, report)
+    with pytest.raises(editor.EditError, match=f"has no row with id {first.id} for Jeena 2018-19"):
+        editor.undo_row("performances", first.id, "Jeena", "2018-19", db_path, report)
+    editor.undo_row("performances", first.id, "Jeena", "2017-18", db_path, report)
+    assert ("4th", "UH Dhun") not in performances(db_path)
+    assert csv_path.read_text().endswith(f"\n{second.id},Jeena,2017-18,,USC Asli Baat,,,,\n")
+    # The id just freed isn't the largest, so it isn't given out again.
+    assert editor.add_row("performances", "Jeena", "2017-18", {"team": "UH Dhun"}, db_path, report).id == second.id + 1
 
 
 def awards_at(db_path, event="Jeena 2017-18"):
@@ -136,34 +156,50 @@ def test_edit_row(data):
     db_path, report = data.parent / "t.db", data.parent / "report.md"
     csv_path = data / "results" / "performances.csv"
     before = csv_path.read_text().splitlines()
-    rec = editor.find_row("performances", 3, "Jeena", "2017-18")
+    rec = editor.find_row("performances", 2, "Jeena", "2017-18")
     assert rec.values["team"] == "TAMU Swaram"
 
     values = {**rec.values, "placement": "4", "notes": "moved, per the results post"}
-    assert editor.edit_row("performances", 3, rec.version, values, "Jeena", "2017-18", db_path, report).also == []
+    assert editor.edit_row("performances", 2, editor.version(rec), values, "Jeena", "2017-18",
+                           db_path, report).also == []
     after = csv_path.read_text().splitlines()
-    assert after[2] == 'Jeena,2017-18,4,TAMU Swaram,,"moved, per the results post",,asa-xlsx Jeena!C2'
+    assert after[2] == '2,Jeena,2017-18,4,TAMU Swaram,,"moved, per the results post",,asa-xlsx Jeena!C2'
     assert after[:2] + after[3:] == before[:2] + before[3:]      # no other line touched
     assert ("4th", "TAMU Swaram") in performances(db_path)
 
     # Saving what's already there changes nothing.
-    rec = editor.find_row("performances", 3, "Jeena", "2017-18")
-    assert editor.edit_row("performances", 3, rec.version, rec.values, "Jeena", "2017-18", db_path, report) is None
+    rec = editor.find_row("performances", 2, "Jeena", "2017-18")
+    assert editor.edit_row("performances", 2, editor.version(rec), rec.values, "Jeena", "2017-18",
+                           db_path, report) is None
+
+
+def test_rows_are_found_by_id_wherever_they_are(data):
+    """Sorting the file (or adding rows above) doesn't change which row an id is."""
+    db_path, report = data.parent / "t.db", data.parent / "report.md"
+    csv_path = data / "results" / "performances.csv"
+    header, *rows = csv_path.read_text().splitlines()
+    csv_path.write_text("\n".join([header, *reversed(rows)]) + "\n")
+    b.build(db_path, report)
+    rec = editor.find_row("performances", 2, "Jeena", "2017-18")
+    assert rec.values["team"] == "TAMU Swaram"
+    editor.edit_row("performances", 2, editor.version(rec), {**rec.values, "notes": "checked"},
+                    "Jeena", "2017-18", db_path, report)
+    assert editor.row_at("performances", 2)["notes"] == "checked"
 
 
 def test_rejected_or_stale_edits_change_nothing(data):
     db_path, report = data.parent / "t.db", data.parent / "report.md"
     csv_path = data / "results" / "performances.csv"
     original = csv_path.read_bytes()
-    rec = editor.find_row("performances", 3, "Jeena", "2017-18")
+    rec = editor.find_row("performances", 2, "Jeena", "2017-18")
     with pytest.raises(editor.EditError, match="unknown team 'Nobody'"):
-        editor.edit_row("performances", 3, rec.version, {**rec.values, "team": "Nobody"}, "Jeena", "2017-18",
+        editor.edit_row("performances", 2, editor.version(rec), {**rec.values, "team": "Nobody"}, "Jeena", "2017-18",
                         db_path, report)
     with pytest.raises(editor.EditError, match="changed since this page was loaded"):
-        editor.edit_row("performances", 3, "0000", {**rec.values, "placement": "4"}, "Jeena", "2017-18",
+        editor.edit_row("performances", 2, "0000", {**rec.values, "placement": "4"}, "Jeena", "2017-18",
                         db_path, report)
-    with pytest.raises(editor.EditError, match="isn't a row for Jeena 2018-19"):
-        editor.edit_row("performances", 3, rec.version, rec.values, "Jeena", "2018-19", db_path, report)
+    with pytest.raises(editor.EditError, match="has no row with id 2 for Jeena 2018-19"):
+        editor.edit_row("performances", 2, editor.version(rec), rec.values, "Jeena", "2018-19", db_path, report)
     assert csv_path.read_bytes() == original
 
 
@@ -175,44 +211,43 @@ def test_rows_written_with_an_alias_or_a_bare_year(data):
     assert editor.same_event({"competition": "all-american awaaz", "season": "2016-17"}, "All-American Awaaz", "2016-17")
     assert not editor.same_event({"competition": "A3", "season": "2018"}, "All-American Awaaz", "2016-17")
     assert not editor.same_event({"competition": "A3", "season": "16-17"}, "All-American Awaaz", "2016-17")
-    line = next(n for n, row in enumerate((data / "results" / "performances.csv").read_text().splitlines(), start=1)
-                if row.startswith("A3,2016-17,2,"))
-    rec = editor.find_row("performances", line, "All-American Awaaz", "2016-17")
-    editor.edit_row("performances", line, rec.version, {**rec.values, "notes": "checked"},
+    row_id = int(re.search(r"^(\d+),A3,2016-17,2,", (data / "results" / "performances.csv").read_text(),
+                           re.MULTILINE).group(1))
+    rec = editor.find_row("performances", row_id, "All-American Awaaz", "2016-17")
+    editor.edit_row("performances", row_id, editor.version(rec), {**rec.values, "notes": "checked"},
                     "All-American Awaaz", "2016-17", db_path, report)
-    assert editor.find_row("performances", line, "All-American Awaaz", "2016-17").values["notes"] == "checked"
+    assert editor.find_row("performances", row_id, "All-American Awaaz", "2016-17").values["notes"] == "checked"
 
 
 def test_changing_a_team_moves_its_awards_and_links(data):
     db_path, report = data.parent / "t.db", data.parent / "report.md"
     links = data / "results" / "links.csv"
-    links.write_text(links.read_text() + "Jeena,2017-18,CWRU Dhamakapella,video,https://v.example/a,,\n")
+    link_id = add_text(links, "Jeena,2017-18,CWRU Dhamakapella,video,https://v.example/a,,")
     b.build(db_path, report)
-    link_line = len(links.read_text().splitlines())
 
-    rec = editor.find_row("performances", 2, "Jeena", "2017-18")
-    result = editor.edit_row("performances", 2, rec.version, {**rec.values, "team": "UH Dhun"},
+    rec = editor.find_row("performances", 1, "Jeena", "2017-18")
+    result = editor.edit_row("performances", 1, editor.version(rec), {**rec.values, "team": "UH Dhun"},
                              "Jeena", "2017-18", db_path, report)
-    assert result.also == ["data/results/awards.csv line 2", "data/results/awards.csv line 4",
-                           f"data/results/links.csv line {link_line}"]
+    assert result.also == ["data/results/awards.csv id 1", "data/results/awards.csv id 3",
+                           f"data/results/links.csv id {link_id}"]
     assert ("1st", "UH Dhun") in performances(db_path)
     assert [t for r, t in awards_at(db_path) if r in ("Outstanding Male Solo", "Outstanding Arrangement")] == [
         "UH Dhun", "UH Dhun"]
-    assert links.read_text().splitlines()[-1] == "Jeena,2017-18,UH Dhun,video,https://v.example/a,,"
+    assert links.read_text().splitlines()[-1] == f"{link_id},Jeena,2017-18,UH Dhun,video,https://v.example/a,,"
 
 
 def test_delete_row(data):
     db_path, report = data.parent / "t.db", data.parent / "report.md"
-    rec = editor.find_row("performances", 4, "Jeena", "2017-18")
+    rec = editor.find_row("performances", 3, "Jeena", "2017-18")
     with pytest.raises(editor.EditError, match="UMiami Tufaan has 2 awards at this event; delete those first"):
-        editor.delete_row("performances", 4, rec.version, "Jeena", "2017-18", db_path, report)
-    for line in (5, 3):         # the later one first, so the other keeps its line
-        rec = editor.find_row("awards", line, "Jeena", "2017-18")
-        assert editor.delete_row("awards", line, rec.version, "Jeena", "2017-18", db_path, report)["team"] == \
-            "UMiami Tufaan"
+        editor.delete_row("performances", 3, editor.version(rec), "Jeena", "2017-18", db_path, report)
+    for award_id in (2, 4):     # deleting one doesn't move the other
+        rec = editor.find_row("awards", award_id, "Jeena", "2017-18")
+        assert editor.delete_row("awards", award_id, editor.version(rec), "Jeena", "2017-18",
+                                 db_path, report)["team"] == "UMiami Tufaan"
     assert "UMiami Tufaan" not in {t for _, t in awards_at(db_path)}
-    rec = editor.find_row("performances", 4, "Jeena", "2017-18")
-    editor.delete_row("performances", 4, rec.version, "Jeena", "2017-18", db_path, report)
+    rec = editor.find_row("performances", 3, "Jeena", "2017-18")
+    editor.delete_row("performances", 3, editor.version(rec), "Jeena", "2017-18", db_path, report)
     assert performances(db_path) == [("1st", "CWRU Dhamakapella"), ("2nd", "TAMU Swaram")]
 
 
@@ -223,10 +258,10 @@ def videos(db_path, team, event="Jeena 2017-18"):
 
 
 def link_form(*links, start=1) -> dict[str, str]:
-    """Form boxes for links: (kind, url, notes) or (kind, url, notes, line, version)."""
+    """Form boxes for links: (kind, url, notes) or (kind, url, notes, id, version)."""
     out = {}
     for n, link in enumerate(links, start):
-        for name, value in zip(("kind", "url", "notes", "line", "version"), link):
+        for name, value in zip(("kind", "url", "notes", "id", "version"), link):
             out[f"link-{n}-{name}"] = str(value)
     return out
 
@@ -234,7 +269,7 @@ def link_form(*links, start=1) -> dict[str, str]:
 def test_add_a_team_with_its_links(data):
     db_path, report = data.parent / "t.db", data.parent / "report.md"
     links = data / "results" / "links.csv"
-    first = len(links.read_text().splitlines()) + 1
+    first = next_id(links)
     # A video in parts: no main video, every part a link.
     change = editor.add_row("performances", "Jeena", "2017-18", {
         "team": "UH Dhun", "video_url": "",
@@ -242,14 +277,14 @@ def test_add_a_team_with_its_links(data):
                     ("part", "https://youtu.be/part0000002?si=y", "Part 2"))}, db_path, report)
     assert change.links == [first, first + 1]
     assert links.read_text().splitlines()[-2:] == [
-        "Jeena,2017-18,UH Dhun,part,https://youtu.be/part0000001,Part 1,",
-        "Jeena,2017-18,UH Dhun,part,https://youtu.be/part0000002,Part 2,"]
+        f"{first},Jeena,2017-18,UH Dhun,part,https://youtu.be/part0000001,Part 1,",
+        f"{first + 1},Jeena,2017-18,UH Dhun,part,https://youtu.be/part0000002,Part 2,"]
     assert videos(db_path, "UH Dhun") == [
         ("part", "https://youtu.be/part0000001", "Part 1"), ("part", "https://youtu.be/part0000002", "Part 2")]
 
     # Undo takes the links out too.
     original = links.read_text().splitlines()[:-2]
-    assert editor.undo_row("performances", change.line, "Jeena", "2017-18", db_path, report)["links"] == 2
+    assert editor.undo_row("performances", change.id, "Jeena", "2017-18", db_path, report)["links"] == 2
     assert links.read_text().splitlines() == original
     assert videos(db_path, "UH Dhun") == []
 
@@ -290,34 +325,35 @@ def test_edit_a_teams_links(data):
         **link_form(("video", "https://youtu.be/one00000000", ""), ("video", "https://youtu.be/two00000000", ""),
                     ("video", "https://youtu.be/three000000", ""))}, db_path, report)
     one, two, three = change.links
-    rec = editor.find_row("performances", change.line, "Jeena", "2017-18")
-    version = lambda n: editor._record(links, n).version
+    rec = editor.find_row("performances", change.id, "Jeena", "2017-18")
+    version = lambda n: editor.version(ids.find(links, n))
 
     # Change the first, remove the second, keep the third, add one.
-    result = editor.edit_row("performances", change.line, rec.version, {**rec.values, **link_form(
+    result = editor.edit_row("performances", change.id, editor.version(rec), {**rec.values, **link_form(
         ("alternate", "https://youtu.be/one00000000", "From the side", one, version(one)),
         ("video", "", "", two, version(two)),
         ("video", "https://youtu.be/three000000", "", three, version(three)),
         ("alternate", "https://youtu.be/four0000000?si=z", "Alt 2"))}, "Jeena", "2017-18", db_path, report)
-    assert result.links == [f"changed line {one}", f"removed line {two}", f"added line {three}"]
+    assert result.links == [f"changed id {one}", f"removed id {two}", f"added id {three + 1}"]
     assert links.read_text().splitlines()[-3:] == [
-        "Jeena,2017-18,UH Dhun,alternate,https://youtu.be/one00000000,From the side,",
-        "Jeena,2017-18,UH Dhun,video,https://youtu.be/three000000,,",
-        "Jeena,2017-18,UH Dhun,alternate,https://youtu.be/four0000000,Alt 2,"]
+        f"{one},Jeena,2017-18,UH Dhun,alternate,https://youtu.be/one00000000,From the side,",
+        f"{three},Jeena,2017-18,UH Dhun,video,https://youtu.be/three000000,,",
+        f"{three + 1},Jeena,2017-18,UH Dhun,alternate,https://youtu.be/four0000000,Alt 2,"]
     assert [k for k, _, _ in videos(db_path, "UH Dhun")] == ["main", "alternate", "video", "alternate"]
 
     # Nothing changed; a link changed since the page was loaded; a rejected change.
-    shown = link_form(*[(r["kind"], r["url"], r["notes"], n, version(n)) for n in (one, two, three)
-                        for r in [editor._record(links, n).values]])
-    assert editor.edit_row("performances", change.line, rec.version, {**rec.values, **shown},
+    four = three + 1
+    shown = link_form(*[(r["kind"], r["url"], r["notes"], n, version(n)) for n in (one, three, four)
+                        for r in [ids.find(links, n).values]])
+    assert editor.edit_row("performances", change.id, editor.version(rec), {**rec.values, **shown},
                            "Jeena", "2017-18", db_path, report) is None
     before = links.read_bytes()
-    with pytest.raises(editor.EditError, match=f"link 1 \\(data/results/links.csv line {one}\\) changed since"):
-        editor.edit_row("performances", change.line, rec.version, {**rec.values, **link_form(
+    with pytest.raises(editor.EditError, match=f"link 1 \\(data/results/links.csv id {one}\\) changed since"):
+        editor.edit_row("performances", change.id, editor.version(rec), {**rec.values, **link_form(
             ("video", "https://youtu.be/one00000000", "", one, "0000"))}, "Jeena", "2017-18", db_path, report)
     with pytest.raises(editor.EditError, match="^link 3: this video is already listed"):
-        editor.edit_row("performances", change.line, rec.version, {**rec.values, **shown, **link_form(
-            ("alternate", "https://youtu.be/main0000000", "", three, version(three)), start=3)},
+        editor.edit_row("performances", change.id, editor.version(rec), {**rec.values, **shown, **link_form(
+            ("alternate", "https://youtu.be/main0000000", "", four, version(four)), start=3)},
             "Jeena", "2017-18", db_path, report)
     assert links.read_bytes() == before
 
@@ -329,8 +365,9 @@ def test_deleting_a_team_deletes_its_links(data):
     change = editor.add_row("performances", "Jeena", "2017-18", {
         "team": "UH Dhun", "video_url": "https://youtu.be/main0000000",
         **link_form(("alternate", "https://youtu.be/one00000000", ""))}, db_path, report)
-    rec = editor.find_row("performances", change.line, "Jeena", "2017-18")
-    assert editor.delete_row("performances", change.line, rec.version, "Jeena", "2017-18", db_path, report)["links"] == 1
+    rec = editor.find_row("performances", change.id, "Jeena", "2017-18")
+    assert editor.delete_row("performances", change.id, editor.version(rec), "Jeena", "2017-18",
+                             db_path, report)["links"] == 1
     assert links.read_text() == before
 
 
@@ -339,7 +376,7 @@ def test_pages(data):
     ds = Datasette([str(db_path)], plugins_dir=str(ROOT / "plugins"))
 
     async def run():
-        line = len((data / "results" / "performances.csv").read_text().splitlines()) + 1
+        new_id = next_id(data / "results" / "performances.csv")
         index = await ds.client.get("/-/add-results")
         assert index.status_code == 200
         assert "Events with no results" in index.text
@@ -369,7 +406,7 @@ def test_pages(data):
                                   data={**form, "team": "UH Dhun", "source": "asa-xlsx X1"})
         assert ok.status_code == 302
         after = await ds.client.get(ok.headers["location"], cookies=cookies)
-        assert "UH Dhun" in after.text and f"Undo: remove line {line}" in after.text
+        assert "UH Dhun" in after.text and f"Undo: remove data/results/performances.csv id {new_id}" in after.text
         assert 'value="asa-xlsx X1"' in after.text      # source carried over to the next row
         assert 'value="5"' in after.text
 
@@ -378,7 +415,7 @@ def test_pages(data):
         assert "UH Dhun" in {r["team"] for r in rows}
 
         undone = await ds.client.post("/-/add-results/undo", cookies=cookies, data={
-            "csrftoken": token, "event": "Jeena 2017-18", "form": "performances", "line": str(line)})
+            "csrftoken": token, "event": "Jeena 2017-18", "form": "performances", "id": str(new_id)})
         assert undone.status_code == 302
         rows = (await ds.client.get("/t/event_results.json?_shape=array&event=Jeena+2017-18")).json()
         assert "UH Dhun" not in {r["team"] for r in rows}
@@ -393,18 +430,18 @@ def test_pages(data):
         after = await ds.client.get(with_links.headers["location"], cookies=cookies)
         assert ('<a href="https://youtu.be/main0000000">video</a>, '
                 '<a href="https://youtu.be/alt00000001" title="From the side">alternate</a>') in after.text
-        assert f"Undo: remove line {line} of data/results/performances.csv and its 1 link" in after.text
-        edit_page = await ds.client.get(f"/-/add-results/edit?event=Jeena+2017-18&form=performances&line={line}",
+        assert f"Undo: remove data/results/performances.csv id {new_id} and its 1 link" in after.text
+        edit_page = await ds.client.get(f"/-/add-results/edit?event=Jeena+2017-18&form=performances&id={new_id}",
                                         cookies=cookies)
         assert 'name="link-1-url" class="ar-url" value="https://youtu.be/alt00000001"' in edit_page.text
-        assert 'name="link-1-line"' in edit_page.text and 'name="link-2-url" class="ar-url" value=""' in edit_page.text
+        assert 'name="link-1-id"' in edit_page.text and 'name="link-2-url" class="ar-url" value=""' in edit_page.text
         # A rejected link keeps what was typed.
         bad = await ds.client.post("/-/add-results/add", cookies=cookies, data={
             **form, "team": "USC Asli Baat", "link-1-kind": "alternate", "link-1-url": "https://youtu.be/x0000000000"})
         assert bad.status_code == 400 and "an alternate needs a main video" in bad.text
         assert 'value="https://youtu.be/x0000000000"' in bad.text
         undone = await ds.client.post("/-/add-results/undo", cookies=cookies, data={
-            "csrftoken": token, "event": "Jeena 2017-18", "form": "performances", "line": str(line)})
+            "csrftoken": token, "event": "Jeena 2017-18", "form": "performances", "id": str(new_id)})
         assert undone.status_code == 302
 
         lineup = await ds.client.post("/-/add-results/add", cookies=cookies,
@@ -414,13 +451,13 @@ def test_pages(data):
 
         # Editing an existing row.
         page = await ds.client.get("/-/add-results/event?name=Jeena+2017-18", cookies=cookies)
-        assert "/-/add-results/edit?event=Jeena+2017-18&amp;form=awards&amp;line=2" in page.text
-        edit_url = "/-/add-results/edit?event=Jeena+2017-18&form=performances&line=3"
+        assert "/-/add-results/edit?event=Jeena+2017-18&amp;form=awards&amp;id=1" in page.text
+        edit_url = "/-/add-results/edit?event=Jeena+2017-18&form=performances&id=2"
         edit_page = await ds.client.get(edit_url, cookies=cookies)
         assert edit_page.status_code == 200
         assert 'value="TAMU Swaram"' in edit_page.text and "Jeena,2017-18,2,TAMU Swaram" in edit_page.text
         version = re.search(r'name="version" value="(\w+)"', edit_page.text).group(1)
-        fields = {"csrftoken": token, "event": "Jeena 2017-18", "form": "performances", "line": "3",
+        fields = {"csrftoken": token, "event": "Jeena 2017-18", "form": "performances", "id": "2",
                   "version": version, "placement": "2", "team": "TAMU Swaram", "notes": "checked",
                   "source": "", "secondary_source": "asa-xlsx Jeena!C2", "action": "save"}
         saved = await ds.client.post("/-/add-results/edit", cookies=cookies, data=fields)
@@ -429,16 +466,16 @@ def test_pages(data):
         # The page it came from is out of date now.
         stale = await ds.client.post("/-/add-results/edit", cookies=cookies, data={**fields, "notes": "again"})
         assert stale.status_code == 400 and "changed since this page was loaded" in stale.text
-        award = await ds.client.get("/-/add-results/edit?event=Jeena+2017-18&form=awards&line=2", cookies=cookies)
+        award = await ds.client.get("/-/add-results/edit?event=Jeena+2017-18&form=awards&id=1", cookies=cookies)
         assert "<option selected>CWRU Dhamakapella</option>" in award.text
         assert '<label class="ar-check ar-whole-team"><input' in award.text      # Outstanding Male Solo
-        arrangement = await ds.client.get("/-/add-results/edit?event=Jeena+2017-18&form=awards&line=4",
+        arrangement = await ds.client.get("/-/add-results/edit?event=Jeena+2017-18&form=awards&id=3",
                                           cookies=cookies)
         assert '<option data-kind="team" selected>Outstanding Arrangement</option>' in arrangement.text
         assert '<label class="ar-check ar-whole-team" hidden><input' in arrangement.text
         version = re.search(r'name="version" value="(\w+)"', award.text).group(1)
         deleted = await ds.client.post("/-/add-results/edit", cookies=cookies, data={
-            "csrftoken": token, "event": "Jeena 2017-18", "form": "awards", "line": "2", "version": version,
+            "csrftoken": token, "event": "Jeena 2017-18", "form": "awards", "id": "1", "version": version,
             "action": "delete"})
         assert deleted.status_code == 302
         assert "Jeena,2017-18,Outstanding Male Solo," not in (data / "results" / "awards.csv").read_text()

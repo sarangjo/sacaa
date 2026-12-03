@@ -5,7 +5,9 @@
 PRAGMA foreign_keys = ON;
 
 -- Every column named data_ref says where a record is defined in this repo
--- ("data/results/awards.csv line 41", or "ekta <id>"): the place to edit it.
+-- ("data/results/awards.csv id 41", "data/teams.csv line 8", or "ekta <id>"): the
+-- place to edit it. The files with one fact per row (results, event designations)
+-- give each row an id; the others are pointed at by line (see sacaa/ids.py).
 -- Where a fact comes from is recorded separately, as citations of sources.
 
 -- A source of information: a video, results post, website, program, the
@@ -189,14 +191,14 @@ CREATE TABLE event_designation (
     circuit_manager_id  INTEGER NOT NULL REFERENCES circuit_manager(id),
     designation_id      INTEGER NOT NULL,
     notes               TEXT,
-    data_ref            TEXT,       -- "data/event_designations.csv line 3", or "ekta label <id>"
+    data_ref            TEXT,       -- "data/event_designations.csv id 3", or "ekta label <id>"
     UNIQUE (event_id, circuit_manager_id),
     FOREIGN KEY (designation_id, circuit_manager_id) REFERENCES designation(id, circuit_manager_id)
 );
 
 -- A team's appearance at an event.
 CREATE TABLE performance (
-    id               INTEGER PRIMARY KEY,
+    id               INTEGER PRIMARY KEY,   -- its row's id in data/results/performances.csv
     event_id         INTEGER NOT NULL REFERENCES event(id),
     team_id          INTEGER NOT NULL REFERENCES team(id),
     placement        INTEGER,                -- 1, 2, 3 ... NULL = competed, didn't place (or not known)
@@ -250,7 +252,7 @@ CREATE TABLE award_category (
 -- An award belongs to the winning team's performance at the event; the event,
 -- the team and the video are the performance's.
 CREATE TABLE award (
-    id              INTEGER PRIMARY KEY,
+    id              INTEGER PRIMARY KEY,    -- its row's id in data/results/awards.csv
     performance_id  INTEGER NOT NULL REFERENCES performance(id),
     category_id     INTEGER NOT NULL REFERENCES award_category(id),
     label           TEXT,                   -- award name as printed by this competition
@@ -265,7 +267,7 @@ CREATE TABLE award (
 -- A team's link belongs to its performance (performance_id), so a performance
 -- can have any number of videos besides its main video_url.
 CREATE TABLE link (
-    id              INTEGER PRIMARY KEY,
+    id              INTEGER PRIMARY KEY,    -- its row's id in data/results/links.csv
     event_id        INTEGER NOT NULL REFERENCES event(id),
     team_id         INTEGER REFERENCES team(id),
     performance_id  INTEGER REFERENCES performance(id),   -- set when team_id is

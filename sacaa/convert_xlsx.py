@@ -21,7 +21,8 @@ from . import build, xlsx_legacy
 DEFAULT_XLSX = build.ROOT / "ASA Competition Results.xlsx"
 # Every row cites the spreadsheet as its secondary source; primary sources ('source') start blank.
 # These are the files as first converted: awards.csv's video_url column was later moved to
-# performances.csv by hand, and every awarded team given a performances.csv row.
+# performances.csv by hand, and every awarded team given a performances.csv row. Each file
+# also starts with an id column (see sacaa/ids.py), numbering the rows from 1.
 FILES = {
     "events.csv": ["competition", "season", "date", "location", "format", "status", "video_url",
                    "notes", "source", "secondary_source"],
@@ -88,8 +89,8 @@ def convert(xlsx: Path, out: Path, force: bool = False) -> sqlite3.Connection:
     for (name, columns), data in zip(FILES.items(), (events, placements, awards, links)):
         with open(out / name, "w", newline="", encoding="utf-8") as f:
             w = csv.writer(f, lineterminator="\n")
-            w.writerow(columns)
-            w.writerows(data)
+            w.writerow(["id", *columns])
+            w.writerows([n, *row] for n, row in enumerate(data, 1))
         print(f"{name:>15}: {len(data)} rows")
     return db
 

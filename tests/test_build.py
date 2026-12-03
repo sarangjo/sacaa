@@ -12,10 +12,24 @@ from pathlib import Path
 import pytest
 
 import sacaa.build as b
+from sacaa import ids
 
 FIXTURE = Path(__file__).parent / "fixtures" / "data"
 
-HEADER_ED = "competition,season,circuit_manager,designation,notes\n"
+HEADER_ED = "id,competition,season,circuit_manager,designation,notes\n"
+
+
+def add_rows(path: Path, *rows: str) -> int:
+    """Append rows written without an id ("Jeena,2017-18,...") to a CSV, numbering them from
+    the next id. Returns the first new row's id."""
+    first = ids.next_id(ids.raw_records(path)[2])
+    path.write_text(path.read_text() + "".join(f"{n},{row}\n" for n, row in enumerate(rows, first)))
+    return first
+
+
+def designations(rows: str) -> str:
+    """event_designations.csv with these rows, numbered."""
+    return HEADER_ED + "".join(f"{n},{row}\n" for n, row in enumerate(rows.splitlines(), 1))
 
 
 @pytest.fixture
@@ -50,7 +64,7 @@ def test_results_import(data):
     assert one(db, "SELECT count(*) FROM link") == 23
     # Every award belongs to a performance listed in performances.csv.
     assert one(db, "SELECT count(*) FROM award a JOIN performance p ON p.id = a.performance_id"
-                   " WHERE p.data_ref LIKE 'data/results/performances.csv line %'") == 279
+                   " WHERE p.data_ref LIKE 'data/results/performances.csv id %'") == 279
     assert one(db, "SELECT count(*) FROM team") == 51
     assert one(db, "SELECT season FROM event WHERE name = 'Anahat 2005-06'") == "2005-06"
     # Seasons sort correctly as text, so views order by them directly.
@@ -71,9 +85,8 @@ def test_results_import(data):
 
 
 def test_designations_per_event(data):
-    (data / "event_designations.csv").write_text(
-        HEADER_ED + "Anahat,2022,ASA,Bid,bare year\nAnahat,2023-24,ASA,Bid,\n"
-                    "Jeena,2018-19,ASA,Bid,\nJeena,2018-19,ASA,Bid,\n")
+    (data / "event_designations.csv").write_text(designations(
+        "Anahat,2022,ASA,Bid,bare year\nAnahat,2023-24,ASA,Bid,\nJeena,2018-19,ASA,Bid,\nJeena,2018-19,ASA,Bid,\n"))
     db = build(data)
     assert db.execute("SELECT designation FROM event_designations WHERE event = 'Anahat 2021-22'").fetchone() == ("Bid",)
     kinds = {r[0] for r in db.execute("SELECT kind FROM import_issue WHERE kind LIKE 'designation%'")}
@@ -87,7 +100,7 @@ def test_designations_per_event(data):
     ("A3,18-19,ASA,Bid,\n", "should look like 2016-17"),
 ])
 def test_bad_designation_rows_stop_the_build(data, rows, message):
-    (data / "event_designations.csv").write_text(HEADER_ED + rows)
+    (data / "event_designations.csv").write_text(designations(rows))
     with pytest.raises(SystemExit, match=message):
         build(data)
     assert not (data.parent / "t.db.tmp").exists()          # failed builds clean up
@@ -253,7 +266,7 @@ def test_ekta_snapshot(data):
     events.write_text(events.read_text().replace('A3,2017-18,,"Chicago, IL",', 'A3,2017-18,2018-03-03,"Chicago, IL",'))
     # Results for a season only Ekta has: no events.csv row needed.
     placements = data / "results" / "performances.csv"
-    placements.write_text(placements.read_text() + "Anahat,2026-27,1,UT Hum,,,,\n")
+    add_rows(placements, "Anahat,2026-27,1,UT Hum,,,,")
     db = build(data)
     q = lambda sql: db.execute(sql).fetchall()
 
@@ -375,7 +388,7 @@ def test_report_lists_held_events_with_no_date(data):
     build(data)
     report = (data.parent / "report.md").read_text()
     section = report.split("## Events with no date", 1)[1].split("\n## ", 1)[0]
-    assert "- Anahat 2005-06 — `data/results/events.csv line 8`" in section
+    assert "- Anahat 2005-06 — `data/results/events.csv id 7`" in section
     # A cancelled event has no date to find.
     assert "All-American Awaaz 2019-20" not in section
 
@@ -400,7 +413,7 @@ def test_placeholder_values(data):
     assert ekta_ref.startswith("data/ekta/clean/teams.csv line ")
     assert ekta_msg == ("Ekta has 'NA' as Hum A Cappella's twitter, which looks like a placeholder; add "
                         "`set,org_hum,twitter,,` to data/ekta/fixes.csv to blank it, or correct it in Ekta.")
-    assert ours_ref.startswith("data/results/performances.csv line ")
+    assert ours_ref == "data/results/performances.csv id 1"
     assert ours_msg == "notes is 'n/a', which looks like a placeholder; leave it blank when there's nothing to put."
 
 
@@ -414,7 +427,7 @@ def test_whole_team_award(data):
                       " AND category = 'Outstanding Male Solo'").fetchone() == ("(whole team)", "CMU Deewane")
     # Not reported as a missing winner name.
     assert one(db, "SELECT count(*) FROM import_issue WHERE kind = 'award_missing_person'"
-                   " AND data_ref LIKE 'data/results/awards.csv line 134'") == 0
+                   " AND data_ref = 'data/results/awards.csv id 133'") == 0
 
 
 def test_a_persons_awards_for_different_teams(data):
@@ -428,8 +441,8 @@ def test_a_persons_awards_for_different_teams(data):
     awards.write_text(awards.read_text().replace(later, later.replace("Keshav Kalathoor", "Madhav Nandan")))
     assert issues(build(data)) == [(
         "info", "person_awards_several_teams",
-        ("Madhav Nandan has awards for 2 teams: CWRU Dhamakapella (Yaadein 2016-17, data/results/awards.csv line 249); "
-        "UGA Kalakaar (Jeena 2018-19, data/results/awards.csv line 6). Fine if they moved or sang with more than "
+        ("Madhav Nandan has awards for 2 teams: CWRU Dhamakapella (Yaadein 2016-17, data/results/awards.csv id 248); "
+        "UGA Kalakaar (Jeena 2018-19, data/results/awards.csv id 5). Fine if they moved or sang with more than "
         "one team; otherwise check the team on each award."))]
     # At the same event: almost certainly a mistake.
     same = "Jeena,2017-18,Outstanding Female Solo,,Elle Knowlton,UMiami Tufaan,"
@@ -437,7 +450,7 @@ def test_a_persons_awards_for_different_teams(data):
     assert issues(build(data)) == [(
         "warning", "person_awards_two_teams_one_event",
         ("Madhav Nandan has awards for different teams at Jeena 2017-18: CWRU Dhamakapella "
-        "(data/results/awards.csv line 2); UMiami Tufaan (data/results/awards.csv line 3). "
+        "(data/results/awards.csv id 1); UMiami Tufaan (data/results/awards.csv id 2). "
         "Check the team on each award, or whether these are two people with the same name."))]
 
 
@@ -560,10 +573,9 @@ def test_event_results(data):
 def test_lineups_and_videos(data):
     perfs, links = data / "results" / "performances.csv", data / "results" / "links.csv"
     # A blank placement: the team competed but didn't place.
-    perfs.write_text(perfs.read_text() + "Jeena,2017-18,,Dhun A Cappella,https://v.example/main,,,\n")
-    links.write_text(links.read_text()
-                     + "Jeena,2017-18,UH Dhun,alternate,https://v.example/alt,From the side,\n"
-                     + "Jeena,2017-18,,event page,https://example.com/jeena,,\n")
+    add_rows(perfs, "Jeena,2017-18,,Dhun A Cappella,https://v.example/main,,,")
+    add_rows(links, "Jeena,2017-18,UH Dhun,alternate,https://v.example/alt,From the side,",
+             "Jeena,2017-18,,event page,https://example.com/jeena,,")
     db = build(data)
     rows = db.execute("SELECT section, result, team, video_url, more_videos FROM event_results"
                       " WHERE event = 'Jeena 2017-18' AND section != 'award'").fetchall()
@@ -591,7 +603,7 @@ def test_lineups_and_videos(data):
     # The report counts performances listed in performances.csv, placed or not.
     assert "| Performances | 266 |" in (data.parent / "report.md").read_text()
 
-    perfs.write_text(perfs.read_text() + "Jeena,2017-18,,TAMU Swaram,,,,\n")
+    add_rows(perfs, "Jeena,2017-18,,TAMU Swaram,,,,")
     with pytest.raises(SystemExit, match="TAMU Swaram is already listed at this event"):
         build(data)
 
@@ -605,8 +617,7 @@ def test_lineups_and_videos(data):
     ("awards.csv", "Jeena,2017-18,Outstanding Male Solo,,Someone,,,,,,", "team is blank"),
 ])
 def test_awards_and_links_need_a_performance(data, file, row, message):
-    path = data / "results" / file
-    path.write_text(path.read_text() + row + "\n")
+    add_rows(data / "results" / file, row)
     with pytest.raises(SystemExit, match=message):
         build(data)
 
@@ -616,7 +627,7 @@ def test_awards_have_no_video_column(data):
     awards = data / "results" / "awards.csv"
     header, first, *rest = awards.read_text().splitlines()
     awards.write_text("\n".join([header + ",video_url", first + ",https://v.example/x", *rest]) + "\n")
-    with pytest.raises(SystemExit, match="awards.csv line 2: awards.csv has no video_url column"):
+    with pytest.raises(SystemExit, match="awards.csv id 1: awards.csv has no video_url column"):
         build(data)
 
 
@@ -707,11 +718,6 @@ def test_school_aliases(data):
         build(data)
 
 
-def add_lines(path: Path, *lines: str) -> int:
-    """Append rows to a CSV; returns the first new row's line."""
-    text = path.read_text()
-    path.write_text(text + "".join(line + "\n" for line in lines))
-    return len(text.splitlines()) + 1
 
 
 @pytest.mark.parametrize("video, error", [
@@ -721,27 +727,27 @@ def add_lines(path: Path, *lines: str) -> int:
     ("TBD", r"video_url should be a single link \(https://...\)"),
 ])
 def test_a_performance_has_one_main_video(data, video, error):
-    line = add_lines(data / "results" / "performances.csv", f'Jeena,2017-18,,UH Dhun,"{video}",,,')
-    with pytest.raises(SystemExit, match=f"performances.csv line {line}: {error}"):
+    line = add_rows(data / "results" / "performances.csv", f'Jeena,2017-18,,UH Dhun,"{video}",,,')
+    with pytest.raises(SystemExit, match=f"performances.csv id {line}: {error}"):
         build(data)
 
 
 def test_an_event_has_one_main_video(data):
     events = data / "results" / "events.csv"
     events.write_text(events.read_text().replace("watch?v=k7jCFx5c8BM,", "watch?v=k7jCFx5c8BM; https://youtu.be/b,", 1))
-    with pytest.raises(SystemExit, match="events.csv line 2: video_url holds 2 links; it takes one, the full show"):
+    with pytest.raises(SystemExit, match="events.csv id 1: video_url holds 2 links; it takes one, the full show"):
         build(data)
 
 
 def test_a_link_holds_one_url(data):
-    line = add_lines(data / "results" / "links.csv", "Jeena,2017-18,,livestream,https://a.example/1 https://a.example/2,,")
-    with pytest.raises(SystemExit, match=f"links.csv line {line}: url holds 2 links; it takes one, so give each"):
+    line = add_rows(data / "results" / "links.csv", "Jeena,2017-18,,livestream,https://a.example/1 https://a.example/2,,")
+    with pytest.raises(SystemExit, match=f"links.csv id {line}: url holds 2 links; it takes one, so give each"):
         build(data)
 
 
 def test_a_link_kind_is_one_of_the_list(data):
-    line = add_lines(data / "results" / "links.csv", "Jeena,2017-18,,highlight,https://a.example/1,,")
-    with pytest.raises(SystemExit, match=f"links.csv line {line}: kind must be one of alternate, part, video, "
+    line = add_rows(data / "results" / "links.csv", "Jeena,2017-18,,highlight,https://a.example/1,,")
+    with pytest.raises(SystemExit, match=f"links.csv id {line}: kind must be one of alternate, part, video, "
                                          "livestream, event page"):
         build(data)
 
@@ -751,26 +757,26 @@ def test_a_link_kind_is_one_of_the_list(data):
     "https://youtu.be/second00000",                          # the same link twice
 ])
 def test_a_video_is_listed_once(data, link):
-    add_lines(data / "results" / "performances.csv", "Jeena,2017-18,,UH Dhun,https://youtu.be/abcdefghijk,,,")
-    line = add_lines(data / "results" / "links.csv", "Jeena,2017-18,UH Dhun,alternate,https://youtu.be/second00000,,",
+    add_rows(data / "results" / "performances.csv", "Jeena,2017-18,,UH Dhun,https://youtu.be/abcdefghijk,,,")
+    line = add_rows(data / "results" / "links.csv", "Jeena,2017-18,UH Dhun,alternate,https://youtu.be/second00000,,",
                      f"Jeena,2017-18,UH Dhun,alternate,{link},,") + 1
-    with pytest.raises(SystemExit, match=f"links.csv line {line}: this video is already listed for UH Dhun at "
+    with pytest.raises(SystemExit, match=f"links.csv id {line}: this video is already listed for UH Dhun at "
                                          "this event"):
         build(data)
 
 
 def test_a_video_on_the_event_is_listed_once(data):
-    line = add_lines(data / "results" / "links.csv", "Jeena,2017-18,,livestream,https://youtu.be/k7jCFx5c8BM,,")
-    with pytest.raises(SystemExit, match=rf"links.csv line {line}: this video is already listed for this event "
-                                         r"\(the video_url in data/results/events.csv line 2\)"):
+    line = add_rows(data / "results" / "links.csv", "Jeena,2017-18,,livestream,https://youtu.be/k7jCFx5c8BM,,")
+    with pytest.raises(SystemExit, match=rf"links.csv id {line}: this video is already listed for this event "
+                                         r"\(the video_url in data/results/events.csv id 1\)"):
         build(data)
 
 
 def test_an_alternate_needs_a_main_video(data):
-    add_lines(data / "results" / "performances.csv", "Jeena,2017-18,,UH Dhun,,,,")
+    add_rows(data / "results" / "performances.csv", "Jeena,2017-18,,UH Dhun,,,,")
     links = data / "results" / "links.csv"
-    line = add_lines(links, "Jeena,2017-18,UH Dhun,alternate,https://youtu.be/second00000,,")
-    with pytest.raises(SystemExit, match=f"links.csv line {line}: an alternate needs a main video, and UH Dhun at "
+    line = add_rows(links, "Jeena,2017-18,UH Dhun,alternate,https://youtu.be/second00000,,")
+    with pytest.raises(SystemExit, match=f"links.csv id {line}: an alternate needs a main video, and UH Dhun at "
                                          "this event has none"):
         build(data)
     # A plain video doesn't.
@@ -780,12 +786,12 @@ def test_an_alternate_needs_a_main_video(data):
 
 def test_a_video_in_parts_has_no_main_video(data):
     perfs = data / "results" / "performances.csv"
-    perf = add_lines(perfs, "Jeena,2017-18,,UH Dhun,https://youtu.be/main0000000,,,")
-    line = add_lines(data / "results" / "links.csv", "Jeena,2017-18,UH Dhun,part,https://youtu.be/part0000001,Part 1,",
+    perf = add_rows(perfs, "Jeena,2017-18,,UH Dhun,https://youtu.be/main0000000,,,")
+    line = add_rows(data / "results" / "links.csv", "Jeena,2017-18,UH Dhun,part,https://youtu.be/part0000001,Part 1,",
                      "Jeena,2017-18,UH Dhun,part,https://youtu.be/part0000002,Part 2,")
-    with pytest.raises(SystemExit, match=rf"links.csv line {line}: a video in parts has no main video, but UH Dhun "
+    with pytest.raises(SystemExit, match=rf"links.csv id {line}: a video in parts has no main video, but UH Dhun "
                                          rf"at this event has one \(the video_url in data/results/performances.csv "
-                                         rf"line {perf}\); list every part here"):
+                                         rf"id {perf}\); list every part here"):
         build(data)
     perfs.write_text(perfs.read_text().replace("UH Dhun,https://youtu.be/main0000000,", "UH Dhun,,"))
     db = build(data)
