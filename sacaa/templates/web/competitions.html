@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% set section = "competitions" %}
+{% block title %}Competitions{% endblock %}
+{% block content %}
+<h1>Competitions</h1>
+<p class="muted">{{ competitions|length }} competitions. Click a heading to sort.</p>
+<input class="filter" type="search" placeholder="Filter by name, school, circuit…" data-rows="#competitions tbody tr" autofocus>
+<table class="list" id="competitions">
+  <thead><tr>
+    <th data-sort="text">Competition</th><th data-sort="text" class="wide">Location</th><th data-sort="text" class="wide">Circuits</th>
+    <th data-sort="num" class="num">Events</th><th data-sort="num" class="num wide">With results</th><th data-sort="text" class="wide">Seasons</th>
+  </tr></thead>
+  <tbody>
+  {% for c in competitions %}
+  <tr{% if c.type == "championship" %} class="champ"{% endif %}>
+    <td data-value="{{ c.name }}"><div class="who">{{ m.logo(c.name, None, 36) }}<div><a href="{{ comp_url(c.id) }}">{{ c.name }}</a>
+      {% if c.type == "championship" %} <span class="chip champ">Championship</span>{% endif %}
+      {% if c.host or c.school_name %}<div class="muted small">{{ c.host or c.school_name }}</div>{% endif %}</div></div></td>
+    <td class="wide">{{ place(c.city, c.state) }}</td>
+    <td class="wide">{{ c.circuits or "" }}</td>
+    <td class="num">{{ c.events }}</td>
+    <td class="num wide">{{ c.events_with_results }}</td>
+    <td class="wide small">{% if c.first_season %}{{ c.first_season }}{% if c.last_season != c.first_season %} to {{ c.last_season }}{% endif %}{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}
+{% block scripts %}{{ m.table_script() }}{% endblock %}

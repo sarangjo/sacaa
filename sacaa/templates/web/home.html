@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}Home{% endblock %}
+{% block content %}
+<h1>South Asian Competitive Arts Archive</h1>
+<p class="muted" style="max-width: 46em">Results, awards and history of South Asian collegiate arts competitions: who
+competed where, who placed, who won what, with videos and sources wherever they're known. A work in progress.</p>
+<div class="stats">
+  <a class="stat" href="{{ path('/teams') }}"><b>{{ counts.teams }}</b>teams</a>
+  <a class="stat" href="{{ path('/competitions') }}"><b>{{ counts.competitions }}</b>competitions</a>
+  <div class="stat"><b>{{ counts.events }}</b>events</div>
+  <div class="stat"><b>{{ counts.performances }}</b>performances</div>
+  <div class="stat"><b>{{ counts.awards }}</b>awards</div>
+</div>
+<div class="grid2">
+  <div>
+    <h2>Latest results</h2>
+    <table class="list">
+      <thead><tr><th>Event</th><th>Winner</th></tr></thead>
+      <tbody>
+      {% for e in latest %}
+      <tr{% if e.type == "championship" %} class="champ"{% endif %}>
+        <td><a href="{{ event_url(e.comp_id, e.season) }}">{{ e.competition }} {{ e.season }}</a>
+          {% if e.date %}<div class="muted small">{{ e.date|nice_date }}</div>{% endif %}</td>
+        <td>{% if e.winner %}{{ m.medal(1) }} <a href="{{ team_url(e.winner_id) }}">{{ e.winner }}</a>{% else %}<span class="muted">–</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div>
+    <h2>Explore</h2>
+    <p><a href="{{ path('/teams') }}">Every team</a>, with its history at every competition.</p>
+    <p><a href="{{ path('/competitions') }}">Every competition</a>, with each year's results.</p>
+    <p><a href="{{ path('/map') }}">The map</a> of teams and competitions.</p>
+    <p><a href="{{ data_url }}">The data explorer</a>, to query every table yourself.</p>
+  </div>
+</div>
+{% endblock %}

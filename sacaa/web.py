@@ -1,0 +1,519 @@
+"""The archive's own pages, for readers: teams, competitions, each event, directories and a map.
+
+Served by Datasette next to its tables (plugins/sacaa_web.py loads it), at
+
+    /                                   home
+    /teams, /teams/<team>               every team; one team's details and history
+    /competitions, /competitions/<c>    every competition; one competition's events
+    /competitions/<c>/<season>          one event: placings, the other teams, awards
+    /map                                teams and competitions on a map
+
+Display only: it reads the database and writes nothing, so it's safe on the public site.
+Pages are rendered with this module's own templates (sacaa/templates/web/), not Datasette's.
+Sources are footnotes, numbered on each page in order of first use: [1], [2], ...
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import re
+import unicodedata
+import urllib.parse
+from collections import defaultdict
+from pathlib import Path
+
+from datasette import hookimpl
+from datasette.utils.asgi import Response
+from jinja2 import Environment, FileSystemLoader, select_autoescape
+
+TEMPLATES = Path(__file__).parent / "templates" / "web"
+DATABASE = "sacaa"
+
+env = Environment(loader=FileSystemLoader(TEMPLATES), autoescape=select_autoescape(["html"]),
+                  trim_blocks=True, lstrip_blocks=True)
+
+
+# ---------------------------------------------------------------- formatting
+
+
+def slugify(name: str) -> str:
+    s = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", "-", s).strip("-") or "x"
+
+
+def nice_date(value: str | None) -> str:
+    """2017-11-11 -> Nov 11, 2017; 2017-11 -> Nov 2017; anything else as it is."""
+    if not value:
+        return ""
+    for fmt, out in (("%Y-%m-%d", "%b %-d, %Y"), ("%Y-%m", "%b %Y")):
+        try:
+            return dt.datetime.strptime(value, fmt).strftime(out)
+        except ValueError:
+            pass
+    return value
+
+
+def web_url(value: str | None) -> str | None:
+    """A website as Ekta has it (ucbindus.com) as a link."""
+    if not value:
+        return None
+    return value if re.match(r"https?://", value) else "https://" + value
+
+
+# "Nothing" as some Ekta profiles say it (the same words the build reports as placeholder_value).
+PLACEHOLDERS = {"", "na", "n/a", "n.a.", "none", "null", "nil", "-", "--", "—", "tbd", "tba", "?", "??", "unknown", "x"}
+
+SOCIAL = {   # column: (label, link for a bare handle)
+    "instagram": ("Instagram", "https://www.instagram.com/{}"),
+    "tiktok": ("TikTok", "https://www.tiktok.com/@{}"),
+    "facebook": ("Facebook", "https://www.facebook.com/{}"),
+    "twitter": ("X / Twitter", "https://x.com/{}"),
+    "snapchat": ("Snapchat", "https://www.snapchat.com/add/{}"),
+    "youtube": ("YouTube", "https://www.youtube.com/{}"),
+    "spotify": ("Spotify", "https://open.spotify.com/artist/{}"),
+    "apple_music": ("Apple Music", None),
+    "soundcloud": ("SoundCloud", "https://soundcloud.com/{}"),
+    "amazon_music": ("Amazon Music", None),
+}
+
+
+def profile_links(row) -> list[dict]:
+    """The website, email and social and music profiles in a team or competition row."""
+    links = []
+    if (row["website"] or "").strip().lower() not in PLACEHOLDERS:
+        links.append({"label": "Website", "url": web_url(row["website"].strip())})
+    for column, (label, pattern) in SOCIAL.items():
+        value = (row.get(column) or "").strip()
+        if value.lower() in PLACEHOLDERS:
+            continue
+        # A link (instagram.com/x, www...) or a bare handle; handles can have dots (bu.suno), not slashes.
+        if re.match(r"https?://|www\.", value) or "/" in value:
+            url = web_url(value)
+        elif pattern:
+            url = pattern.format(urllib.parse.quote(value.lstrip("@")))
+        else:
+            continue
+        links.append({"label": label, "url": url})
+    if (row["email"] or "").strip().lower() not in PLACEHOLDERS:
+        links.append({"label": row["email"], "url": "mailto:" + row["email"]})
+    return links
+
+
+YOUTUBE = re.compile(r"(youtu\.be/|youtube\.com/)")
+TIMESTAMP = re.compile(r"^(?:(\d+):)?(\d{1,2}):(\d{2})$")
+
+
+def at_time(url: str | None, locator: str | None) -> str | None:
+    """A YouTube link that starts at the locator's timestamp (1:02:15), when there is one."""
+    m = TIMESTAMP.match(locator or "")
+    if not url or not m or not YOUTUBE.search(url):
+        return url
+    seconds = int(m.group(1) or 0) * 3600 + int(m.group(2)) * 60 + int(m.group(3))
+    return f"{url}{'&' if '?' in url else '?'}t={seconds}"
+
+
+def short_url(url: str | None) -> str | None:
+    """https://www.facebook.com/events/123/?x=1 -> facebook.com/events/123"""
+    if not url:
+        return None
+    parts = urllib.parse.urlsplit(url)
+    host = parts.netloc.removeprefix("www.")
+    return (host + parts.path.rstrip("/")) or url
+
+
+def place(*parts) -> str:
+    """City, state, with an all-capitals city (as some Ekta teams have it) in title case."""
+    return ", ".join(p.title() if p.isupper() and len(p) > 2 else p for p in parts if p)
+
+
+def ordinal(n: int) -> str:
+    return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+
+
+env.filters.update(nice_date=nice_date, ordinal=ordinal)
+env.globals.update(place=place)
+
+
+# ---------------------------------------------------------------- footnotes
+
+
+class Notes:
+    """The sources cited on one page, numbered in order of first use. A primary source cited at
+    two timestamps is two notes; a compilation (the ASA spreadsheet) is one note however many
+    of its cells are cited."""
+
+    def __init__(self):
+        self.items: list[dict] = []
+        self._numbers: dict[tuple, int] = {}
+
+    def cite(self, citations: list[dict]) -> list[int]:
+        numbers = []
+        for c in citations:
+            locator = c["locator"] if c["role"] == "primary" else None
+            key = (c["source_id"], locator)
+            if key not in self._numbers:
+                self.items.append({
+                    "n": len(self.items) + 1, "role": c["role"], "locator": locator,
+                    "title": c["title"] or short_url(c["url"]) or c["key"], "url": at_time(c["url"], locator),
+                    "type": c["type"], "author": c["author"], "published": c["published"]})
+                self._numbers[key] = len(self.items)
+            if self._numbers[key] not in numbers:
+                numbers.append(self._numbers[key])
+        return numbers
+
+
+# ---------------------------------------------------------------- queries
+
+
+class Site:
+    """One request's view of the database, with the slugs that make up page addresses."""
+
+    def __init__(self, datasette):
+        self.datasette = datasette
+        self.db = datasette.databases.get(DATABASE) or datasette.get_database()
+
+    async def rows(self, sql: str, params=()) -> list[dict]:
+        return [dict(r) for r in (await self.db.execute(sql, params)).rows]
+
+    async def load_slugs(self):
+        self.team_slug = _unique_slugs(await self.rows(
+            "SELECT t.id, t.name, c.slug AS extra FROM team t JOIN circuit c ON c.id = t.circuit_id ORDER BY t.id"))
+        self.comp_slug = _unique_slugs(await self.rows(
+            "SELECT id, name, type AS extra FROM competition ORDER BY id"))
+        self.team_by_slug = {s: i for i, s in self.team_slug.items()}
+        self.comp_by_slug = {s: i for i, s in self.comp_slug.items()}
+
+    # page addresses
+    def path(self, p: str) -> str:
+        return self.datasette.urls.path(p)
+
+    def team_url(self, team_id: int) -> str:
+        return self.path(f"/teams/{self.team_slug[team_id]}")
+
+    def comp_url(self, comp_id: int) -> str:
+        return self.path(f"/competitions/{self.comp_slug[comp_id]}")
+
+    def event_url(self, comp_id: int, season: str) -> str:
+        return self.path(f"/competitions/{self.comp_slug[comp_id]}/{season}")
+
+    async def citations(self, entity: str, ids) -> dict[int, list[dict]]:
+        """Each record's citations, primary sources first."""
+        ids = list(dict.fromkeys(ids))
+        out = defaultdict(list)
+        for chunk in (ids[i:i + 500] for i in range(0, len(ids), 500)):
+            for c in await self.rows(
+                    "SELECT ci.entity_id, ci.role, ci.locator, s.id AS source_id, s.key, s.type, s.title,"
+                    " s.url, s.author, s.published FROM citation ci JOIN source s ON s.id = ci.source_id"
+                    f" WHERE ci.entity = ? AND ci.entity_id IN ({', '.join('?' * len(chunk))})"
+                    " ORDER BY ci.role, ci.id", [entity, *chunk]):
+                out[c["entity_id"]].append(c)
+        return out
+
+    async def videos(self, performance_ids) -> dict[int, list[dict]]:
+        """Each performance's videos: the main one, then alternates and parts, labelled."""
+        ids = list(performance_ids)
+        out = defaultdict(list)
+        if not ids:
+            return out
+        for v in await self.rows(
+                "SELECT performance_id, kind, url, notes FROM performance_videos"
+                f" WHERE performance_id IN ({', '.join('?' * len(ids))}) ORDER BY performance_id, link_order", ids):
+            out[v["performance_id"]].append({"url": v["url"], "label": _video_label(v), "notes": v["notes"]})
+        return out
+
+    async def awards(self, where: str, params) -> list[dict]:
+        return await self.rows(
+            "SELECT a.id, a.performance_id, ac.name AS category, ac.kind, nullif(a.label, ac.name) AS as_printed,"
+            " a.whole_team, a.song_title, a.notes, p.team_id, t.name AS team, t.logo,"
+            " (SELECT group_concat(pe.name, ', ') FROM award_person ap JOIN person pe ON pe.id = ap.person_id"
+            "   WHERE ap.award_id = a.id) AS people"
+            " FROM award a JOIN award_category ac ON ac.id = a.category_id"
+            " JOIN performance p ON p.id = a.performance_id JOIN team t ON t.id = p.team_id"
+            f" WHERE {where} ORDER BY ac.id, a.id", params)
+
+
+def _unique_slugs(rows) -> dict[int, str]:
+    """name -> slug; a clash gets the circuit (or type), then the id, added."""
+    slugs, taken = {}, set()
+    for r in rows:
+        for candidate in (slugify(r["name"]), f"{slugify(r['name'])}-{slugify(r['extra'] or '')}",
+                          f"{slugify(r['name'])}-{r['id']}"):
+            if candidate not in taken:
+                break
+        slugs[r["id"]] = candidate
+        taken.add(candidate)
+    return slugs
+
+
+def _video_label(v) -> str:
+    if v["kind"] == "main":
+        return "Video"
+    if v["kind"] == "part":
+        return v["notes"] or "Part"
+    return v["kind"].capitalize()
+
+
+def _people(award) -> str:
+    return "Whole team" if award["whole_team"] else (award["people"] or "")
+
+
+# ---------------------------------------------------------------- pages
+
+
+async def _render(site: Site, template: str, context: dict, status: int = 200) -> Response:
+    html = env.get_template(template).render(
+        path=site.path, team_url=site.team_url, comp_url=site.comp_url, event_url=site.event_url,
+        data_url=site.path(f"/{site.db.name}"), **context)
+    return Response.html(html, status=status)
+
+
+async def _site(datasette) -> Site:
+    site = Site(datasette)
+    await site.load_slugs()
+    return site
+
+
+async def _not_found(site: Site, what: str) -> Response:
+    return await _render(site, "not_found.html", {"what": what}, status=404)
+
+
+async def home(request, datasette):
+    site = await _site(datasette)
+    counts = (await site.rows(
+        "SELECT (SELECT count(*) FROM team) AS teams, (SELECT count(*) FROM competition) AS competitions,"
+        " (SELECT count(*) FROM event WHERE status = 'held') AS events,"
+        " (SELECT count(*) FROM performance) AS performances, (SELECT count(*) FROM award) AS awards"))[0]
+    latest = await site.rows(
+        "SELECT e.season, e.date, c.id AS comp_id, c.name AS competition, c.type,"
+        " (SELECT t.id FROM performance p JOIN team t ON t.id = p.team_id"
+        "   WHERE p.event_id = e.id AND p.placement = 1 ORDER BY t.name LIMIT 1) AS winner_id,"
+        " (SELECT t.name FROM performance p JOIN team t ON t.id = p.team_id"
+        "   WHERE p.event_id = e.id AND p.placement = 1 ORDER BY t.name LIMIT 1) AS winner"
+        " FROM event e JOIN competition c ON c.id = e.competition_id"
+        " WHERE e.status = 'held' AND EXISTS (SELECT 1 FROM performance p WHERE p.event_id = e.id)"
+        " ORDER BY e.season DESC, c.type = 'championship' DESC, e.date DESC LIMIT 8")
+    return await _render(site, "home.html", {"counts": counts, "latest": latest})
+
+
+TEAM_SUMMARY = """
+SELECT ts.*, t.name, t.logo, t.city, t.state, s.short_name AS school, s.name AS school_name,
+       ci.name AS circuit
+FROM team_summary ts JOIN team t ON t.id = ts.team_id
+LEFT JOIN school s ON s.id = t.school_id JOIN circuit ci ON ci.id = t.circuit_id
+"""
+
+
+async def teams(request, datasette):
+    site = await _site(datasette)
+    rows = await site.rows(TEAM_SUMMARY + " ORDER BY t.name COLLATE NOCASE")
+    return await _render(site, "teams.html", {"teams": rows})
+
+
+async def team(request, datasette):
+    site = await _site(datasette)
+    team_id = site.team_by_slug.get(request.url_vars["slug"])
+    if team_id is None:
+        return await _not_found(site, "team")
+    t = (await site.rows(
+        "SELECT t.*, s.short_name AS school, s.name AS school_name, s.city AS school_city,"
+        " s.state AS school_state, ci.name AS circuit FROM team t LEFT JOIN school s ON s.id = t.school_id"
+        " JOIN circuit ci ON ci.id = t.circuit_id WHERE t.id = ?", [team_id]))[0]
+    summary = (await site.rows(TEAM_SUMMARY + " WHERE t.id = ?", [team_id]))[0]
+    performances = await site.rows(
+        "SELECT p.id, p.placement, p.placement_label, p.notes, e.id AS event_id, e.season, e.date,"
+        " c.id AS comp_id, c.name AS competition, c.type FROM performance p"
+        " JOIN event e ON e.id = p.event_id JOIN competition c ON c.id = e.competition_id"
+        " WHERE p.team_id = ? ORDER BY e.season DESC, c.type = 'championship' DESC, e.date DESC, c.name",
+        [team_id])
+    awards = await site.awards("p.team_id = ?", [team_id])
+    perf_ids = [p["id"] for p in performances]
+    perf_cites = await site.citations("performance", perf_ids)
+    award_cites = await site.citations("award", [a["id"] for a in awards])
+    videos = await site.videos(perf_ids)
+    by_perf = defaultdict(list)
+    for a in awards:
+        by_perf[a["performance_id"]].append(a)
+
+    notes = Notes()
+    seasons = []
+    for p in performances:
+        p["videos"] = videos[p["id"]]
+        p["cites"] = notes.cite(perf_cites[p["id"]])
+        p["awards"] = by_perf[p["id"]]
+        for a in p["awards"]:
+            a["winners"] = _people(a)
+            a["cites"] = notes.cite(award_cites[a["id"]])
+        if not seasons or seasons[-1]["season"] != p["season"]:
+            seasons.append({"season": p["season"], "rows": []})
+        seasons[-1]["rows"].append(p)
+    return await _render(site, "team.html", {
+        "t": t, "summary": summary, "seasons": seasons, "links": profile_links(t),
+        "award_count": len(awards), "notes": notes.items})
+
+
+COMPETITIONS = """
+SELECT c.id, c.name, c.type, c.host, s.short_name AS school, s.name AS school_name, s.city, s.state,
+       (SELECT group_concat(ci.name, ', ') FROM competition_circuit cc JOIN circuit ci ON ci.id = cc.circuit_id
+         WHERE cc.competition_id = c.id) AS circuits,
+       (SELECT count(*) FROM event e WHERE e.competition_id = c.id AND e.status = 'held') AS events,
+       (SELECT count(*) FROM event e WHERE e.competition_id = c.id
+         AND EXISTS (SELECT 1 FROM performance p WHERE p.event_id = e.id)) AS events_with_results,
+       (SELECT min(season) FROM event e WHERE e.competition_id = c.id) AS first_season,
+       (SELECT max(season) FROM event e WHERE e.competition_id = c.id) AS last_season
+FROM competition c LEFT JOIN school s ON s.id = c.school_id
+"""
+
+
+async def competitions(request, datasette):
+    site = await _site(datasette)
+    rows = await site.rows(COMPETITIONS + " ORDER BY c.type = 'championship' DESC, c.name COLLATE NOCASE")
+    return await _render(site, "competitions.html", {"competitions": rows})
+
+
+async def _podiums(site: Site, event_ids) -> dict[int, list[dict]]:
+    """Each event's placed teams, in order."""
+    ids = list(event_ids)
+    out = defaultdict(list)
+    if ids:
+        for r in await site.rows(
+                "SELECT p.event_id, p.placement, p.placement_label, t.id AS team_id, t.name AS team, t.logo"
+                " FROM performance p JOIN team t ON t.id = p.team_id"
+                f" WHERE p.placement IS NOT NULL AND p.event_id IN ({', '.join('?' * len(ids))})"
+                " ORDER BY p.placement, t.name", ids):
+            out[r["event_id"]].append(r)
+    return out
+
+
+async def _designations(site: Site, event_ids) -> dict[int, list[str]]:
+    ids = list(event_ids)
+    out = defaultdict(list)
+    if ids:
+        for r in await site.rows(
+                "SELECT ed.event_id, d.name FROM event_designation ed JOIN designation d ON d.id = ed.designation_id"
+                f" WHERE ed.event_id IN ({', '.join('?' * len(ids))}) ORDER BY d.name", ids):
+            out[r["event_id"]].append(r["name"])
+    return out
+
+
+async def competition(request, datasette):
+    site = await _site(datasette)
+    comp_id = site.comp_by_slug.get(request.url_vars["slug"])
+    if comp_id is None:
+        return await _not_found(site, "competition")
+    c = (await site.rows(
+        "SELECT c.*, s.short_name AS school, s.name AS school_name, s.city AS school_city, s.state AS school_state,"
+        " (SELECT group_concat(ci.name, ', ') FROM competition_circuit cc JOIN circuit ci ON ci.id = cc.circuit_id"
+        "   WHERE cc.competition_id = c.id) AS circuits"
+        " FROM competition c LEFT JOIN school s ON s.id = c.school_id WHERE c.id = ?", [comp_id]))[0]
+    events = await site.rows(
+        "SELECT e.*, (SELECT count(*) FROM performance p WHERE p.event_id = e.id) AS teams,"
+        " (SELECT count(*) FROM award a JOIN performance p ON p.id = a.performance_id"
+        "   WHERE p.event_id = e.id) AS awards"
+        " FROM event e WHERE e.competition_id = ? ORDER BY e.season DESC", [comp_id])
+    ids = [e["id"] for e in events]
+    podiums = await _podiums(site, ids)
+    designations = await _designations(site, ids)
+    cites = await site.citations("event", ids)
+    notes = Notes()
+    for e in events:
+        e["podium"] = podiums[e["id"]]
+        e["by_place"] = {n: [p for p in e["podium"] if p["placement"] == n] for n in (1, 2, 3)}
+        e["designations"] = designations[e["id"]]
+        e["cites"] = notes.cite(cites[e["id"]])
+    # A championship: its champions, and each team's titles.
+    titles = []
+    if c["type"] == "championship":
+        count = defaultdict(lambda: {"1": 0, "2": 0, "3": 0})
+        names = {}
+        for e in events:
+            for p in e["podium"]:
+                if p["placement"] <= 3:
+                    count[p["team_id"]][str(p["placement"])] += 1
+                    names[p["team_id"]] = p
+        titles = sorted(({"team_id": tid, "team": names[tid]["team"], "logo": names[tid]["logo"], **n}
+                         for tid, n in count.items()),
+                        key=lambda r: (-r["1"], -r["2"], -r["3"], r["team"]))
+    return await _render(site, "competition.html", {
+        "c": c, "events": events, "links": profile_links(c), "titles": titles, "notes": notes.items})
+
+
+async def event(request, datasette):
+    site = await _site(datasette)
+    comp_id = site.comp_by_slug.get(request.url_vars["slug"])
+    rows = await site.rows(
+        "SELECT e.*, c.name AS competition, c.type, c.id AS comp_id FROM event e"
+        " JOIN competition c ON c.id = e.competition_id WHERE e.competition_id = ? AND e.season = ?",
+        [comp_id, request.url_vars["season"]]) if comp_id is not None else []
+    if not rows:
+        return await _not_found(site, "event")
+    e = rows[0]
+    seasons = [r["season"] for r in await site.rows(
+        "SELECT season FROM event WHERE competition_id = ? ORDER BY season", [comp_id])]
+    i = seasons.index(e["season"])
+    nav = {"prev": seasons[i - 1] if i > 0 else None, "next": seasons[i + 1] if i + 1 < len(seasons) else None}
+
+    performances = await site.rows(
+        "SELECT p.id, p.placement, p.placement_label, p.notes, t.id AS team_id, t.name AS team, t.logo,"
+        " s.short_name AS school FROM performance p JOIN team t ON t.id = p.team_id"
+        " LEFT JOIN school s ON s.id = t.school_id WHERE p.event_id = ?"
+        " ORDER BY p.placement IS NULL, p.placement, t.name COLLATE NOCASE", [e["id"]])
+    awards = await site.awards("p.event_id = ?", [e["id"]])
+    event_links = await site.rows(
+        "SELECT id, kind, url, notes FROM link WHERE event_id = ? AND team_id IS NULL ORDER BY id", [e["id"]])
+    perf_ids = [p["id"] for p in performances]
+    videos = await site.videos(perf_ids)
+    notes = Notes()
+    e["cites"] = notes.cite((await site.citations("event", [e["id"]]))[e["id"]])
+    link_cites = await site.citations("link", [lk["id"] for lk in event_links])
+    for lk in event_links:
+        lk["cites"] = notes.cite(link_cites[lk["id"]])
+    perf_cites = await site.citations("performance", perf_ids)
+    for p in performances:
+        p["videos"] = videos[p["id"]]
+        p["cites"] = notes.cite(perf_cites[p["id"]])
+    award_cites = await site.citations("award", [a["id"] for a in awards])
+    for a in awards:
+        a["winners"] = _people(a)
+        a["videos"] = videos[a["performance_id"]]
+        a["cites"] = notes.cite(award_cites[a["id"]])
+    return await _render(site, "event.html", {
+        "e": e, "nav": nav, "designations": (await _designations(site, [e["id"]]))[e["id"]],
+        "placed": [p for p in performances if p["placement"] is not None],
+        "competed": [p for p in performances if p["placement"] is None],
+        "awards": awards, "event_links": event_links, "notes": notes.items})
+
+
+async def map_page(request, datasette):
+    site = await _site(datasette)
+    points = []
+    for r in await site.rows("SELECT * FROM map"):
+        url = site.team_url(r["team_id"]) if r["team_id"] else site.comp_url(r["competition_id"])
+        points.append({"kind": r["kind"], "name": r["name"], "school": r["school_name"] or r["school"],
+                       "place": place(r["city"], r["state"]),
+                       "events": r["events_recorded"], "lat": r["latitude"], "lng": r["longitude"], "url": url})
+    static = site.datasette.urls.static_plugins
+    unmapped = await site.rows(
+        "SELECT c.id, c.name FROM competition c LEFT JOIN school s ON s.id = c.school_id"
+        " WHERE s.latitude IS NULL OR s.longitude IS NULL ORDER BY c.name")
+    return await _render(site, "map.html", {
+        "kinds": {p["kind"] for p in points}, "unmapped": unmapped,
+        # </script> can't end the block early: json.dumps escapes "/" as needed below.
+        "points": json.dumps(points).replace("</", "<\\/"),
+        "leaflet_js": static("datasette-leaflet", "leaflet-v1.9.4.min.js"),
+        "leaflet_css": static("datasette-leaflet", "leaflet-v1.9.4.css"),
+        "cluster_js": static("datasette-cluster-map", "leaflet.markercluster.min.js"),
+        "cluster_css": static("datasette-cluster-map", "leaflet.markercluster.css")})
+
+
+@hookimpl
+def register_routes():
+    return [
+        (r"^/$", home),
+        (r"^/teams/?$", teams),
+        (r"^/teams/(?P<slug>[^/]+)/?$", team),
+        (r"^/competitions/?$", competitions),
+        (r"^/competitions/(?P<slug>[^/]+)/?$", competition),
+        (r"^/competitions/(?P<slug>[^/]+)/(?P<season>[^/]+)/?$", event),
+        (r"^/map/?$", map_page),
+    ]

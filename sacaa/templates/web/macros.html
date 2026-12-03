@@ -1,0 +1,79 @@
+{# A team's logo, or its initials when it has none (or the image doesn't load). #}
+{% macro logo(name, url, size=40) -%}
+<span class="logo" style="width: {{ size }}px; height: {{ size }}px; font-size: {{ (size / 2.6)|round|int }}px">
+  {%- set initials = name.split()|map("first")|select("upper")|list -%}
+  {{ (initials[:2]|join) or name[:2] }}
+  {%- if url %}<img src="{{ url }}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">{% endif -%}
+</span>
+{%- endmacro %}
+
+{# 1st / 2nd / 3rd as a medal; other places plain; no place: "Competed". #}
+{% macro medal(placement, label) -%}
+{% if placement %}<span class="medal{% if placement <= 3 %} p{{ placement }}{% endif %}">{{ label or placement|ordinal }}</span>
+{%- else %}<span class="medal none">Competed</span>{% endif %}
+{%- endmacro %}
+
+{# Footnote numbers: [1][3] #}
+{% macro cites(numbers) -%}
+{% if numbers %}<sup class="cite">{% for n in numbers %}<a href="#note-{{ n }}">[{{ n }}]</a>{% endfor %}</sup>{% endif %}
+{%- endmacro %}
+
+{% macro videos(list) -%}
+<span class="videos">{% for v in list %}{% if not loop.first %} · {% endif %}<a href="{{ v.url }}" target="_blank" rel="noopener"{% if v.notes %} title="{{ v.notes }}"{% endif %}>{{ v.label }}</a>{% endfor %}</span>
+{%- endmacro %}
+
+{% macro award_line(a, team_link=False) -%}
+<div class="award">
+  <span class="cat">{{ a.category }}</span>
+  {%- if a.as_printed %} <span class="muted small">(“{{ a.as_printed }}”)</span>{% endif %}
+  {%- if a.winners %} · {{ a.winners }}{% endif %}
+  {%- if team_link %} · <a href="{{ team_url(a.team_id) }}">{{ a.team }}</a>{% endif %}
+  {%- if a.song_title %} · <i>{{ a.song_title }}</i>{% endif %}
+  {{- cites(a.cites) }}
+</div>
+{%- endmacro %}
+
+{% macro links_row(links) -%}
+{% if links %}<div class="chips">{% for l in links %}<a class="chip" href="{{ l.url }}" target="_blank" rel="noopener">{{ l.label }}</a>{% endfor %}</div>{% endif %}
+{%- endmacro %}
+
+{% macro footnotes(notes) -%}
+{% if notes %}
+<h2>Sources</h2>
+<ol class="notes">
+  {% for n in notes %}
+  <li id="note-{{ n.n }}">
+    {% if n.url %}<a href="{{ n.url }}" target="_blank" rel="noopener">{{ n.title }}</a>{% else %}{{ n.title }}{% endif %}
+    {%- if n.locator %}, at {{ n.locator }}{% endif %}
+    {%- if n.type %} · {{ n.type }}{% endif %}
+    {%- if n.author %} · {{ n.author }}{% endif %}
+    {%- if n.published %} · {{ n.published }}{% endif %}
+    {%- if n.role == "secondary" %} <span class="chip">compilation</span>{% endif %}
+  </li>
+  {% endfor %}
+</ol>
+{% endif %}
+{%- endmacro %}
+
+{# Click a column heading to sort; type in the box to filter rows. #}
+{% macro table_script() -%}
+<script>
+document.querySelectorAll("input.filter").forEach(box => box.addEventListener("input", () => {
+  const words = box.value.toLowerCase().split(/\s+/).filter(Boolean);
+  document.querySelectorAll(box.dataset.rows).forEach(row => {
+    const text = row.textContent.toLowerCase();
+    row.hidden = !words.every(w => text.includes(w));
+  });
+}));
+document.querySelectorAll("th[data-sort]").forEach((th, _, all) => th.addEventListener("click", () => {
+  const table = th.closest("table"), body = table.tBodies[0], i = [...th.parentNode.children].indexOf(th);
+  const dir = th.dataset.dir = th.dataset.dir === "asc" ? "desc" : "asc";
+  const key = row => {
+    const cell = row.children[i], v = cell.dataset.value ?? cell.textContent.trim();
+    return th.dataset.sort === "num" ? (parseFloat(v) || 0) : v.toLowerCase();
+  };
+  [...body.rows].sort((a, b) => (key(a) > key(b) ? 1 : key(a) < key(b) ? -1 : 0) * (dir === "asc" ? 1 : -1))
+    .forEach(row => body.appendChild(row));
+}));
+</script>
+{%- endmacro %}

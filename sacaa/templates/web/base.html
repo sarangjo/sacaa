@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{% endblock %} · SACAA</title>
+<style>
+  :root {
+    --ink: #1d1d1f; --muted: #6b6b72; --line: #e4e2dd; --paper: #fbfaf7; --card: #fff;
+    --accent: #b4441f; --accent-soft: #fbeee8; --champ: #5b3cc4; --champ-soft: #efeafd;
+    --gold: #c9a227; --silver: #9aa0a6; --bronze: #b0703a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink);
+         background: var(--paper); }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  header.site { background: var(--ink); color: #fff; }
+  header.site .inner { display: flex; align-items: center; gap: 1.5em; flex-wrap: wrap; }
+  header.site a { color: #fff; }
+  header.site .brand { font-weight: 700; letter-spacing: 0.04em; font-size: 1.1em; padding: 0.8em 0; }
+  header.site .brand small { font-weight: 400; opacity: 0.7; letter-spacing: 0; margin-left: 0.4em; }
+  header.site nav { display: flex; gap: 1.2em; }
+  header.site nav a { opacity: 0.85; padding: 0.8em 0; border-bottom: 2px solid transparent; }
+  header.site nav a.here, header.site nav a:hover { opacity: 1; border-bottom-color: var(--accent); text-decoration: none; }
+  .inner { max-width: 1100px; margin: 0 auto; padding: 0 1.2em; }
+  main { padding: 1.5em 0 3em; }
+  footer.site { border-top: 1px solid var(--line); color: var(--muted); font-size: 0.85em; padding: 1.5em 0 3em; }
+  h1 { font-size: 2em; line-height: 1.2; margin: 0 0 0.2em; }
+  h2 { font-size: 1.25em; margin: 2em 0 0.6em; }
+  .muted { color: var(--muted); }
+  .small { font-size: 0.85em; }
+  .crumbs { font-size: 0.85em; color: var(--muted); margin-bottom: 0.8em; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 1em 1.2em; }
+  .hero { display: flex; gap: 1.2em; align-items: center; margin-bottom: 1em; }
+  .facts { display: flex; flex-wrap: wrap; gap: 0.3em 1.2em; color: var(--muted); margin: 0.3em 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 0.4em; margin: 0.6em 0; }
+  .chip { display: inline-block; font-size: 0.8em; padding: 0.15em 0.6em; border-radius: 999px;
+          background: #f0eee9; color: var(--ink); white-space: nowrap; }
+  a.chip:hover { background: var(--accent-soft); text-decoration: none; }
+  .chip.champ { background: var(--champ-soft); color: var(--champ); font-weight: 600; }
+  .chip.desig { background: #e8f3ec; color: #22663b; }
+  .chip.cancelled { background: #f6e3e3; color: #9b2c2c; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.8em; margin: 1em 0; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 0.7em 1em; }
+  .stat b { display: block; font-size: 1.5em; }
+  .stat.champ { border-color: #d9cff7; background: var(--champ-soft); }
+  .logo { flex: none; border-radius: 10px; background: #f0eee9 center/contain no-repeat; display: inline-flex;
+          align-items: center; justify-content: center; font-weight: 700; color: var(--muted); overflow: hidden;
+          position: relative; }
+  .logo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #fff; }
+  table.list { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line);
+               border-radius: 10px; overflow: hidden; }
+  table.list th, table.list td { text-align: left; padding: 0.55em 0.8em; border-bottom: 1px solid var(--line);
+                                 vertical-align: top; }
+  table.list th { font-size: 0.8em; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted);
+                  background: #f7f5f1; font-weight: 600; }
+  table.list tr:last-child td { border-bottom: none; }
+  table.list tr.champ td { background: #faf8ff; }
+  table.list tr.cancelled td { color: var(--muted); }
+  table.list td.num, table.list th.num { text-align: right; white-space: nowrap; }
+  th[data-sort] { cursor: pointer; user-select: none; }
+  th[data-sort]::after { content: " ↕"; opacity: 0.4; }
+  .who { display: flex; align-items: center; gap: 0.6em; }
+  .medal { display: inline-flex; align-items: center; justify-content: center; min-width: 2.6em; padding: 0.1em 0.5em;
+           border-radius: 999px; font-weight: 700; font-size: 0.85em; white-space: nowrap; background: #f0eee9; }
+  .medal.p1 { background: #fbf1cc; color: #7a5d00; box-shadow: inset 0 0 0 1px var(--gold); }
+  .medal.p2 { background: #eef0f2; color: #4a4f55; box-shadow: inset 0 0 0 1px var(--silver); }
+  .medal.p3 { background: #f6e6d8; color: #6e3f17; box-shadow: inset 0 0 0 1px var(--bronze); }
+  .medal.none { background: none; color: var(--muted); font-weight: 400; }
+  .award { margin: 0.15em 0; }
+  .award .cat { font-weight: 600; }
+  .award::before { content: "★ "; color: var(--gold); }
+  .videos a { white-space: nowrap; }
+  .videos a::before { content: "▶ "; font-size: 0.75em; }
+  sup.cite { font-size: 0.7em; line-height: 0; white-space: nowrap; }
+  sup.cite a { color: var(--muted); }
+  sup.cite a:hover { color: var(--accent); }
+  .season { margin-top: 1.4em; }
+  .season h3 { font-size: 1em; margin: 0 0 0.4em; color: var(--muted); }
+  ol.notes { font-size: 0.85em; color: var(--muted); padding-left: 2em; }
+  ol.notes li { margin: 0.2em 0; }
+  ol.notes li:target { background: var(--accent-soft); }
+  .filter { width: 100%; max-width: 360px; padding: 0.5em 0.8em; font: inherit; border: 1px solid var(--line);
+            border-radius: 8px; margin: 0.5em 0 1em; }
+  .swatch { display: inline-block; width: 0.9em; height: 0.9em; border-radius: 3px; vertical-align: -0.1em;
+            border: 1px solid rgba(0,0,0,0.15); }
+  .podium { display: flex; flex-direction: column; gap: 0.2em; }
+  .pager { display: flex; justify-content: space-between; margin: 0.5em 0 1.2em; font-size: 0.9em; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1em; }
+  @media (max-width: 700px) {
+    h1 { font-size: 1.5em; }
+    table.list .wide { display: none; }
+    header.site .brand small { display: none; }
+  }
+</style>
+{% block head %}{% endblock %}
+</head>
+<body>
+<header class="site"><div class="inner">
+  <a class="brand" href="{{ path('/') }}">SACAA<small>South Asian Competitive Arts Archive</small></a>
+  <nav>
+    <a href="{{ path('/teams') }}"{% if section == "teams" %} class="here"{% endif %}>Teams</a>
+    <a href="{{ path('/competitions') }}"{% if section == "competitions" %} class="here"{% endif %}>Competitions</a>
+    <a href="{{ path('/map') }}"{% if section == "map" %} class="here"{% endif %}>Map</a>
+    <a href="{{ data_url }}">Data</a>
+  </nav>
+</div></header>
+<main><div class="inner">
+{% block content %}{% endblock %}
+</div></main>
+<footer class="site"><div class="inner">
+  An in-progress archive of South Asian collegiate arts competitions. Numbers in brackets are sources, listed at
+  the bottom of each page. Every table is also in the <a href="{{ data_url }}">data explorer</a>.
+</div></footer>
+{% block scripts %}{% endblock %}
+</body>
+</html>

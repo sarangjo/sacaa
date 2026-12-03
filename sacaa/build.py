@@ -514,6 +514,51 @@ def post_checks(ctx: Ctx):
                 ctx.issue(None, "warning", "similar_people",
                           f"{a!r} and {b!r} look like the same person spelled differently.")
     award_teams(ctx)
+    placeholders(ctx)
+
+
+# Cell values that mean "nothing" (no account, not known yet): a blank cell says that, and these
+# would otherwise show as real values (a link to x.com/NA).
+PLACEHOLDERS = {"na", "n/a", "n.a.", "none", "null", "nil", "-", "--", "—", "tbd", "tba", "?", "??",
+                "unknown", "x"}
+# Columns where one of those words is meant: ekta_org_id = none marks a team or competition not in Ekta.
+PLACEHOLDER_OK = {("teams.csv", "ekta_org_id"), ("competitions.csv", "ekta_org_id")}
+# Ekta's cleaned files, and the column that names what a row is (a fix's target).
+EKTA_CLEAN = {"teams.csv": "organization_id", "competitions.csv": "organization_id",
+              "events.csv": "oiid", "labels.csv": "label_id"}
+
+
+def placeholders(ctx: Ctx):
+    """Report placeholder values in every CSV the build reads: ours, and Ekta's (cleaned) export."""
+    ekta = DATA / "ekta"
+    raw = ekta / "raw" / "org_instances.csv"
+    settable = set()     # Ekta columns a `set` fix can change
+    if raw.exists():
+        with open(raw, newline="", encoding="utf-8") as f:
+            settable = set(next(csv.reader(f), [])) - {"oiid", "organization_id", "label_ids"}
+    files = [p for p in sorted(DATA.rglob("*.csv")) if ekta / "raw" not in p.parents]
+    for path in files:
+        rel = path.relative_to(DATA).as_posix()
+        from_ekta = path.parent == ekta / "clean"
+        with open(path, newline="", encoding="utf-8") as f:
+            for n, row in enumerate(csv.DictReader(f), start=2):
+                for column, value in row.items():
+                    if (not isinstance(value, str) or value.strip().lower() not in PLACEHOLDERS
+                            or (path.name, column) in PLACEHOLDER_OK and not from_ekta):
+                        continue
+                    where = f"data/{rel} line {n}"
+                    if not from_ekta:
+                        ctx.issue(where, "warning", "placeholder_value",
+                                  f"{column} is {value.strip()!r}, which looks like a placeholder; "
+                                  "leave it blank when there's nothing to put.")
+                        continue
+                    target = row.get(EKTA_CLEAN.get(path.name, ""), "")
+                    what = row.get("name") or row.get("competition") or target
+                    fix = (f"add `set,{target},{column},,` to data/ekta/fixes.csv to blank it, or correct it in Ekta"
+                           if target and column in settable else "correct it in Ekta")
+                    ctx.issue(where, "warning", "placeholder_value",
+                              f"Ekta has {value.strip()!r} as {what}'s {column}, which looks like a placeholder; "
+                              f"{fix}.")
 
 
 def award_teams(ctx: Ctx):

@@ -11,7 +11,7 @@ uv run python -m sacaa.build      # data/  ->  sacaa.db + reports/data_report.md
 uv run datasette sacaa.db -m metadata.yml --plugins-dir plugins
 ```
 
-Then open http://localhost:8001. Good starting points: `event_results`, `event_summary`, `team_summary`, `map`, `results`, `award_winners`, `person_awards`, `ekta_links`, `import_issue`. To add teams and awards from the browser, open http://localhost:8001/-/add-results (local use only: it writes to `data/`).
+Then open http://localhost:8001 for the archive's own pages (teams, competitions, events, a map), or http://localhost:8001/sacaa for the tables. Good starting points among the tables: `event_results`, `event_summary`, `team_summary`, `map`, `results`, `award_winners`, `person_awards`, `ekta_links`, `import_issue`. To add teams and awards from the browser, open http://localhost:8001/-/add-results (local use only: it writes to `data/`).
 
 Run the tests with `uv run --extra ekta pytest`. Most tests use a frozen copy of the data in `tests/fixtures/data/`, so editing `data/` won't break them; `test_live_data_builds` checks that the real `data/` still builds. Check the code with `uv run ruff check`; ruff's version is pinned in `pyproject.toml`, so its rules only change when you raise it.
 

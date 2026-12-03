@@ -4,6 +4,7 @@ Most tests build from a frozen copy of the data in tests/fixtures/data/, so edit
 data/ doesn't break them; test_live_data_builds checks the real data/.
 """
 
+import csv
 import shutil
 import sqlite3
 from pathlib import Path
@@ -327,6 +328,39 @@ def test_report_lists_held_events_with_no_date(data):
     assert "- Anahat 2005-06 — `data/results/events.csv line 8`" in section
     # A cancelled event has no date to find.
     assert "All-American Awaaz 2019-20" not in section
+
+
+def test_placeholder_values(data):
+    """'NA', 'TBD' and the like, in our CSVs or Ekta's, are reported where they are."""
+    ekta_data(data)
+    raw = data / "ekta" / "raw" / "org_instances.csv"
+    with open(raw, newline="") as f:
+        rows = list(csv.DictReader(f))
+    for row in rows:
+        if row["organization_id"] == "org_hum":
+            row["twitter"] = "NA"
+    with open(raw, "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+    performances = data / "results" / "performances.csv"
+    row = "Jeena,2017-18,1,CWRU Dhamakapella,,,"
+    assert row in performances.read_text()
+    performances.write_text(performances.read_text().replace(row, "Jeena,2017-18,1,CWRU Dhamakapella,,n/a,", 1))
+    teams = data / "teams.csv"       # ekta_org_id = none is meant, not a placeholder
+    assert "CWRU Dhamakapella,CWRU,Dhamakapella,\n" in teams.read_text()
+    teams.write_text(teams.read_text().replace("CWRU Dhamakapella,CWRU,Dhamakapella,\n",
+                                               "CWRU Dhamakapella,CWRU,Dhamakapella,none\n", 1))
+    db = build(data)
+    issues = db.execute("SELECT data_ref, message FROM import_issue WHERE kind = 'placeholder_value'"
+                        " ORDER BY data_ref").fetchall()
+    assert len(issues) == 2
+    (ekta_ref, ekta_msg), (ours_ref, ours_msg) = issues
+    assert ekta_ref.startswith("data/ekta/clean/teams.csv line ")
+    assert ekta_msg == ("Ekta has 'NA' as Hum A Cappella's twitter, which looks like a placeholder; add "
+                        "`set,org_hum,twitter,,` to data/ekta/fixes.csv to blank it, or correct it in Ekta.")
+    assert ours_ref.startswith("data/results/performances.csv line ")
+    assert ours_msg == "notes is 'n/a', which looks like a placeholder; leave it blank when there's nothing to put."
 
 
 def test_whole_team_award(data):

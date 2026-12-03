@@ -1,0 +1,152 @@
+"""sacaa/web.py: the archive's own pages."""
+
+import asyncio
+import json
+import re
+import sqlite3
+from pathlib import Path
+
+import pytest
+from datasette.app import Datasette
+
+from sacaa import web
+
+ROOT = Path(__file__).parent.parent
+
+
+def test_slugs():
+    assert web.slugify("Nasha at Virginia Tech") == "nasha-at-virginia-tech"
+    assert web.slugify("Mehfil@UCSB") == "mehfil-ucsb"
+    assert web.slugify("Sargam Café!") == "sargam-cafe"
+    # A clash gets the circuit (or type), then the id.
+    rows = [{"id": 1, "name": "Awaaz", "extra": "A Cappella"}, {"id": 2, "name": "Awaaz", "extra": "Fusion"},
+            {"id": 3, "name": "Awaaz", "extra": "Fusion"}]
+    assert web._unique_slugs(rows) == {1: "awaaz", 2: "awaaz-fusion", 3: "awaaz-3"}
+
+
+@pytest.mark.parametrize("value, expected", [
+    ("2017-11-11", "Nov 11, 2017"), ("2017-11", "Nov 2017"), ("spring 2017", "spring 2017"), (None, "")])
+def test_nice_date(value, expected):
+    assert web.nice_date(value) == expected
+
+
+def test_small_helpers():
+    assert web.short_url("https://www.facebook.com/events/123/?x=1") == "facebook.com/events/123"
+    assert web.place("BLOOMINGTON", "IN") == "Bloomington, IN"
+    assert web.place("Boston", None) == "Boston"
+    assert web.at_time("https://youtu.be/abc", "1:02:15") == "https://youtu.be/abc?t=3735"
+    assert web.at_time("https://www.youtube.com/watch?v=abc", "2:05") == "https://www.youtube.com/watch?v=abc&t=125"
+    assert web.at_time("https://example.com/v", "2:05") == "https://example.com/v"
+    assert [web.ordinal(n) for n in (1, 2, 3, 4, 11, 12, 13, 21, 22)] == [
+        "1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd"]
+
+
+def test_profile_links():
+    row = {"website": "ucbindus.com", "email": "team@example.edu", "instagram": "busuno", "tiktok": "@bu.suno",
+           "facebook": "https://www.facebook.com/busuno", "twitter": "n/a", "snapchat": "NA", "apple_music": "not-a-link",
+           "youtube": "youtube.com/@busuno"}
+    assert web.profile_links(row) == [
+        {"label": "Website", "url": "https://ucbindus.com"},
+        {"label": "Instagram", "url": "https://www.instagram.com/busuno"},
+        {"label": "TikTok", "url": "https://www.tiktok.com/@bu.suno"},
+        {"label": "Facebook", "url": "https://www.facebook.com/busuno"},
+        {"label": "YouTube", "url": "https://youtube.com/@busuno"},
+        {"label": "team@example.edu", "url": "mailto:team@example.edu"}]
+    # Placeholders ("N/A", "TBD") aren't links.
+    assert web.profile_links({"website": "N/A", "email": "n/a", "instagram": "TBD"}) == []
+
+
+def test_footnotes_are_numbered_by_first_use():
+    def c(source_id, role="primary", locator=None):
+        return {"source_id": source_id, "role": role, "locator": locator, "key": f"s{source_id}", "title": None,
+                "url": "https://youtu.be/v" if source_id == 2 else None, "type": None, "author": None,
+                "published": None}
+    notes = web.Notes()
+    assert notes.cite([c(1, "secondary", "Jeena!E2"), c(2, locator="1:00")]) == [1, 2]
+    # The same compilation at another cell is the same note; a video at another time is a new one.
+    assert notes.cite([c(1, "secondary", "Jeena!E3"), c(2, locator="2:00"), c(2, locator="1:00")]) == [1, 3, 2]
+    assert [(n["n"], n["title"], n["locator"], n["url"]) for n in notes.items] == [
+        (1, "s1", None, None), (2, "youtu.be/v", "1:00", "https://youtu.be/v?t=60"),
+        (3, "youtu.be/v", "2:00", "https://youtu.be/v?t=120")]
+
+
+@pytest.fixture
+def pages(data):
+    ds = Datasette([str(data.parent / "t.db")], plugins_dir=str(ROOT / "plugins"))
+
+    def get(path):
+        return asyncio.run(ds.client.get(path))
+    return get
+
+
+def text(html):
+    """The page's words, without tags, on one line."""
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
+
+
+def test_home_and_directories(pages, data):
+    home = pages("/")
+    assert home.status_code == 200 and "<title>Home · SACAA</title>" in home.text
+    assert 'href="/teams/cwru-dhamakapella"' in home.text      # a recent winner
+    db = sqlite3.connect(data.parent / "t.db")
+    teams = pages("/teams")
+    assert teams.text.count('<a href="/teams/') == db.execute("SELECT count(*) FROM team").fetchone()[0]
+    competitions = pages("/competitions")
+    assert competitions.text.count('<a href="/competitions/') == db.execute("SELECT count(*) FROM competition").fetchone()[0]
+    assert "Championship" in competitions.text
+
+
+def test_team_page(pages):
+    page = pages("/teams/cwru-dhamakapella")
+    assert page.status_code == 200
+    words = text(page.text)
+    assert "CWRU Dhamakapella" in words and "History" in words
+    # Its Jeena 2017-18 win links to the event, with its award and the source as a footnote.
+    assert 'href="/competitions/jeena/2017-18"' in page.text
+    assert '<span class="medal p1">1st</span>' in page.text
+    assert "Outstanding Male Solo · Madhav Nandan" in words
+    assert re.search(r'<sup class="cite"><a href="#note-1">\[1\]</a>', page.text)
+    assert '<li id="note-1">' in page.text and "ASA Competition Results" in page.text
+    # Championship results are marked.
+    assert 'class="champ"' in page.text
+
+
+def test_competition_pages(pages):
+    jeena = pages("/competitions/jeena")
+    assert jeena.status_code == 200
+    assert 'href="/competitions/jeena/2017-18"' in jeena.text and "Champions" not in jeena.text
+    a3 = pages("/competitions/all-american-awaaz")
+    words = text(a3.text)
+    assert "Champions" in words and "Titles by team" in words
+    assert "TAMU Swaram: 1st ×2" in words        # 2016-17 and 2017-18
+
+
+def test_event_page(pages):
+    page = pages("/competitions/jeena/2017-18")
+    assert page.status_code == 200
+    words = text(page.text)
+    assert "Jeena 2017-18" in words and "Placings" in words and "Awards" in words
+    placings = page.text.split("<h2>Placings</h2>", 1)[1].split("</table>", 1)[0]
+    assert re.findall(r'href="/teams/([^"]+)"', placings) == ["cwru-dhamakapella", "tamu-swaram", "umiami-tufaan"]
+    assert "2018-19 →" in words      # the next season
+
+
+def test_map_page(pages, data):
+    page = pages("/map")
+    assert page.status_code == 200
+    points = json.loads(re.search(r"const points = (.*?);\n", page.text).group(1))
+    db = sqlite3.connect(data.parent / "t.db")
+    assert len(points) == db.execute("SELECT count(*) FROM map").fetchone()[0]
+    assert all(p["url"].startswith(("/teams/", "/competitions/")) for p in points)
+    assert "leaflet" in page.text
+
+
+@pytest.mark.parametrize("path", ["/teams/nobody", "/competitions/nothing", "/competitions/jeena/1999-00"])
+def test_unknown_pages(pages, path):
+    page = pages(path)
+    assert page.status_code == 404 and "No such" in page.text
+
+
+def test_the_data_explorer_is_still_there(pages):
+    assert pages("/t").status_code == 200
+    assert pages("/t/team").status_code == 200

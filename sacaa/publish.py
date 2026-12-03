@@ -2,8 +2,8 @@
 
     python -m sacaa.publish dist/heroku [--db sacaa.db]
 
-The folder holds the built database as it is, the metadata, the display-only plugin and the
-files Heroku needs (requirements.txt, .python-version, Procfile). Never the editor: the public
+The folder holds the built database as it is, the metadata, the display-only plugins (the
+archive's own pages, sacaa/web.py, and the link plugin) and the files Heroku needs (requirements.txt, .python-version, Procfile). Never the editor: the public
 site can't change anything. Every page asks for a login (HTTP basic auth, from the
 datasette-auth-passwords plugin); the password's hash is read from the SACAA_PASSWORD_HASH
 config var on Heroku, so it never goes in the folder. scripts/publish_heroku.sh builds the
@@ -24,7 +24,9 @@ from datasette.utils import parse_metadata
 ROOT = Path(__file__).resolve().parent.parent
 
 # The only plugins the public site loads: they display data and write nothing.
-PUBLIC_PLUGINS = ("sacaa_links.py",)
+PUBLIC_PLUGINS = ("sacaa_links.py", "sacaa_web.py")
+# What sacaa_web.py loads, from the sacaa package: the pages and their templates, nothing else.
+PUBLIC_MODULES = ("sacaa/__init__.py", "sacaa/web.py", "sacaa/templates/web")
 
 # The login: one account for everyone you share it with.
 USERNAME = "sacaa"
@@ -60,6 +62,12 @@ def write_app(out: Path, db: Path):
         src.backup(copy)    # a consistent copy, even if a build is writing it
     for name in PUBLIC_PLUGINS:
         shutil.copy(ROOT / "plugins" / name, out / "plugins" / name)
+    for rel in PUBLIC_MODULES:
+        (out / rel).parent.mkdir(parents=True, exist_ok=True)
+        if (ROOT / rel).is_dir():
+            shutil.copytree(ROOT / rel, out / rel)
+        else:
+            shutil.copy(ROOT / rel, out / rel)
     (out / "metadata.json").write_text(json.dumps(metadata(), indent=2, ensure_ascii=False) + "\n")
     (out / "requirements.txt").write_text("\n".join(requirements()) + "\n")
     (out / ".python-version").write_text(PYTHON_VERSION + "\n")

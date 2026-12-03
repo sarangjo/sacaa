@@ -131,6 +131,8 @@ A **primary source** is where a fact was originally published: the competition's
 - **`sacaa.db`**: the database, rebuilt on every run. A failed build leaves the previous one as it was.
 - **`reports/data_report.md`**: data-quality warnings, each pointing at the file and line to fix (also available as the `import_issue` table), how many records cite a primary source, and the events with no results, no awards or no date (cancelled events aren't listed as missing a date).
 
+  One of the checks is `placeholder_value`: a cell in any CSV the build reads, ours or Ekta's cleaned files (`data/ekta/clean/`), that holds a stand-in for "nothing": `NA`, `N/A`, `none`, `null`, `-`, `TBD`, `TBA`, `?`, `unknown` or `x` (any capitalization). Leave such a cell blank instead. For Ekta's data, the message gives the line to add to `data/ekta/fixes.csv` to blank it (`set,<id>,<column>,,`), or correct it in Ekta. `ekta_org_id` = `none` in `teams.csv` and `competitions.csv` is meant (not in Ekta) and isn't reported. The archive's pages don't turn these values into links.
+
 ### Other
 
 - **`notes/to-verify.md`**: results that look odd and need checking against other sources.
@@ -172,7 +174,25 @@ then open http://localhost:8001/-/add-results (it's also in Datasette's menu, to
 
 To add or change events or an event's own links (livestreams, event pages), or to move a row to another event, edit the CSVs by hand. The editor writes to `data/`, so only use it locally: don't pass `--plugins-dir plugins` to a public Datasette (the public site below leaves it out). The code is in `sacaa/editor.py`, its pages in `sacaa/templates/`, and `plugins/sacaa_editor.py` loads it into Datasette.
 
-`plugins/` also holds `sacaa_links.py`, which only changes how cells look. On its own, Datasette links a cell only when the whole value is one URL, so a note or a source that mentions a link or two showed as plain text. The plugin keeps the text as written and makes each URL in it a link. It writes nothing, so unlike the editor it's safe on a public server; it's the only plugin the public site gets.
+`plugins/` also holds `sacaa_links.py`, which only changes how cells look. On its own, Datasette links a cell only when the whole value is one URL, so a note or a source that mentions a link or two showed as plain text. The plugin keeps the text as written and makes each URL in it a link. It writes nothing, so unlike the editor it's safe on a public server; the public site gets it and `sacaa_web.py` (the archive's pages, below), nothing else.
+
+## The archive's pages
+
+Besides Datasette's tables, the site has its own pages for readers, at the top of the same server (`sacaa/web.py`, loaded by `plugins/sacaa_web.py`):
+
+- **`/`:** the home page: counts, the latest results, and where to go next. (Datasette's own database page is at `/sacaa`, linked as "Data".)
+- **`/teams`:** every team, with its logo (from Ekta, or its initials), school, location, medals and awards. Type in the box to filter; click a heading to sort.
+- **`/teams/<team>`:** one team: its details (school, location, founded year, colors, website, social media, email), its record (championships and competitions counted apart, as in `team_summary`), and its history season by season, newest first. Each row is one event: the result as a medal, the awards it won there, and its videos (the main one, then alternates and parts). Championship rows are tinted.
+- **`/competitions`:** every competition, the championship first.
+- **`/competitions/<competition>`:** one competition: its details and every event (season, date, venue, teams, podium, full-show video, designations such as an A3 bid). A championship also gets a **Champions** table (each season's top three, with logos) and **Titles by team**.
+- **`/competitions/<competition>/<season>`:** one event: its date, venue, designations, full show and other links, then the placings, the other teams that competed, and the awards (winners, team, song, video), with links to the seasons before and after.
+- **`/map`:** teams and competitions at their schools, in groups that split up as you zoom in. Click one to open its page. Competitions with no school of their own (like All-American Awaaz) are listed above the map.
+
+A page's address comes from the name: `UMD Anokha` is `/teams/umd-anokha`, `Mehfil@UCSB` is `/competitions/mehfil-ucsb`. Two teams with the same name get their circuit added (`/teams/awaaz-fusion`). Renaming a team or competition changes its address.
+
+**Sources** are footnotes: a small `[1]` after a fact, listed under Sources at the bottom of the page, numbered in order of first use on that page. A primary source cited at two timestamps is two notes (a YouTube link opens at the timestamp); a compilation like the ASA spreadsheet is one note however many of its cells are cited, marked "compilation". A source with no title shows its address, shortened.
+
+The pages read the database and write nothing, so they're safe on the public site, which includes them (see below). They use their own templates, in `sacaa/templates/web/`, not Datasette's. Template changes show on reload; changes to `sacaa/web.py` need Datasette restarted. The map uses the Leaflet files that `datasette-cluster-map` already installs, with OpenStreetMap tiles.
 
 ## Sharing the site
 
@@ -181,7 +201,7 @@ The site can be shared read-only on Heroku, behind one shared login. `sacaa/publ
 What the folder holds (`dist/heroku/`, ignored by git):
 
 - **`sacaa.db`:** a copy of the built database, exactly as you see it locally: every table and column, including the contact details from Ekta.
-- **`plugins/`:** only `sacaa_links.py`. Never the editor, so the site can't change anything; Datasette opens the database read-only (`-i`) and only runs `SELECT` queries.
+- **`plugins/`:** only `sacaa_links.py` and `sacaa_web.py`, with what the latter loads (`sacaa/web.py` and `sacaa/templates/web/`, copied into the folder). Never the editor, so the site can't change anything; Datasette opens the database read-only (`-i`) and only runs `SELECT` queries.
 - **`metadata.json`:** `metadata.yml`, plus the login settings.
 - **`requirements.txt`, `.python-version`, `Procfile`:** what Heroku needs to run it as a Python app, with the same Datasette and map plugin versions as here.
 

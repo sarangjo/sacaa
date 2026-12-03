@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% set section = "map" %}
+{% block title %}Map{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ leaflet_css }}">
+<link rel="stylesheet" href="{{ cluster_css }}">
+<style>
+  :root { --team: #2463c4; --competition: #b4441f; --championship: #5b3cc4; }
+  #map { height: 70vh; min-height: 420px; border-radius: 10px; border: 1px solid var(--line); }
+  .legend { display: flex; gap: 1.2em; align-items: center; margin: 0.5em 0 0.8em; flex-wrap: wrap; }
+  .legend label { display: inline-flex; align-items: center; gap: 0.35em; cursor: pointer; }
+  .dot { display: inline-block; width: 0.8em; height: 0.8em; border-radius: 50%; border: 2px solid #fff;
+         box-shadow: 0 0 0 1px rgba(0,0,0,0.3); }
+  .leaflet-popup-content { font: 14px/1.4 system-ui, sans-serif; }
+  .leaflet-popup-content b a { font-size: 1.05em; }
+  .cluster { display: flex; align-items: center; justify-content: center; border-radius: 50%; color: #fff;
+             font: 600 13px system-ui, sans-serif; border: 3px solid rgba(255,255,255,0.85);
+             box-shadow: 0 1px 4px rgba(0,0,0,0.35); }
+</style>
+{% endblock %}
+{% block content %}
+<h1>Map</h1>
+<p class="muted">Teams and competitions at their schools. Click one to open its page; click a group to zoom in.
+{% if unmapped %}Not on the map, with no school of their own: {% for c in unmapped %}<a href="{{ comp_url(c.id) }}">{{ c.name }}</a>{{ ", " if not loop.last }}{% endfor %}.{% endif %}</p>
+<div class="legend">
+  {% for kind, label in [("team", "Teams"), ("competition", "Competitions"), ("championship", "Championships")] if kind in kinds %}
+  <label><input type="checkbox" data-kind="{{ kind }}" checked> <span class="dot" style="background: var(--{{ kind }})"></span> {{ label }}</label>
+  {% endfor %}
+</div>
+<div id="map"></div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ leaflet_js }}"></script>
+<script type="module">
+// The markercluster build is an ES module that adds L.markerClusterGroup when imported.
+import "{{ cluster_js }}";
+const points = {{ points|safe }};
+const colors = {team: "#2463c4", competition: "#b4441f", championship: "#5b3cc4"};
+const map = L.map("map", {scrollWheelZoom: false}).fitBounds([[24.5, -125], [49.5, -66.5]]);
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  maxZoom: 18, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+}).addTo(map);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const groups = {};
+for (const kind of Object.keys(colors)) {
+  groups[kind] = L.markerClusterGroup({
+    showCoverageOnHover: false, maxClusterRadius: 40,
+    iconCreateFunction: cluster => {
+      const n = cluster.getChildCount(), size = n < 10 ? 30 : 38;
+      return L.divIcon({html: `<div class="cluster" style="width:${size}px;height:${size}px;background:${colors[kind]}">${n}</div>`,
+                        className: "", iconSize: [size, size]});
+    },
+  });
+  map.addLayer(groups[kind]);
+}
+for (const p of points) {
+  const marker = L.circleMarker([p.lat, p.lng], {radius: 8, color: "#fff", weight: 2, fillColor: colors[p.kind] || "#555", fillOpacity: 0.95});
+  marker.bindPopup(`<b><a href="${esc(p.url)}">${esc(p.name)}</a></b><br>${esc(p.school)}${p.place ? "<br>" + esc(p.place) : ""}` +
+                   `<br><span style="color:#6b6b72">${p.events || 0} event${p.events === 1 ? "" : "s"} recorded</span>`);
+  marker.bindTooltip(esc(p.name));
+  (groups[p.kind] || groups.team).addLayer(marker);
+}
+document.querySelectorAll(".legend input").forEach(box => box.addEventListener("change", () => {
+  box.checked ? map.addLayer(groups[box.dataset.kind]) : map.removeLayer(groups[box.dataset.kind]);
+}));
+</script>
+{% endblock %}

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% set section = "teams" %}
+{% block title %}Teams{% endblock %}
+{% block content %}
+<h1>Teams</h1>
+<p class="muted">{{ teams|length }} teams. Click a heading to sort.</p>
+<input class="filter" type="search" placeholder="Filter by name, school, state…" data-rows="#teams tbody tr" autofocus>
+<table class="list" id="teams">
+  <thead><tr>
+    <th data-sort="text">Team</th><th data-sort="text" class="wide">Location</th><th data-sort="text" class="wide">Circuit</th>
+    <th data-sort="num" class="num">Events</th><th data-sort="num" class="num">{{ m.medal(1) }}</th>
+    <th data-sort="num" class="num">{{ m.medal(2) }}</th><th data-sort="num" class="num">{{ m.medal(3) }}</th>
+    <th data-sort="num" class="num wide">Awards</th><th data-sort="text" class="wide">Seasons</th>
+  </tr></thead>
+  <tbody>
+  {% for t in teams %}
+  {% set events = t.competition_events + t.championship_events %}
+  <tr>
+    <td data-value="{{ t.name }}"><div class="who">{{ m.logo(t.name, t.logo, 36) }}<div><a href="{{ team_url(t.team_id) }}">{{ t.name }}</a>
+      {% if t.school_name %}<div class="muted small">{{ t.school_name }}</div>{% endif %}</div></div></td>
+    <td class="wide">{{ place(t.city, t.state) }}</td>
+    <td class="wide" style="white-space: nowrap">{{ t.circuit }}</td>
+    <td class="num">{{ events or "" }}</td>
+    <td class="num">{{ (t.competition_1st + t.championship_1st) or "" }}</td>
+    <td class="num">{{ (t.competition_2nd + t.championship_2nd) or "" }}</td>
+    <td class="num">{{ (t.competition_3rd + t.championship_3rd) or "" }}</td>
+    <td class="num wide">{{ (t.competition_awards + t.championship_awards) or "" }}</td>
+    <td class="wide small">{% if t.first_season %}{{ t.first_season }}{% if t.last_season != t.first_season %} to {{ t.last_season }}{% endif %}{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p class="muted small">Medals and awards count competitions and championships together; each team's page has them apart.</p>
+{% endblock %}
+{% block scripts %}{{ m.table_script() }}{% endblock %}

@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% set section = "competitions" %}
+{% set champ = c.type == "championship" %}
+{% block title %}{{ c.name }}{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="{{ path('/competitions') }}">Competitions</a>{% if c.circuits %} / {{ c.circuits }}{% endif %}</div>
+<div class="hero">
+  {{ m.logo(c.name, None, 88) }}
+  <div>
+    <h1>{{ c.name }} {% if champ %}<span class="chip champ" style="font-size: 0.45em; vertical-align: middle">Championship</span>{% endif %}</h1>
+    <div class="facts">
+      {% if c.host %}<span>Hosted by {{ c.host }}</span>{% endif %}
+      {% if c.school_name or c.school %}<span>{{ c.school_name or c.school }}</span>{% endif %}
+      {% set where = place(c.city or c.school_city, c.school_state) %}
+      {% if where %}<span>{{ where }}</span>{% endif %}
+      {% if c.circuits %}<span>{{ c.circuits }}</span>{% endif %}
+    </div>
+    {{ m.links_row(links) }}
+  </div>
+</div>
+{% if c.notes %}<p>{{ c.notes }}</p>{% endif %}
+
+{% if champ %}
+<h2>Champions</h2>
+<table class="list">
+  <thead><tr><th>Season</th><th>{{ m.medal(1) }} Champion</th><th>{{ m.medal(2) }}</th><th>{{ m.medal(3) }}</th></tr></thead>
+  <tbody>
+  {% for e in events if e.status == "held" %}
+  <tr>
+    <td><a href="{{ event_url(c.id, e.season) }}">{{ e.season }}</a></td>
+    {% for place in [1, 2, 3] %}
+    <td>{% for p in e.by_place[place] %}<div class="who">{{ m.logo(p.team, p.logo, 28) }}<a href="{{ team_url(p.team_id) }}">{{ p.team }}</a></div>{% else %}<span class="muted">–</span>{% endfor %}</td>
+    {% endfor %}
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% if titles %}
+<h2>Titles by team</h2>
+<div class="chips">
+  {% for t in titles %}
+  <a class="chip" href="{{ team_url(t.team_id) }}">{{ t.team }}:
+    {% for place in ["1", "2", "3"] if t[place] %} {{ place|int|ordinal }} ×{{ t[place] }}{% endfor %}</a>
+  {% endfor %}
+</div>
+{% endif %}
+{% endif %}
+
+<h2>Every {{ "edition" if champ else "event" }}</h2>
+<table class="list">
+  <thead><tr><th>Season</th><th class="wide">Date</th><th class="wide">Venue</th><th class="num">Teams</th>
+    <th>{{ "Podium" if not champ else "Champion" }}</th><th>Full show</th></tr></thead>
+  <tbody>
+  {% for e in events %}
+  <tr{% if e.status == "cancelled" %} class="cancelled"{% endif %}>
+    <td><a href="{{ event_url(c.id, e.season) }}">{{ e.season }}</a>{{ m.cites(e.cites) }}
+      {% for d in e.designations %}<div><span class="chip desig">{{ d }}</span></div>{% endfor %}</td>
+    <td class="wide" style="white-space: nowrap">{{ e.date|nice_date }}</td>
+    <td class="wide small">{% if e.status == "cancelled" %}<span class="chip cancelled">Cancelled</span>
+      {% else %}{{ e.location or "" }}{% if e.format and e.format != "in-person" %} <span class="chip">{{ e.format }}</span>{% endif %}{% endif %}</td>
+    <td class="num">{{ e.teams or "" }}</td>
+    <td><div class="podium">{% for p in e.podium if p.placement <= (1 if champ else 3) %}
+      <div class="who">{{ m.medal(p.placement, p.placement_label) }} <a href="{{ team_url(p.team_id) }}">{{ p.team }}</a></div>
+      {% endfor %}</div></td>
+    <td>{% if e.video_url %}<span class="videos"><a href="{{ e.video_url }}" target="_blank" rel="noopener">Watch</a></span>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{{ m.footnotes(notes) }}
+{% endblock %}

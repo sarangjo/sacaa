@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% set section = "competitions" %}
+{% block title %}{{ e.competition }} {{ e.season }}{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="{{ path('/competitions') }}">Competitions</a> / <a href="{{ comp_url(e.comp_id) }}">{{ e.competition }}</a> / {{ e.season }}</div>
+<h1>{{ e.competition }} {{ e.season }}{{ m.cites(e.cites) }}</h1>
+<div class="facts">
+  {% if e.date %}<span>{{ e.date|nice_date }}</span>{% endif %}
+  {% if e.location %}<span>{{ e.location }}</span>{% endif %}
+  {% if e.format %}<span>{{ e.format|capitalize }}</span>{% endif %}
+  {% if e.theme %}<span>Theme: {{ e.theme }}</span>{% endif %}
+</div>
+<div class="chips">
+  {% if e.type == "championship" %}<span class="chip champ">Championship</span>{% endif %}
+  {% if e.status == "cancelled" %}<span class="chip cancelled">Cancelled</span>{% endif %}
+  {% for d in designations %}<span class="chip desig">{{ d }}</span>{% endfor %}
+</div>
+{% if e.video_url or event_links %}
+<p class="videos">
+  {% if e.video_url %}<a href="{{ e.video_url }}" target="_blank" rel="noopener">Full show</a>{% endif %}
+  {% for l in event_links %}{% if e.video_url or not loop.first %} · {% endif %}<a href="{{ l.url }}" target="_blank" rel="noopener">{{ l.notes or l.kind|capitalize }}</a>{{ m.cites(l.cites) }}{% endfor %}
+</p>
+{% endif %}
+{% if e.notes %}<p>{{ e.notes }}</p>{% endif %}
+<div class="pager">
+  <span>{% if nav.prev %}<a href="{{ event_url(e.comp_id, nav.prev) }}">← {{ nav.prev }}</a>{% endif %}</span>
+  <span>{% if nav.next %}<a href="{{ event_url(e.comp_id, nav.next) }}">{{ nav.next }} →</a>{% endif %}</span>
+</div>
+
+{% if not placed and not competed and not awards %}
+<p class="muted">{% if e.status == "cancelled" %}This event was cancelled.{% else %}No results recorded for this event yet.{% endif %}</p>
+{% endif %}
+
+{% macro team_cell(p, cites=None) -%}
+<div class="who">{{ m.logo(p.team, p.logo, 32) }}<div><a href="{{ team_url(p.team_id) }}">{{ p.team }}</a>{{ m.cites(cites) }}
+  {%- if p.notes %}<div class="muted small">{{ p.notes }}</div>{% endif %}</div></div>
+{%- endmacro %}
+
+{% if placed %}
+<h2>Placings</h2>
+<table class="list">
+  <thead><tr><th style="width: 7em">Place</th><th>Team</th><th>Videos</th></tr></thead>
+  <tbody>
+  {% for p in placed %}
+  <tr><td>{{ m.medal(p.placement, p.placement_label) }}{{ m.cites(p.cites) }}</td><td>{{ team_cell(p) }}</td><td>{{ m.videos(p.videos) }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+{% if competed %}
+<h2>{{ "Also competed" if placed else "Teams" }}</h2>
+<table class="list">
+  <thead><tr><th>Team</th><th>Videos</th></tr></thead>
+  <tbody>
+  {% for p in competed %}
+  <tr><td>{{ team_cell(p, p.cites) }}</td><td>{{ m.videos(p.videos) }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+{% if awards %}
+<h2>Awards</h2>
+<table class="list">
+  <thead><tr><th>Award</th><th>Winner</th><th>Team</th><th class="wide">Song</th><th>Videos</th></tr></thead>
+  <tbody>
+  {% for a in awards %}
+  <tr>
+    <td><b>{{ a.category }}</b>{% if a.as_printed %}<div class="muted small">“{{ a.as_printed }}”</div>{% endif %}{{ m.cites(a.cites) }}</td>
+    <td>{{ a.winners }}</td>
+    <td><div class="who">{{ m.logo(a.team, a.logo, 24) }}<a href="{{ team_url(a.team_id) }}">{{ a.team }}</a></div></td>
+    <td class="wide">{% if a.song_title %}<i>{{ a.song_title }}</i>{% endif %}</td>
+    <td>{{ m.videos(a.videos) }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{{ m.footnotes(notes) }}
+{% endblock %}
