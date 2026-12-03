@@ -143,6 +143,7 @@ CREATE TABLE competition (
     school_id    INTEGER REFERENCES school(id),   -- the university it's held at
     host         TEXT,                            -- the organization that puts it on
     website      TEXT,                            -- from Ekta, with the contact details below
+    logo         TEXT,                            -- image URL, from Ekta's latest season that has one
     email        TEXT,
     facebook     TEXT,
     instagram    TEXT,
@@ -173,6 +174,7 @@ CREATE TABLE event (
     status             TEXT NOT NULL DEFAULT 'held' CHECK (status IN ('held', 'cancelled')),
     theme              TEXT,
     video_url          TEXT,                   -- full show / playlist
+    logo               TEXT,                   -- this season's logo (image URL), from Ekta
     notes              TEXT,
     data_ref           TEXT,
     ekta_oiid          TEXT UNIQUE,

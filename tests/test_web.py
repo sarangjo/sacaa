@@ -138,6 +138,7 @@ def test_map_page(pages, data):
     db = sqlite3.connect(data.parent / "t.db")
     assert len(points) == db.execute("SELECT count(*) FROM map").fetchone()[0]
     assert all(p["url"].startswith(("/teams/", "/competitions/")) for p in points)
+    assert all("logo" in p for p in points)
     assert "leaflet" in page.text
 
 
@@ -150,3 +151,31 @@ def test_unknown_pages(pages, path):
 def test_the_data_explorer_is_still_there(pages):
     assert pages("/t").status_code == 200
     assert pages("/t/team").status_code == 200
+
+
+def test_competition_logos(pages, data):
+    """A competition's logo on its pages and in the list; a season's own logo where it has one."""
+    with sqlite3.connect(data.parent / "t.db") as db:
+        db.execute("UPDATE competition SET logo = 'https://img.example/jeena.png' WHERE name = 'Jeena'")
+        db.execute("UPDATE event SET logo = 'https://img.example/jeena-18.png' WHERE name = 'Jeena 2017-18'")
+    img = '<img src="{}"'.format
+    assert img("https://img.example/jeena.png") in pages("/competitions").text
+    jeena = pages("/competitions/jeena").text
+    assert img("https://img.example/jeena.png") in jeena and img("https://img.example/jeena-18.png") in jeena
+    assert img("https://img.example/jeena-18.png") in pages("/competitions/jeena/2017-18").text
+    assert img("https://img.example/jeena.png") in pages("/competitions/jeena/2018-19").text
+
+
+
+def test_map_logos(pages, data):
+    """Map popups show the team's or competition's logo."""
+    with sqlite3.connect(data.parent / "t.db") as db:
+        school = "(SELECT school_id FROM team WHERE name = 'CWRU Dhamakapella')"
+        db.execute(f"UPDATE school SET latitude = 41.5, longitude = -81.6 WHERE id = {school}")
+        db.execute(f"UPDATE competition SET school_id = {school}, logo = 'https://img.example/jeena.png'"
+                   " WHERE name = 'Jeena'")
+        db.execute("UPDATE team SET logo = 'https://img.example/cwru.png' WHERE name = 'CWRU Dhamakapella'")
+    points = json.loads(re.search(r"const points = (.*?);\n", pages("/map").text).group(1))
+    logos = {p["name"]: p["logo"] for p in points}
+    assert logos["CWRU Dhamakapella"] == "https://img.example/cwru.png"
+    assert logos["Jeena"] == "https://img.example/jeena.png"

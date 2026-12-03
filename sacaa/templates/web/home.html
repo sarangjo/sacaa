@@ -20,8 +20,9 @@ competed where, who placed, who won what, with videos and sources wherever they'
       <tbody>
       {% for e in latest %}
       <tr{% if e.type == "championship" %} class="champ"{% endif %}>
-        <td><a href="{{ event_url(e.comp_id, e.season) }}">{{ e.competition }} {{ e.season }}</a>
-          {% if e.date %}<div class="muted small">{{ e.date|nice_date }}</div>{% endif %}</td>
+        <td><div class="who">{{ m.logo(e.competition, e.logo, 32) }}<div>
+          <a href="{{ event_url(e.comp_id, e.season) }}">{{ e.competition }} {{ e.season }}</a>
+          {% if e.date %}<div class="muted small">{{ e.date|nice_date }}</div>{% endif %}</div></div></td>
         <td>{% if e.winner %}{{ m.medal(1) }} <a href="{{ team_url(e.winner_id) }}">{{ e.winner }}</a>{% else %}<span class="muted">–</span>{% endif %}</td>
       </tr>
       {% endfor %}

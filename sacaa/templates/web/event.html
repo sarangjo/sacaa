@@ -4,12 +4,17 @@
 {% block title %}{{ e.competition }} {{ e.season }}{% endblock %}
 {% block content %}
 <div class="crumbs"><a href="{{ path('/competitions') }}">Competitions</a> / <a href="{{ comp_url(e.comp_id) }}">{{ e.competition }}</a> / {{ e.season }}</div>
-<h1>{{ e.competition }} {{ e.season }}{{ m.cites(e.cites) }}</h1>
-<div class="facts">
-  {% if e.date %}<span>{{ e.date|nice_date }}</span>{% endif %}
-  {% if e.location %}<span>{{ e.location }}</span>{% endif %}
-  {% if e.format %}<span>{{ e.format|capitalize }}</span>{% endif %}
-  {% if e.theme %}<span>Theme: {{ e.theme }}</span>{% endif %}
+<div class="hero">
+  {{ m.logo(e.competition, e.logo or e.comp_logo, 88) }}
+  <div>
+    <h1>{{ e.competition }} {{ e.season }}{{ m.cites(e.cites) }}</h1>
+    <div class="facts">
+      {% if e.date %}<span>{{ e.date|nice_date }}</span>{% endif %}
+      {% if e.location %}<span>{{ e.location }}</span>{% endif %}
+      {% if e.format %}<span>{{ e.format|capitalize }}</span>{% endif %}
+      {% if e.theme %}<span>Theme: {{ e.theme }}</span>{% endif %}
+    </div>
+  </div>
 </div>
 <div class="chips">
   {% if e.type == "championship" %}<span class="chip champ">Championship</span>{% endif %}

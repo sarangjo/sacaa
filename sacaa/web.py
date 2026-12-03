@@ -285,7 +285,7 @@ async def home(request, datasette):
         " (SELECT count(*) FROM event WHERE status = 'held') AS events,"
         " (SELECT count(*) FROM performance) AS performances, (SELECT count(*) FROM award) AS awards"))[0]
     latest = await site.rows(
-        "SELECT e.season, e.date, c.id AS comp_id, c.name AS competition, c.type,"
+        "SELECT e.season, e.date, c.id AS comp_id, c.name AS competition, c.type, coalesce(e.logo, c.logo) AS logo,"
         " (SELECT t.id FROM performance p JOIN team t ON t.id = p.team_id"
         "   WHERE p.event_id = e.id AND p.placement = 1 ORDER BY t.name LIMIT 1) AS winner_id,"
         " (SELECT t.name FROM performance p JOIN team t ON t.id = p.team_id"
@@ -353,7 +353,7 @@ async def team(request, datasette):
 
 
 COMPETITIONS = """
-SELECT c.id, c.name, c.type, c.host, s.short_name AS school, s.name AS school_name, s.city, s.state,
+SELECT c.id, c.name, c.type, c.host, c.logo, s.short_name AS school, s.name AS school_name, s.city, s.state,
        (SELECT group_concat(ci.name, ', ') FROM competition_circuit cc JOIN circuit ci ON ci.id = cc.circuit_id
          WHERE cc.competition_id = c.id) AS circuits,
        (SELECT count(*) FROM event e WHERE e.competition_id = c.id AND e.status = 'held') AS events,
@@ -442,7 +442,7 @@ async def event(request, datasette):
     site = await _site(datasette)
     comp_id = site.comp_by_slug.get(request.url_vars["slug"])
     rows = await site.rows(
-        "SELECT e.*, c.name AS competition, c.type, c.id AS comp_id FROM event e"
+        "SELECT e.*, c.name AS competition, c.type, c.id AS comp_id, c.logo AS comp_logo FROM event e"
         " JOIN competition c ON c.id = e.competition_id WHERE e.competition_id = ? AND e.season = ?",
         [comp_id, request.url_vars["season"]]) if comp_id is not None else []
     if not rows:
@@ -487,11 +487,14 @@ async def event(request, datasette):
 async def map_page(request, datasette):
     site = await _site(datasette)
     points = []
-    for r in await site.rows("SELECT * FROM map"):
+    for r in await site.rows(
+            "SELECT m.*, coalesce(t.logo, c.logo) AS logo FROM map m"
+            " LEFT JOIN team t ON t.id = m.team_id LEFT JOIN competition c ON c.id = m.competition_id"):
         url = site.team_url(r["team_id"]) if r["team_id"] else site.comp_url(r["competition_id"])
         points.append({"kind": r["kind"], "name": r["name"], "school": r["school_name"] or r["school"],
                        "place": place(r["city"], r["state"]),
-                       "events": r["events_recorded"], "lat": r["latitude"], "lng": r["longitude"], "url": url})
+                       "events": r["events_recorded"], "lat": r["latitude"], "lng": r["longitude"], "url": url,
+                       "logo": r["logo"]})
     static = site.datasette.urls.static_plugins
     unmapped = await site.rows(
         "SELECT c.id, c.name FROM competition c LEFT JOIN school s ON s.id = c.school_id"

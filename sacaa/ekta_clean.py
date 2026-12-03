@@ -6,8 +6,9 @@
                          module). Don't edit; change fixes.csv instead.
 
 The clean files have one row per team (all its seasons compressed into one, using
-the latest season's details), one row per competition (each detail from the
-latest season that has it), and one row per competition season (an event).
+the latest season's details), one row per competition (each detail, including the
+logo, from the latest season that has it), and one row per competition season (an
+event, with that season's own logo).
 
 fixes.csv has the columns action, target, field, value, notes. Targets are Ekta
 IDs: an organization ID (org) or an organization instance ID (instance).
@@ -52,10 +53,12 @@ TEAM_DETAILS = ["affiliation", "city", "state", "country", "founded_year", "webs
                 "amazon_music", *CONTACT, "published"]
 TEAM_COLUMNS = ["organization_id", "name", "other_names", "circuit", *TEAM_DETAILS,
                 "first_season", "last_season", "seasons", "latest_oiid"]
-COMP_COLUMNS = ["organization_id", "name", "other_names", "circuits", "host", "affiliation", "website", *CONTACT,
+COMP_COLUMNS = ["organization_id", "name", "other_names", "circuits", "host", "affiliation", "website", "logo",
+                *CONTACT,
                 "elevated_seasons", "first_season", "last_season", "seasons", "latest_oiid"]
 EVENT_COLUMNS = ["oiid", "organization_id", "competition", "season", "date", "location", "venue", "address",
-                 "city", "state", "country", "format", "host", "livestream", "elevated", "published", "label_ids"]
+                 "city", "state", "country", "format", "host", "livestream", "logo", "elevated", "published",
+                 "label_ids"]
 LABEL_COLUMNS = ["label_id", "owner_ciid", "circuit", "name", "description"]
 
 
@@ -307,7 +310,7 @@ def clean(data: Path, write_files: bool = True) -> Clean | None:
         # A competition's next season is often a placeholder, so each detail comes from
         # the latest season that has it.
         recent = {col: next((i[col] for i in reversed(insts) if i.get(col)), "")
-                  for col in ("host", "affiliation", "website", *CONTACT)}
+                  for col in ("host", "affiliation", "website", "logo", *CONTACT)}
         out.competitions.append({
             **common, "circuits": ";".join(circuits), **recent,
             "elevated_seasons": "; ".join(season_text(int(i["season"])) for i in insts if i["elevated"] == "1")})
@@ -333,7 +336,8 @@ def clean(data: Path, write_files: bool = True) -> Clean | None:
                 "venue": i.get("venue", ""), "address": i.get("address", ""), "city": i.get("city", ""),
                 "state": i.get("state", ""), "country": i.get("country", ""),
                 "format": FORMATS.get(i.get("competition_type", ""), i.get("competition_type", "")),
-                "host": i.get("host", ""), "livestream": i.get("livestream", ""), "elevated": i["elevated"],
+                "host": i.get("host", ""), "livestream": i.get("livestream", ""), "logo": i.get("logo", ""),
+                "elevated": i["elevated"],
                 "published": i["published"], "label_ids": i["label_ids"]})
 
     kept_ois = {e["oiid"] for e in out.events}

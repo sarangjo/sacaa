@@ -49,7 +49,7 @@ databases:
         label_column: short_name
         description: Schools (universities), shared by teams and competitions, with campus coordinates for the map. Curated in data/schools.csv.
       competition:
-        description: Competitions, with their type (competition or championship), the school they're held at and the organization that hosts them. Curated in data/competitions.csv; website and contact details come from Ekta.
+        description: Competitions, with their type (competition or championship), the school they're held at and the organization that hosts them. Curated in data/competitions.csv; website, logo and contact details come from Ekta.
       import_issue:
         description: Data-quality warnings from the last build, each pointing at the file and line to fix.
       team:

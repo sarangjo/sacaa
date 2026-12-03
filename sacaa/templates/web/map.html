@@ -13,6 +13,9 @@
          box-shadow: 0 0 0 1px rgba(0,0,0,0.3); }
   .leaflet-popup-content { font: 14px/1.4 system-ui, sans-serif; }
   .leaflet-popup-content b a { font-size: 1.05em; }
+  .popup { display: flex; gap: 0.7em; align-items: center; }
+  .popup img { width: 56px; height: 56px; object-fit: contain; border-radius: 8px; background: #fff;
+               border: 1px solid var(--line); flex: none; }
   .cluster { display: flex; align-items: center; justify-content: center; border-radius: 50%; color: #fff;
              font: 600 13px system-ui, sans-serif; border: 3px solid rgba(255,255,255,0.85);
              box-shadow: 0 1px 4px rgba(0,0,0,0.35); }
@@ -55,8 +58,10 @@ for (const kind of Object.keys(colors)) {
 }
 for (const p of points) {
   const marker = L.circleMarker([p.lat, p.lng], {radius: 8, color: "#fff", weight: 2, fillColor: colors[p.kind] || "#555", fillOpacity: 0.95});
-  marker.bindPopup(`<b><a href="${esc(p.url)}">${esc(p.name)}</a></b><br>${esc(p.school)}${p.place ? "<br>" + esc(p.place) : ""}` +
-                   `<br><span style="color:#6b6b72">${p.events || 0} event${p.events === 1 ? "" : "s"} recorded</span>`);
+  const logo = p.logo ? `<a href="${esc(p.url)}"><img src="${esc(p.logo)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()"></a>` : "";
+  marker.bindPopup(`<div class="popup">${logo}<div><b><a href="${esc(p.url)}">${esc(p.name)}</a></b><br>${esc(p.school)}` +
+                   `${p.place ? "<br>" + esc(p.place) : ""}` +
+                   `<br><span style="color:#6b6b72">${p.events || 0} event${p.events === 1 ? "" : "s"} recorded</span></div></div>`);
   marker.bindTooltip(esc(p.name));
   (groups[p.kind] || groups.team).addLayer(marker);
 }

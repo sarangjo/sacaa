@@ -6,7 +6,7 @@
 {% block content %}
 <div class="crumbs"><a href="{{ path('/competitions') }}">Competitions</a>{% if c.circuits %} / {{ c.circuits }}{% endif %}</div>
 <div class="hero">
-  {{ m.logo(c.name, None, 88) }}
+  {{ m.logo(c.name, c.logo, 88) }}
   <div>
     <h1>{{ c.name }} {% if champ %}<span class="chip champ" style="font-size: 0.45em; vertical-align: middle">Championship</span>{% endif %}</h1>
     <div class="facts">
@@ -54,8 +54,9 @@
   <tbody>
   {% for e in events %}
   <tr{% if e.status == "cancelled" %} class="cancelled"{% endif %}>
-    <td><a href="{{ event_url(c.id, e.season) }}">{{ e.season }}</a>{{ m.cites(e.cites) }}
-      {% for d in e.designations %}<div><span class="chip desig">{{ d }}</span></div>{% endfor %}</td>
+    <td><div class="who">{{ m.logo(c.name, e.logo or c.logo, 32) }}<div>
+      <a href="{{ event_url(c.id, e.season) }}">{{ e.season }}</a>{{ m.cites(e.cites) }}
+      {% for d in e.designations %}<div><span class="chip desig">{{ d }}</span></div>{% endfor %}</div></div></td>
     <td class="wide" style="white-space: nowrap">{{ e.date|nice_date }}</td>
     <td class="wide small">{% if e.status == "cancelled" %}<span class="chip cancelled">Cancelled</span>
       {% else %}{{ e.location or "" }}{% if e.format and e.format != "in-person" %} <span class="chip">{{ e.format }}</span>{% endif %}{% endif %}</td>

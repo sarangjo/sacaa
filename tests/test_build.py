@@ -192,6 +192,21 @@ def ekta_data(data, fixes=""):
     (data / "ekta" / "fixes.csv").write_text(FIXES_HEADER + fixes)
 
 
+def edit_ekta(data, changes: dict[str, dict]):
+    """Set columns (added if new) on the raw Ekta rows of an organization or instance ID."""
+    raw = data / "ekta" / "raw" / "org_instances.csv"
+    with open(raw, newline="") as f:
+        rows = list(csv.DictReader(f))
+    columns = list(rows[0]) + sorted({c for ch in changes.values() for c in ch} - set(rows[0]))
+    for row in rows:
+        for target in (row["organization_id"], row["oiid"]):
+            row.update(changes.get(target, {}))
+    with open(raw, "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=columns, restval="")
+        w.writeheader()
+        w.writerows(rows)
+
+
 def test_teams_without_school(data):
     """A team's location is its school's: a team with no school is reported, with how to give it one."""
     ekta_data(data)
@@ -212,6 +227,19 @@ def test_teams_without_school(data):
     columns = {r[1] for r in db.execute("PRAGMA table_info(team)")}
     assert not columns & {"affiliation", "city", "state", "country"}
     assert "city" not in {r[1] for r in db.execute("PRAGMA table_info(competition)")}
+
+
+def test_ekta_logos(data):
+    """A competition gets the logo of its latest season that has one; each event keeps its own."""
+    ekta_data(data)
+    edit_ekta(data, {"oi_ana23": {"logo": "https://img.example/anahat-23.png"}, "oi_ana27": {"logo": ""},
+                     "org_hum": {"logo": "https://img.example/hum.png"}})
+    db = build(data)
+    assert one(db, "SELECT logo FROM competition WHERE name = 'Anahat'") == "https://img.example/anahat-23.png"
+    assert db.execute("SELECT season, logo FROM event WHERE name LIKE 'Anahat %' AND ekta_oiid IS NOT NULL"
+                      " ORDER BY season").fetchall() == [
+        ("2022-23", "https://img.example/anahat-23.png"), ("2026-27", None)]
+    assert one(db, "SELECT logo FROM team WHERE name = 'UT Hum'") == "https://img.example/hum.png"
 
 
 def test_ekta_snapshot(data):
@@ -355,16 +383,7 @@ def test_report_lists_held_events_with_no_date(data):
 def test_placeholder_values(data):
     """'NA', 'TBD' and the like, in our CSVs or Ekta's, are reported where they are."""
     ekta_data(data)
-    raw = data / "ekta" / "raw" / "org_instances.csv"
-    with open(raw, newline="") as f:
-        rows = list(csv.DictReader(f))
-    for row in rows:
-        if row["organization_id"] == "org_hum":
-            row["twitter"] = "NA"
-    with open(raw, "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0]))
-        w.writeheader()
-        w.writerows(rows)
+    edit_ekta(data, {"org_hum": {"twitter": "NA"}})
     performances = data / "results" / "performances.csv"
     row = "Jeena,2017-18,1,CWRU Dhamakapella,,,"
     assert row in performances.read_text()

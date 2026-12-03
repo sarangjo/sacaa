@@ -16,7 +16,7 @@ per competition season (data/ekta/clean/). This module merges those into SACAA:
   links, contact details, ...); Ekta's other names become aliases. Its school,
   and so its location, is filled from the affiliation when that names a school
   in schools.csv; a team that matches none is reported as ekta_team_no_school.
-  A competition gets its website and contact details.
+  A competition gets its website, logo and contact details.
 - Each competition season becomes an event, linked by ekta_oiid. Ekta fills in
   the date, location and format where data/results/events.csv leaves them blank.
 - Ekta's `elevated` flag (a national championship) is checked against the
@@ -325,10 +325,10 @@ def _link_team(ctx, team_id, o: Org):
 def _link_competition(ctx, name, comp_id, o: Org):
     ctx.comp_by_org[o.org_id] = comp_id
     ctx.db.execute("UPDATE competition SET ekta_org_id = ?, host = coalesce(host, ?),"
-                   " school_id = coalesce(school_id, ?), website = ?, email = ?, facebook = ?, instagram = ?,"
-                   " twitter = ?, snapchat = ?, tiktok = ? WHERE id = ?",
+                   " school_id = coalesce(school_id, ?), website = ?, logo = ?, email = ?, facebook = ?,"
+                   " instagram = ?, twitter = ?, snapchat = ?, tiktok = ? WHERE id = ?",
                    (o.org_id, o.row["host"] or None, _school(ctx, o.row["affiliation"]),
-                    *(o.row[c] or None for c in ("website", *ekta_clean.CONTACT)), comp_id))
+                    *(o.row.get(c) or None for c in ("website", "logo", *ekta_clean.CONTACT)), comp_id))
     _, circuit_ids = ctx.competition_by_name[name]
     for c in o.circuit_ids:
         if c not in circuit_ids:
@@ -372,14 +372,14 @@ def link_events(ctx: Ctx, snap: Snapshot):
                               f"{name}: data/results/events.csv says {what} {mine}, Ekta says {theirs}; "
                               "kept events.csv.")
             db.execute("UPDATE event SET ekta_oiid = ?, date = coalesce(date, ?),"
-                       " location = coalesce(location, ?), format = coalesce(format, ?) WHERE id = ?",
-                       (e.oiid, date, location if fmt != "virtual" else None, fmt, event_id))
+                       " location = coalesce(location, ?), format = coalesce(format, ?), logo = ? WHERE id = ?",
+                       (e.oiid, date, location if fmt != "virtual" else None, fmt, r.get("logo") or None, event_id))
         else:
             event_id = db.execute(
-                "INSERT INTO event (name, competition_id, season, date, location, format,"
-                " ekta_oiid, data_ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO event (name, competition_id, season, date, location, format, logo,"
+                " ekta_oiid, data_ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (f"{comp_names[comp_id]} {e.season}", comp_id, e.season, date,
-                 location if fmt != "virtual" else None, fmt, e.oiid, f"ekta {e.oiid}"),
+                 location if fmt != "virtual" else None, fmt, r.get("logo") or None, e.oiid, f"ekta {e.oiid}"),
             ).lastrowid
         ctx.event_by_oiid[e.oiid] = event_id
 
