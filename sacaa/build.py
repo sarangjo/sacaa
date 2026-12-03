@@ -92,6 +92,8 @@ class Ctx:
     team_by_org: dict[str, int] = field(default_factory=dict)
     comp_by_org: dict[str, int] = field(default_factory=dict)
     event_by_oiid: dict[str, int] = field(default_factory=dict)
+    ekta_affiliation: dict[int, str] = field(default_factory=dict)   # team -> Ekta's affiliation text
+    team_ref: dict[int, str] = field(default_factory=dict)           # team -> its data/teams.csv line
 
     def competition(self, name: str, where: str) -> tuple[str, int, tuple[int, ...]]:
         """Look up a competition by its name or an alias -> (name, id, circuits)."""
@@ -214,6 +216,7 @@ def seed(ctx: Ctx):
         ).lastrowid
         ctx.team_names[team_id] = row["name"]
         ctx.curated_team_ids.add(team_id)
+        ctx.team_ref[team_id] = f"data/teams.csv line {n}"
         if row.get("ekta_org_id"):
             ctx.ekta_override[("team", team_id)] = row["ekta_org_id"]
         for name in [row["name"], *row["aliases"].split(";")]:
@@ -515,6 +518,25 @@ def post_checks(ctx: Ctx):
                           f"{a!r} and {b!r} look like the same person spelled differently.")
     award_teams(ctx)
     placeholders(ctx)
+    teams_without_school(ctx)
+
+
+def teams_without_school(ctx: Ctx):
+    """A team's location (city, state, place on the map) is its school's, so a team with no
+    school has none. Teams created from an unknown name are already reported as unknown_team."""
+    for team_id, name in ctx.db.execute("SELECT id, name FROM team WHERE school_id IS NULL ORDER BY name"):
+        if team_id in ctx.ekta_affiliation:
+            affiliation = ctx.ekta_affiliation[team_id]
+            said = (f"Ekta's affiliation {affiliation!r} doesn't match a school in data/schools.csv"
+                    if affiliation else "Ekta gives no affiliation")
+            fix = (f"add its school to data/schools.csv (or {affiliation!r} as an alias of it), or "
+                   if affiliation else "")
+            ctx.issue("data/ekta/clean/teams.csv", "warning", "ekta_team_no_school",
+                      f"{name}: {said}, so the team has no school and no location. To fix, {fix}set its "
+                      "school in data/teams.csv (adding the team there if it isn't).")
+        elif team_id in ctx.curated_team_ids:
+            ctx.issue(ctx.team_ref[team_id], "warning", "team_no_school",
+                      f"{name} has no school, so it has no location; fill in its school.")
 
 
 # Cell values that mean "nothing" (no account, not known yet): a blank cell says that, and these

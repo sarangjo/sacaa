@@ -12,10 +12,11 @@ per competition season (data/ekta/clean/). This module merges those into SACAA:
   ("UCB Dil Se" / "Dil Se"), and reported as ekta_matched_by_school.
 - Ekta organizations with no SACAA match become new teams and competitions; a
   new competition Ekta ever marks `elevated` gets type 'championship'.
-- A team gets the details of its latest Ekta season (affiliation, location,
-  gender, colors, music links, contact details, ...); Ekta's other names
-  become aliases. Its school is filled from the affiliation when that names a
-  school in schools.csv. A competition gets its website and contact details.
+- A team gets the details of its latest Ekta season (gender, colors, music
+  links, contact details, ...); Ekta's other names become aliases. Its school,
+  and so its location, is filled from the affiliation when that names a school
+  in schools.csv; a team that matches none is reported as ekta_team_no_school.
+  A competition gets its website and contact details.
 - Each competition season becomes an event, linked by ekta_oiid. Ekta fills in
   the date, location and format where data/results/events.csv leaves them blank.
 - Ekta's `elevated` flag (a national championship) is checked against the
@@ -298,16 +299,17 @@ def _link_team(ctx, team_id, o: Org):
     ctx.team_by_org[o.org_id] = team_id
     r = o.row
     # Ekta's details fill the team; what SACAA's own files say (school, founded year) wins.
+    # Its location is its school's, so Ekta's city and state aren't kept; the affiliation is kept
+    # only to explain a team that matches no school (build.teams_without_school).
+    ctx.ekta_affiliation[team_id] = r["affiliation"]
     ctx.db.execute(
-        "UPDATE team SET ekta_org_id = ?, school_id = coalesce(school_id, ?), affiliation = ?, city = ?,"
-        " state = ?, country = ?, founded_year = coalesce(founded_year, ?), gender = ?, website = ?,"
+        "UPDATE team SET ekta_org_id = ?, school_id = coalesce(school_id, ?),"
+        " founded_year = coalesce(founded_year, ?), gender = ?, website = ?,"
         " logo = ?, primary_color = ?, secondary_color = ?, spotify = ?, youtube = ?,"
         " apple_music = ?, soundcloud = ?, amazon_music = ?, email = ?, facebook = ?, instagram = ?,"
         " twitter = ?, snapchat = ?, tiktok = ?, ekta_first_season = ?, ekta_last_season = ?"
         " WHERE id = ?",
-        (o.org_id, _school(ctx, r["affiliation"]), *(r[c] or None for c in ("affiliation", "city", "state",
-                                                                            "country")),
-         _year(r["founded_year"]),
+        (o.org_id, _school(ctx, r["affiliation"]), _year(r["founded_year"]),
          r["gender"] if r["gender"] in ("all-female", "all-male", "mixed") else None,
          *(r[c] or None for c in ("website", "logo", "primary_color", "secondary_color",
                                   "spotify", "youtube", "apple_music", "soundcloud", "amazon_music",

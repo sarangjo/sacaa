@@ -86,17 +86,14 @@ CREATE TABLE school_alias (
 );
 
 -- A team's lasting identity (Ekta: an Organization with team instances).
--- The details below come from the team's latest Ekta season (data/ekta/clean/teams.csv);
+-- Its location is its school's. The details below come from the team's latest Ekta
+-- season (data/ekta/clean/teams.csv);
 -- each Ekta team's seasons are compressed into this one record.
 CREATE TABLE team (
     id                 INTEGER PRIMARY KEY,
     name               TEXT NOT NULL,
     circuit_id         INTEGER NOT NULL REFERENCES circuit(id),
-    school_id          INTEGER REFERENCES school(id),
-    affiliation        TEXT,          -- school as Ekta writes it
-    city               TEXT,
-    state              TEXT,
-    country            TEXT,
+    school_id          INTEGER REFERENCES school(id),   -- also its location: city, state, map coordinates
     founded_year       INTEGER,
     gender             TEXT CHECK (gender IN ('all-female', 'all-male', 'mixed')),
     website            TEXT,
@@ -145,7 +142,6 @@ CREATE TABLE competition (
     type         TEXT NOT NULL DEFAULT 'competition' CHECK (type IN ('competition', 'championship')),
     school_id    INTEGER REFERENCES school(id),   -- the university it's held at
     host         TEXT,                            -- the organization that puts it on
-    city         TEXT,
     website      TEXT,                            -- from Ekta, with the contact details below
     email        TEXT,
     facebook     TEXT,

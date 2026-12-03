@@ -10,7 +10,7 @@
     <h1>{{ t.name }}</h1>
     <div class="facts">
       {% if t.school_name or t.school %}<span>{{ t.school_name or t.school }}</span>{% endif %}
-      {% set where = place(t.city or t.school_city, t.state or t.school_state) %}
+      {% set where = place(t.city, t.state) %}
       {% if where %}<span>{{ where }}</span>{% endif %}
       <span>{{ t.circuit }}</span>
       {% if t.founded_year %}<span>Founded {{ t.founded_year }}</span>{% endif %}

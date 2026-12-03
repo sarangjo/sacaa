@@ -12,7 +12,7 @@
     <div class="facts">
       {% if c.host %}<span>Hosted by {{ c.host }}</span>{% endif %}
       {% if c.school_name or c.school %}<span>{{ c.school_name or c.school }}</span>{% endif %}
-      {% set where = place(c.city or c.school_city, c.school_state) %}
+      {% set where = place(c.city, c.state) %}
       {% if where %}<span>{{ where }}</span>{% endif %}
       {% if c.circuits %}<span>{{ c.circuits }}</span>{% endif %}
     </div>

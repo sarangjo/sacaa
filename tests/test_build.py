@@ -192,6 +192,28 @@ def ekta_data(data, fixes=""):
     (data / "ekta" / "fixes.csv").write_text(FIXES_HEADER + fixes)
 
 
+def test_teams_without_school(data):
+    """A team's location is its school's: a team with no school is reported, with how to give it one."""
+    ekta_data(data)
+    db = build(data)
+    issues = db.execute("SELECT kind, data_ref, message FROM import_issue WHERE kind LIKE '%no_school'"
+                        " ORDER BY kind, message").fetchall()
+    assert [(k, r, m.split(":")[0] if k.startswith("ekta") else m.split(" has")[0]) for k, r, m in issues] == [
+        ("ekta_team_no_school", "data/ekta/clean/teams.csv", "Dhamakapella (3)"),
+        ("ekta_team_no_school", "data/ekta/clean/teams.csv", "Texas Swaram"),
+        ("team_no_school", "data/teams.csv line 8", "Ektaal A Cappella"),
+        ("team_no_school", "data/teams.csv line 22", "Raagapella"),
+        ("team_no_school", "data/teams.csv line 28", "Spartan Sur")]
+    assert issues[1][2] == (
+        "Texas Swaram: Ekta's affiliation 'Texas A&M' doesn't match a school in data/schools.csv, so the team "
+        "has no school and no location. To fix, add its school to data/schools.csv (or 'Texas A&M' as an alias "
+        "of it), or set its school in data/teams.csv (adding the team there if it isn't).")
+    # The team table has no location of its own.
+    columns = {r[1] for r in db.execute("PRAGMA table_info(team)")}
+    assert not columns & {"affiliation", "city", "state", "country"}
+    assert "city" not in {r[1] for r in db.execute("PRAGMA table_info(competition)")}
+
+
 def test_ekta_snapshot(data):
     ekta_data(data)
     teams = data / "teams.csv"
@@ -217,9 +239,9 @@ def test_ekta_snapshot(data):
     assert q("SELECT c.name FROM team t JOIN circuit c ON c.id = t.circuit_id WHERE t.ekta_org_id = 'org_rawu'") == [("Raas",)]
     # A team's Ekta seasons are compressed into one record with its latest season's details;
     # SACAA's own school and Ekta's older details aren't overwritten by blanks.
-    assert q("SELECT gender, affiliation, website, founded_year, ekta_first_season, ekta_last_season,"
+    assert q("SELECT gender, website, founded_year, ekta_first_season, ekta_last_season,"
              " (SELECT short_name FROM school WHERE id = school_id) FROM team WHERE name = 'UT Hum'") == [
-        ("mixed", "UT Austin", "https://hum.example", None, "2019-20", "2024-25", "UT")]
+        ("mixed", "https://hum.example", None, "2019-20", "2024-25", "UT")]
     assert one(db, "SELECT count(*) FROM team_alias WHERE alias = 'Hum'") == 1         # older name -> alias
     # An Ekta-only team gets its school from its affiliation.
     assert q("SELECT gender, (SELECT short_name FROM school WHERE id = school_id) FROM team"

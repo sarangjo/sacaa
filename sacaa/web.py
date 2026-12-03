@@ -123,7 +123,7 @@ def short_url(url: str | None) -> str | None:
 
 
 def place(*parts) -> str:
-    """City, state, with an all-capitals city (as some Ekta teams have it) in title case."""
+    """City, state; an all-capitals city in title case."""
     return ", ".join(p.title() if p.isupper() and len(p) > 2 else p for p in parts if p)
 
 
@@ -297,7 +297,7 @@ async def home(request, datasette):
 
 
 TEAM_SUMMARY = """
-SELECT ts.*, t.name, t.logo, t.city, t.state, s.short_name AS school, s.name AS school_name,
+SELECT ts.*, t.name, t.logo, s.city, s.state, s.short_name AS school, s.name AS school_name,
        ci.name AS circuit
 FROM team_summary ts JOIN team t ON t.id = ts.team_id
 LEFT JOIN school s ON s.id = t.school_id JOIN circuit ci ON ci.id = t.circuit_id
@@ -316,8 +316,8 @@ async def team(request, datasette):
     if team_id is None:
         return await _not_found(site, "team")
     t = (await site.rows(
-        "SELECT t.*, s.short_name AS school, s.name AS school_name, s.city AS school_city,"
-        " s.state AS school_state, ci.name AS circuit FROM team t LEFT JOIN school s ON s.id = t.school_id"
+        "SELECT t.*, s.short_name AS school, s.name AS school_name, s.city, s.state,"
+        " ci.name AS circuit FROM team t LEFT JOIN school s ON s.id = t.school_id"
         " JOIN circuit ci ON ci.id = t.circuit_id WHERE t.id = ?", [team_id]))[0]
     summary = (await site.rows(TEAM_SUMMARY + " WHERE t.id = ?", [team_id]))[0]
     performances = await site.rows(
@@ -402,7 +402,7 @@ async def competition(request, datasette):
     if comp_id is None:
         return await _not_found(site, "competition")
     c = (await site.rows(
-        "SELECT c.*, s.short_name AS school, s.name AS school_name, s.city AS school_city, s.state AS school_state,"
+        "SELECT c.*, s.short_name AS school, s.name AS school_name, s.city, s.state,"
         " (SELECT group_concat(ci.name, ', ') FROM competition_circuit cc JOIN circuit ci ON ci.id = cc.circuit_id"
         "   WHERE cc.competition_id = c.id) AS circuits"
         " FROM competition c LEFT JOIN school s ON s.id = c.school_id WHERE c.id = ?", [comp_id]))[0]

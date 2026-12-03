@@ -53,7 +53,7 @@ databases:
       import_issue:
         description: Data-quality warnings from the last build, each pointing at the file and line to fix.
       team:
-        description: Teams. Names and schools are curated in data/teams.csv; the other details come from the team's latest season in Ekta (data/ekta/clean/teams.csv).
+        description: Teams. A team's location is its school's. Names and schools are curated in data/teams.csv; the other details come from the team's latest season in Ekta (data/ekta/clean/teams.csv).
       school_alias:
         description: Other names for schools, used to match data files and Ekta affiliations. Curated in the aliases column of data/schools.csv.
       team_alias:
