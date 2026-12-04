@@ -41,7 +41,7 @@ def test_fill_numbers_blank_ids_from_the_largest(data):
     path = awards_csv(data)
     set_id(path, "5", "")
     set_id(path, "279", "300")            # the largest, so new rows start after it
-    path.write_text(path.read_text() + ',Jeena,2017-18,Outstanding Male Solo,,,TAMU Swaram,,"a, b",,,\n')
+    path.write_text(path.read_text() + ',Jeena,2017-18,Outstanding Male Solo,,TAMU Swaram,,"a, b",,,\n')
     before = path.read_text().splitlines()
     assert ids.fill(data) == ["data/results/awards.csv: numbered 2 rows (id 301–302)"]
     after = path.read_text().splitlines()

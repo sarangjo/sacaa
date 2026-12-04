@@ -90,7 +90,7 @@ Every row also has an `id`, the first column: a whole number, unique within its 
 - **`performances.csv`**: one row per team that competed at an event (it was called `placements.csv`). `placement` is a number for a team that placed (two teams with the same placement are a tie), or blank for a team that competed but didn't place. `video_url` is the set's main video, and holds one link: any other videos go in `links.csv` (the build stops on a second link here, or on a value that isn't a link). A team can only be listed once per event. Every team at an event that won an award or has a link must have a row here (the build stops otherwise), so this file is the full record of who competed.
 - **`awards.csv`**: one row per award winner:
   - `team` is required, and the team needs a `performances.csv` row for the event (with a blank placement if it didn't place). In the database an award belongs to that performance, which gives it its event, team and video.
-  - `category` must be in `data/award_categories.csv`. `award_as_printed` is the competition's own wording, if it differs.
+  - `category` must be in `data/award_categories.csv`.
   - `people` is `;`-separated. `song` and `notes` are optional.
   - There's no video column: the team's video goes on its `performances.csv` row, and any more in `links.csv`. A video of the award being announced is a source: cite it in `source`, with a timestamp.
   - `whole_team` = `yes` means the award went to the whole team, even though its category usually goes to a person (e.g. an "Outstanding Male Solo" given to the whole team). Such a row has no `people`, and a `team` category (e.g. "Outstanding Arrangement") never has `whole_team` set, since it already goes to the whole team.

@@ -54,7 +54,7 @@ FORMS = {
     "performances": ("results/performances.csv",
                    ["placement", "team", "video_url", "notes", "source", "secondary_source"]),
     "awards": ("results/awards.csv",
-               ["category", "award_as_printed", "people", "team", "whole_team", "song",
+               ["category", "people", "team", "whole_team", "song",
                 "notes", "source", "secondary_source"]),
 }
 # Kept from the row just added, since the next row usually comes from the same place.
@@ -473,7 +473,7 @@ async def _event_page(datasette, request, error: tuple[str, str] | None = None,
             "missing": name, "no_results": [], "no_awards": [],
             "events": [r[0] for r in (await db.execute("SELECT name FROM event ORDER BY name")).rows]}, 404)
     results = (await db.execute(
-        "SELECT section, result, award_as_printed, team, people, song, video_url, notes, data_ref"
+        "SELECT section, result, team, people, song, video_url, notes, data_ref"
         " FROM event_results WHERE event_id = ?", [event["id"]])).rows
     videos: dict[str, list[dict]] = {}       # team -> its main video, then its links
     for v in (await db.execute("SELECT team, kind, url, notes FROM performance_videos WHERE event_id = ?"

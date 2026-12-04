@@ -76,7 +76,7 @@ def test_results_import(data):
                                      " AND season = '2012-13' AND placement = 3")} == {"3rd (tie)"}
     # Results that only existed as comments in the original spreadsheet.
     assert db.execute("SELECT people, team FROM award_winners WHERE competition = 'All-American Awaaz' AND season = '2016-17'"
-                      " AND category = 'Outstanding Vocal Percussion'").fetchone() == ("Souvik Ghosh", "MIT Ohms")
+                      " AND category = 'Outstanding Vocal Percussionist'").fetchone() == ("Souvik Ghosh", "MIT Ohms")
     # Two songs, two teams, no names: each team gets its own song.
     assert db.execute("SELECT team, song_title FROM award_winners WHERE competition = 'Anahat' AND season = '2019-20'"
                       " AND category LIKE '%Arrangement' ORDER BY team").fetchall() == [
@@ -123,7 +123,7 @@ def test_citations(data):
     sources = data / "sources.csv"
     sources.write_text(sources.read_text() + "anahat-2013-video,video,Anahat 2013 full show,https://youtu.be/anahat13,,,\n")
     awards = data / "results" / "awards.csv"
-    row = "Jeena,2017-18,Outstanding Male Solo,,Madhav Nandan,CWRU Dhamakapella,,,,,asa-xlsx Jeena!E2"
+    row = "Jeena,2017-18,Outstanding Male Solo,Madhav Nandan,CWRU Dhamakapella,,,,,asa-xlsx Jeena!E2"
     assert row in awards.read_text()
     awards.write_text(awards.read_text().replace(row, row.replace(
         ",,asa-xlsx Jeena!E2", ",anahat-2013-video 1:02:03; https://instagram.com/p/xyz,asa-xlsx Jeena!E2")))
@@ -419,9 +419,9 @@ def test_placeholder_values(data):
 
 def test_whole_team_award(data):
     awards = data / "results" / "awards.csv"
-    row = "Gathe Raho,2013-14,Outstanding Male Solo,,,CMU Deewane,,"
+    row = "Gathe Raho,2013-14,Outstanding Male Solo,,CMU Deewane,,"
     assert row in awards.read_text()
-    awards.write_text(awards.read_text().replace(row, "Gathe Raho,2013-14,Outstanding Male Solo,,,CMU Deewane,yes,"))
+    awards.write_text(awards.read_text().replace(row, "Gathe Raho,2013-14,Outstanding Male Solo,,CMU Deewane,yes,"))
     db = build(data)
     assert db.execute("SELECT people, team FROM award_winners WHERE competition = 'Gathe Raho' AND season = '2013-14'"
                       " AND category = 'Outstanding Male Solo'").fetchone() == ("(whole team)", "CMU Deewane")
@@ -436,7 +436,7 @@ def test_a_persons_awards_for_different_teams(data):
                                    " WHERE kind LIKE 'person_awards%'").fetchall()
     assert issues(build(data)) == []
     # At another event: maybe they moved, so only noted.
-    later = "Jeena,2018-19,Outstanding Male Solo,,Keshav Kalathoor,UGA Kalakaar,"
+    later = "Jeena,2018-19,Outstanding Male Solo,Keshav Kalathoor,UGA Kalakaar,"
     assert later in awards.read_text()
     awards.write_text(awards.read_text().replace(later, later.replace("Keshav Kalathoor", "Madhav Nandan")))
     assert issues(build(data)) == [(
@@ -445,7 +445,7 @@ def test_a_persons_awards_for_different_teams(data):
         "UGA Kalakaar (Jeena 2018-19, data/results/awards.csv id 5). Fine if they moved or sang with more than "
         "one team; otherwise check the team on each award."))]
     # At the same event: almost certainly a mistake.
-    same = "Jeena,2017-18,Outstanding Female Solo,,Elle Knowlton,UMiami Tufaan,"
+    same = "Jeena,2017-18,Outstanding Female Solo,Elle Knowlton,UMiami Tufaan,"
     awards.write_text(awards.read_text().replace(same, same.replace("Elle Knowlton", "Madhav Nandan")))
     assert issues(build(data)) == [(
         "warning", "person_awards_two_teams_one_event",
@@ -454,14 +454,14 @@ def test_a_persons_awards_for_different_teams(data):
         "Check the team on each award, or whether these are two people with the same name."))]
 
 
-MALE_SOLO = "Gathe Raho,2013-14,Outstanding Male Solo,,,CMU Deewane,,"
-ARRANGEMENT = "Jeena,2018-19,Outstanding Arrangement,,,UMD Anokha,,"
+MALE_SOLO = "Gathe Raho,2013-14,Outstanding Male Solo,,CMU Deewane,,"
+ARRANGEMENT = "Jeena,2018-19,Outstanding Arrangement,,UMD Anokha,,"
 
 
 @pytest.mark.parametrize("row, replacement, message", [
-    (MALE_SOLO, "Gathe Raho,2013-14,Outstanding Male Solo,,Someone,CMU Deewane,yes,", "a whole_team award has no people"),
-    (MALE_SOLO, "Gathe Raho,2013-14,Outstanding Male Solo,,,CMU Deewane,true,", "should be 'yes' or blank"),
-    (ARRANGEMENT, "Jeena,2018-19,Outstanding Arrangement,,,UMD Anokha,yes,",
+    (MALE_SOLO, "Gathe Raho,2013-14,Outstanding Male Solo,Someone,CMU Deewane,yes,", "a whole_team award has no people"),
+    (MALE_SOLO, "Gathe Raho,2013-14,Outstanding Male Solo,,CMU Deewane,true,", "should be 'yes' or blank"),
+    (ARRANGEMENT, "Jeena,2018-19,Outstanding Arrangement,,UMD Anokha,yes,",
      "Outstanding Arrangement is a team award .* leave whole_team blank"),
 ])
 def test_bad_whole_team_rows(data, row, replacement, message):
@@ -610,11 +610,11 @@ def test_lineups_and_videos(data):
 
 @pytest.mark.parametrize("file, row, message", [
     # An award or a team's link needs the team's performances.csv row; nothing makes one up.
-    ("awards.csv", "Jeena,2017-18,Outstanding Male Solo,,,USC Asli Baat,,,,,",
+    ("awards.csv", "Jeena,2017-18,Outstanding Male Solo,,USC Asli Baat,,,,,",
      "USC Asli Baat isn't in data/results/performances.csv for Jeena 2017-18"),
     ("links.csv", "Jeena,2017-18,USC Asli Baat,video,https://v.example/asli,,",
      "USC Asli Baat isn't in data/results/performances.csv for Jeena 2017-18"),
-    ("awards.csv", "Jeena,2017-18,Outstanding Male Solo,,Someone,,,,,,", "team is blank"),
+    ("awards.csv", "Jeena,2017-18,Outstanding Male Solo,Someone,,,,,,", "team is blank"),
 ])
 def test_awards_and_links_need_a_performance(data, file, row, message):
     add_rows(data / "results" / file, row)

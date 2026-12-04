@@ -73,7 +73,7 @@
   <tbody>
   {% for a in awards %}
   <tr>
-    <td><b>{{ a.category }}</b>{% if a.as_printed %}<div class="muted small">“{{ a.as_printed }}”</div>{% endif %}{{ m.cites(a.cites) }}</td>
+    <td><b>{{ a.category }}</b>{{ m.cites(a.cites) }}</td>
     <td>{{ a.winners }}</td>
     <td><div class="who">{{ m.logo(a.team, a.logo, 24) }}<a href="{{ team_url(a.team_id) }}">{{ a.team }}</a></div></td>
     <td class="wide">{% if a.song_title %}<i>{{ a.song_title }}</i>{% endif %}</td>

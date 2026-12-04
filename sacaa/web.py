@@ -225,7 +225,7 @@ class Site:
 
     async def awards(self, where: str, params) -> list[dict]:
         return await self.rows(
-            "SELECT a.id, a.performance_id, ac.name AS category, ac.kind, nullif(a.label, ac.name) AS as_printed,"
+            "SELECT a.id, a.performance_id, ac.name AS category, ac.kind,"
             " a.whole_team, a.song_title, a.notes, p.team_id, t.name AS team, t.logo,"
             " (SELECT group_concat(pe.name, ', ') FROM award_person ap JOIN person pe ON pe.id = ap.person_id"
             "   WHERE ap.award_id = a.id) AS people"

@@ -53,7 +53,7 @@
   <tbody>
   {% for r in results %}
   <tr>
-    <td>{{ r.result }}{% if r.award_as_printed %} <span class="ar-meta">(“{{ r.award_as_printed }}”)</span>{% endif %}</td>
+    <td>{{ r.result }}</td>
     <td>{{ r.team or "" }}</td>
     <td>{{ r.people or "" }}</td>
     <td>{{ r.song or "" }}</td>
@@ -141,7 +141,6 @@
         {% for c in categories %}<option data-kind="{{ c.kind }}"{% if v.get("category") == c.name %} selected{% endif %}>{{ c.name }}</option>{% endfor %}
       </select>
     </label>
-    {{ field("awards", "award_as_printed", "As printed (if different)") }}
     {{ field("awards", "people", "People (; between names)", "ar-wide") }}
     <label>Team
       <select name="team" required>

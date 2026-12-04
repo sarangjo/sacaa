@@ -91,7 +91,6 @@
         {% for c in categories %}<option data-kind="{{ c.kind }}"{% if values.get("category") == c.name %} selected{% endif %}>{{ c.name }}</option>{% endfor %}
       </select>
     </label>
-    {{ field("award_as_printed", "As printed (if different)") }}
     {{ field("people", "People (; between names)", "ar-wide") }}
     <label>Team
       <select name="team" required>

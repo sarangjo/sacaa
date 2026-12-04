@@ -25,7 +25,6 @@
 {% macro award_line(a, team_link=False) -%}
 <div class="award">
   <span class="cat">{{ a.category }}</span>
-  {%- if a.as_printed %} <span class="muted small">(“{{ a.as_printed }}”)</span>{% endif %}
   {%- if a.winners %} · {{ a.winners }}{% endif %}
   {%- if team_link %} · <a href="{{ team_url(a.team_id) }}">{{ a.team }}</a>{% endif %}
   {%- if a.song_title %} · <i>{{ a.song_title }}</i>{% endif %}

@@ -255,7 +255,6 @@ CREATE TABLE award (
     id              INTEGER PRIMARY KEY,    -- its row's id in data/results/awards.csv
     performance_id  INTEGER NOT NULL REFERENCES performance(id),
     category_id     INTEGER NOT NULL REFERENCES award_category(id),
-    label           TEXT,                   -- award name as printed by this competition
     whole_team      INTEGER NOT NULL DEFAULT 0 CHECK (whole_team IN (0, 1)),  -- 1 = given to the whole team, even if the category is usually individual
     song_title      TEXT,
     notes           TEXT,
@@ -346,7 +345,6 @@ SELECT
     c.type,
     e.season,
     ac.name              AS category,
-    a.label              AS award_as_printed,
     CASE WHEN a.whole_team THEN '(whole team)' ELSE
     (SELECT group_concat(pe.name, ', ')
        FROM award_person ap JOIN person pe ON pe.id = ap.person_id
@@ -382,7 +380,6 @@ SELECT * FROM (
         e.season,
         CASE WHEN p.placement IS NULL THEN 'competed' ELSE 'placement' END  AS section,
         coalesce(p.placement_label, 'competed')  AS result,
-        NULL                 AS award_as_printed,
         t.name               AS team,
         NULL                 AS people,
         NULL                 AS song,
@@ -408,7 +405,6 @@ SELECT * FROM (
         e.season,
         'award',
         ac.name,
-        nullif(a.label, ac.name),
         t.name,
         CASE WHEN a.whole_team THEN '(whole team)' ELSE
         (SELECT group_concat(pe.name, ', ')
@@ -467,7 +463,6 @@ SELECT * FROM (
         c.type,
         CASE WHEN p.placement IS NULL THEN 'competed' ELSE 'placement' END  AS section,
         coalesce(p.placement_label, 'competed')  AS result,
-        NULL                 AS award_as_printed,
         NULL                 AS people,
         NULL                 AS song,
         p.video_url,
@@ -497,7 +492,6 @@ SELECT * FROM (
         c.type,
         'award',
         ac.name,
-        nullif(a.label, ac.name),
         CASE WHEN a.whole_team THEN '(whole team)' ELSE
         (SELECT group_concat(pe.name, ', ')
            FROM award_person ap JOIN person pe ON pe.id = ap.person_id

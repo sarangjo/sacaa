@@ -243,10 +243,9 @@ def load_awards(ctx: Ctx):
                              "performances.csv row (more videos in links.csv)")
         perf_id = performance_for(ctx, event_id, team_id, "award", where)
         award_id = ctx.db.execute(
-            "INSERT INTO award (id, performance_id, category_id, label, whole_team, song_title, notes, data_ref)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (int(row["id"]), perf_id, ctx.category_ids[category], row["award_as_printed"] or category,
-             int(whole_team), row["song"] or None, row["notes"] or None, where),
+            "INSERT INTO award (id, performance_id, category_id, whole_team, song_title, notes, data_ref)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (int(row["id"]), perf_id, ctx.category_ids[category], int(whole_team), row["song"] or None, row["notes"] or None, where),
         ).lastrowid
         cite(ctx, "award", award_id, row, where)
         for name in people:
@@ -254,7 +253,7 @@ def load_awards(ctx: Ctx):
                            (award_id, ctx.person(name)))
         if ctx.category_kind[category] == "individual" and not people and not whole_team:
             ctx.issue(where, "info", "award_missing_person",
-                      f"{row['award_as_printed'] or category}: no winner name recorded.")
+                      f"{category}: no winner name recorded.")
 
 
 OTHER_VIDEOS = ("the main video; add each of the others to data/results/links.csv for this team as an "
