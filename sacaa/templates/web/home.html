@@ -28,11 +28,13 @@ competed where, who placed, who won what, with videos and sources wherever they'
       {% endfor %}
       </tbody>
     </table>
+    <p class="small"><a href="{{ path('/seasons') }}">Every season's results →</a></p>
   </div>
   <div>
     <h2>Explore</h2>
     <p><a href="{{ path('/teams') }}">Every team</a>, with its history at every competition.</p>
     <p><a href="{{ path('/competitions') }}">Every competition</a>, with each year's results.</p>
+    <p><a href="{{ path('/seasons') }}">Every season</a>, with each event's top three.</p>
     <p><a href="{{ path('/map') }}">The map</a> of teams and competitions.</p>
     <p><a href="{{ data_url }}">The data explorer</a>, to query every table yourself.</p>
   </div>

@@ -129,6 +129,47 @@ def test_event_page(pages):
     placings = page.text.split("<h2>Placings</h2>", 1)[1].split("</table>", 1)[0]
     assert re.findall(r'href="/teams/([^"]+)"', placings) == ["cwru-dhamakapella", "tamu-swaram", "umiami-tufaan"]
     assert "2018-19 →" in words      # the next season
+    # The season in the breadcrumbs goes to that season's page.
+    crumbs = page.text.split('<div class="crumbs">', 1)[1].split("</div>", 1)[0]
+    assert crumbs.endswith('<a href="/seasons/2017-18">2017-18</a>')
+
+
+def test_seasons_page(pages, data):
+    db = sqlite3.connect(data.parent / "t.db")
+    latest = db.execute("SELECT max(season) FROM event e WHERE status = 'held'"
+                        " AND EXISTS (SELECT 1 FROM performance p WHERE p.event_id = e.id)").fetchone()[0]
+    assert f"<h1>{latest} season</h1>" in pages("/seasons").text      # the latest with results
+    page = pages("/seasons/2017-18")
+    assert page.status_code == 200
+    words = text(page.text)
+    assert "2017-18 season" in words and "← 2016-17" in words and "2018-19 →" in words
+    rows = re.findall(r"<tr[^>]*>.*?</tr>", page.text.split("<tbody>", 1)[1], re.DOTALL)
+    held = db.execute("SELECT count(*) FROM event WHERE season = '2017-18' AND status = 'held'").fetchone()[0]
+    assert len(rows) == held
+    # The championship first; Jeena's top three in place order, each in its own column.
+    assert "All-American Awaaz 2017-18" in rows[0] and 'class="champ"' in rows[0]
+    jeena = next(r for r in rows if 'href="/competitions/jeena/2017-18"' in r)
+    cells = re.findall(r"<td>(.*?)</td>", jeena, re.DOTALL)
+    assert [re.findall(r'href="/teams/([^"]+)"', c) for c in cells[1:4]] == \
+        [["cwru-dhamakapella"], ["tamu-swaram"], ["umiami-tufaan"]]
+    # Every season with a held event is in the list, the one shown marked.
+    listed = re.findall(r'href="/seasons/([^"]+)"', page.text.split('class="chips season-list"', 1)[1].split("</nav>", 1)[0])
+    assert listed == [r[0] for r in db.execute(
+        "SELECT DISTINCT season FROM event WHERE status = 'held' ORDER BY season DESC")]
+    assert 'class="chip here" href="/seasons/2017-18"' in page.text
+
+
+def test_seasons_page_links(pages, data):
+    db = sqlite3.connect(data.parent / "t.db")
+    db.execute("UPDATE event SET video_url = 'https://youtu.be/show' WHERE name = 'Jeena 2017-18'")
+    event_id = db.execute("SELECT id FROM event WHERE name = 'Jeena 2017-18'").fetchone()[0]
+    db.execute("INSERT INTO link (event_id, kind, url, notes) VALUES (?, 'page', 'https://example.org/r', 'Results')",
+               [event_id])
+    db.commit()
+    jeena = next(r for r in re.findall(r"<tr[^>]*>.*?</tr>", pages("/seasons/2017-18").text, re.DOTALL)
+                 if 'href="/competitions/jeena/2017-18"' in r)
+    assert '<a href="https://youtu.be/show" target="_blank" rel="noopener">Full show</a>' in jeena
+    assert '<a href="https://example.org/r" target="_blank" rel="noopener">Results</a>' in jeena
 
 
 def test_map_page(pages, data):
@@ -142,7 +183,8 @@ def test_map_page(pages, data):
     assert "leaflet" in page.text
 
 
-@pytest.mark.parametrize("path", ["/teams/nobody", "/competitions/nothing", "/competitions/jeena/1999-00"])
+@pytest.mark.parametrize("path", ["/teams/nobody", "/competitions/nothing", "/competitions/jeena/1999-00",
+                                  "/seasons/1999-00"])
 def test_unknown_pages(pages, path):
     page = pages(path)
     assert page.status_code == 404 and "No such" in page.text

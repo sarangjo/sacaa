@@ -79,14 +79,18 @@ class Change:
 
 def same_event(row: dict[str, str], competition: str, season: str) -> bool:
     """Whether a CSV row is for this event, reading its competition and season the way the
-    build does: by name or alias (A3 for All-American Awaaz), and 2017 as 2016-17."""
+    build does: by name or alias (A3 for All-American Awaaz), and 2017 as 2016-17. A
+    competition that's only in Ekta isn't in competitions.csv; the build knows it by its
+    own name, so the row's name is compared with it directly."""
     try:
         row_season, _ = b.csv_season((row.get("season") or "").strip(), "")
     except SystemExit:
         return False
     names = {b.key(n): c["name"] for c in b.read_csv("competitions.csv")
              for n in [c["name"], *c["aliases"].split(";")] if n.strip()}
-    return row_season == season and names.get(b.key(row.get("competition") or "")) == competition
+    written = b.key(row.get("competition") or "")
+    same = names[written] == competition if written in names else written == b.key(competition)
+    return row_season == season and same
 
 
 YOUTUBE_HOSTS = {"youtu.be", "youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com"}

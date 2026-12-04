@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% set section = "seasons" %}
+{% block title %}{{ season }} season{% endblock %}
+{% block head %}
+<style>
+  .season-list { margin: 0.4em 0 0.8em; }
+  .season-list .chip.here { background: var(--ink); color: #fff; font-weight: 600; }
+  .scroll { overflow-x: auto; }       /* the table scrolls sideways on a phone */
+  .scroll table.list { min-width: 640px; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="crumbs">Seasons</div>
+<h1>{{ season }} season</h1>
+<p class="muted">{{ events|length }} event{{ "s" if events|length != 1 }}
+  {%- if with_results != events|length %}, {{ with_results }} with results recorded{% endif %}.</p>
+<nav class="chips season-list" aria-label="Seasons">
+  {% for s in seasons|reverse %}
+  <a class="chip{% if s == season %} here{% endif %}" href="{{ path('/seasons/' ~ s) }}"{% if s == season %} aria-current="page"{% endif %}>{{ s }}</a>
+  {% endfor %}
+</nav>
+<div class="pager">
+  <span>{% if nav.prev %}<a href="{{ path('/seasons/' ~ nav.prev) }}">← {{ nav.prev }}</a>{% endif %}</span>
+  <span>{% if nav.next %}<a href="{{ path('/seasons/' ~ nav.next) }}">{{ nav.next }} →</a>{% endif %}</span>
+</div>
+<div class="scroll">
+<table class="list">
+  <thead><tr><th>Event</th><th>{{ m.medal(1) }}</th><th>{{ m.medal(2) }}</th><th>{{ m.medal(3) }}</th><th>Links</th></tr></thead>
+  <tbody>
+  {% for e in events %}
+  <tr{% if e.type == "championship" %} class="champ"{% endif %}>
+    <td><div class="who">{{ m.logo(e.competition, e.logo, 32) }}<div>
+      <a href="{{ event_url(e.comp_id, e.season) }}">{{ e.competition }} {{ e.season }}</a>
+      {% if e.date %}<div class="muted small">{{ e.date|nice_date }}</div>{% endif %}</div></div></td>
+    {% for place in [1, 2, 3] %}
+    <td>{% for p in e.by_place[place] %}<div><a href="{{ team_url(p.team_id) }}">{{ p.team }}</a></div>{% else %}<span class="muted">–</span>{% endfor %}</td>
+    {% endfor %}
+    <td>{% if e.links %}<span class="videos">{% for l in e.links %}{% if not loop.first %} · {% endif %}<a href="{{ l.url }}" target="_blank" rel="noopener">{{ l.label }}</a>{% endfor %}</span>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

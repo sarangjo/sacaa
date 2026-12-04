@@ -6,6 +6,7 @@ Served by Datasette next to its tables (plugins/sacaa_web.py loads it), at
     /teams, /teams/<team>               every team; one team's details and history
     /competitions, /competitions/<c>    every competition; one competition's events
     /competitions/<c>/<season>          one event: placings, the other teams, awards
+    /seasons, /seasons/<season>         every event of a season with its top three (the latest by default)
     /map                                teams and competitions on a map
 
 Display only: it reads the database and writes nothing, so it's safe on the public site.
@@ -452,6 +453,9 @@ async def event(request, datasette):
         "SELECT season FROM event WHERE competition_id = ? ORDER BY season", [comp_id])]
     i = seasons.index(e["season"])
     nav = {"prev": seasons[i - 1] if i > 0 else None, "next": seasons[i + 1] if i + 1 < len(seasons) else None}
+    # The season's page lists the events held that season, so it's there if one was.
+    season_page = bool(await site.rows(
+        "SELECT 1 FROM event WHERE season = ? AND status = 'held' LIMIT 1", [e["season"]]))
 
     performances = await site.rows(
         "SELECT p.id, p.placement, p.placement_label, p.notes, t.id AS team_id, t.name AS team, t.logo,"
@@ -478,10 +482,47 @@ async def event(request, datasette):
         a["videos"] = videos[a["performance_id"]]
         a["cites"] = notes.cite(award_cites[a["id"]])
     return await _render(site, "event.html", {
-        "e": e, "nav": nav, "designations": (await _designations(site, [e["id"]]))[e["id"]],
+        "e": e, "nav": nav, "season_page": season_page, "designations": (await _designations(site, [e["id"]]))[e["id"]],
         "placed": [p for p in performances if p["placement"] is not None],
         "competed": [p for p in performances if p["placement"] is None],
         "awards": awards, "event_links": event_links, "notes": notes.items})
+
+
+async def seasons(request, datasette):
+    site = await _site(datasette)
+    all_seasons = [r["season"] for r in await site.rows(
+        "SELECT DISTINCT season FROM event WHERE status = 'held' AND season IS NOT NULL ORDER BY season")]
+    season = request.url_vars.get("season")
+    if season is None:      # the latest season with results, as on the home page
+        season = (await site.rows(
+            "SELECT max(e.season) AS s FROM event e WHERE e.status = 'held'"
+            " AND EXISTS (SELECT 1 FROM performance p WHERE p.event_id = e.id)"))[0]["s"]
+        if season is None and all_seasons:
+            season = all_seasons[-1]
+    if season not in all_seasons:
+        return await _not_found(site, "season")
+    events = await site.rows(
+        "SELECT e.id, e.season, e.date, e.video_url, c.id AS comp_id, c.name AS competition, c.type,"
+        " coalesce(e.logo, c.logo) AS logo FROM event e JOIN competition c ON c.id = e.competition_id"
+        " WHERE e.status = 'held' AND e.season = ?"
+        " ORDER BY c.type = 'championship' DESC, e.date DESC, c.name COLLATE NOCASE", [season])
+    ids = [e["id"] for e in events]
+    podiums = await _podiums(site, ids)
+    links = defaultdict(list)
+    if ids:
+        for lk in await site.rows(
+                "SELECT event_id, kind, url, notes FROM link WHERE team_id IS NULL"
+                f" AND event_id IN ({', '.join('?' * len(ids))}) ORDER BY id", ids):
+            links[lk["event_id"]].append({"url": lk["url"], "label": lk["notes"] or lk["kind"].capitalize()})
+    for e in events:
+        e["by_place"] = {n: [p for p in podiums[e["id"]] if p["placement"] == n] for n in (1, 2, 3)}
+        e["links"] = ([{"url": e["video_url"], "label": "Full show"}] if e["video_url"] else []) + links[e["id"]]
+    i = all_seasons.index(season)
+    nav = {"prev": all_seasons[i - 1] if i > 0 else None,
+           "next": all_seasons[i + 1] if i + 1 < len(all_seasons) else None}
+    return await _render(site, "seasons.html", {
+        "season": season, "seasons": all_seasons, "nav": nav, "events": events,
+        "with_results": sum(1 for e in events if any(e["by_place"].values()))})
 
 
 async def map_page(request, datasette):
@@ -518,5 +559,7 @@ def register_routes():
         (r"^/competitions/?$", competitions),
         (r"^/competitions/(?P<slug>[^/]+)/?$", competition),
         (r"^/competitions/(?P<slug>[^/]+)/(?P<season>[^/]+)/?$", event),
+        (r"^/seasons/?$", seasons),
+        (r"^/seasons/(?P<season>[^/]+)/?$", seasons),
         (r"^/map/?$", map_page),
     ]

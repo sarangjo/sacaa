@@ -3,7 +3,7 @@
 {% set section = "competitions" %}
 {% block title %}{{ e.competition }} {{ e.season }}{% endblock %}
 {% block content %}
-<div class="crumbs"><a href="{{ path('/competitions') }}">Competitions</a> / <a href="{{ comp_url(e.comp_id) }}">{{ e.competition }}</a> / {{ e.season }}</div>
+<div class="crumbs"><a href="{{ path('/competitions') }}">Competitions</a> / <a href="{{ comp_url(e.comp_id) }}">{{ e.competition }}</a> / {% if season_page %}<a href="{{ path('/seasons/' ~ e.season) }}">{{ e.season }}</a>{% else %}{{ e.season }}{% endif %}</div>
 <div class="hero">
   {{ m.logo(e.competition, e.logo or e.comp_logo, 88) }}
   <div>

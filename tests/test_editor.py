@@ -485,3 +485,24 @@ def test_pages(data):
 
     asyncio.run(run())
     assert not re.search(r"UH Dhun", (data / "results" / "performances.csv").read_text().splitlines()[-1])
+
+
+def test_rows_of_an_event_only_in_ekta(data):
+    """A competition only Ekta has isn't in competitions.csv; its rows can still be edited and undone."""
+    from test_build import ekta_data
+
+    ekta_data(data)
+    raw = data / "ekta" / "raw" / "org_instances.csv"
+    raw.write_text(raw.read_text() + "oi_bl26,org_bl,competition,2026,aCappella,Buckeye Laya,,,,,,,,1,,,,,,,\n")
+    db_path, report = data.parent / "t.db", data.parent / "report.md"
+    b.build(db_path, report)
+    change = editor.add_row("performances", "Buckeye Laya", "2025-26", {"placement": "1", "team": "UH Dhun"},
+                            db_path, report)
+    assert editor.same_event({"competition": "buckeye laya", "season": "2026"}, "Buckeye Laya", "2025-26")
+    assert not editor.same_event({"competition": "Jeena", "season": "2025-26"}, "Buckeye Laya", "2025-26")
+    rec = editor.find_row("performances", change.id, "Buckeye Laya", "2025-26")
+    editor.edit_row("performances", change.id, editor.version(rec), {**rec.values, "placement": "2"},
+                    "Buckeye Laya", "2025-26", db_path, report)
+    assert performances(db_path, "Buckeye Laya 2025-26") == [("2nd", "UH Dhun")]
+    editor.undo_row("performances", change.id, "Buckeye Laya", "2025-26", db_path, report)
+    assert performances(db_path, "Buckeye Laya 2025-26") == []
