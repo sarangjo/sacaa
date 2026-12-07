@@ -458,8 +458,8 @@ async def event(request, datasette):
         "SELECT 1 FROM event WHERE season = ? AND status = 'held' LIMIT 1", [e["season"]]))
 
     performances = await site.rows(
-        "SELECT p.id, p.placement, p.placement_label, p.notes, t.id AS team_id, t.name AS team, t.logo,"
-        " s.short_name AS school FROM performance p JOIN team t ON t.id = p.team_id"
+        "SELECT p.id, p.placement, p.placement_label, p.show_order, p.notes, t.id AS team_id, t.name AS team,"
+        " t.logo, s.short_name AS school FROM performance p JOIN team t ON t.id = p.team_id"
         " LEFT JOIN school s ON s.id = t.school_id WHERE p.event_id = ?"
         " ORDER BY p.placement IS NULL, p.placement, t.name COLLATE NOCASE", [e["id"]])
     awards = await site.awards("p.event_id = ?", [e["id"]])
@@ -485,6 +485,10 @@ async def event(request, datasette):
         "e": e, "nav": nav, "season_page": season_page, "designations": (await _designations(site, [e["id"]]))[e["id"]],
         "placed": [p for p in performances if p["placement"] is not None],
         "competed": [p for p in performances if p["placement"] is None],
+        "running_order": sorted((p for p in performances if p["show_order"] is not None),
+                                key=lambda p: p["show_order"]),
+        # Every team has a slot: the running order lists them all, so it stands in for "Also competed".
+        "order_complete": bool(performances) and all(p["show_order"] is not None for p in performances),
         "awards": awards, "event_links": event_links, "notes": notes.items})
 
 

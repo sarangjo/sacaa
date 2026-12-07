@@ -675,6 +675,13 @@ def write_report(db: sqlite3.Connection, path: Path):
         " AND EXISTS (SELECT 1 FROM performance p WHERE p.event_id = e.id)"
         " AND NOT EXISTS (SELECT 1 FROM award a JOIN performance p ON p.id = a.performance_id"
         " WHERE p.event_id = e.id) ORDER BY name")] or ["- (none)"]
+    out += ["", "## Full line-ups without a complete show order", "",
+            ("Events that list every team that competed (not just the placings), where at least one team "
+             "has no `show_order` in data/results/performances.csv."), ""]
+    out += [f"- {n} — show order for {known} of {total} teams" for n, known, total in q(
+        "SELECT e.name, count(p.show_order), count(*) FROM event e JOIN performance p ON p.event_id = e.id"
+        " GROUP BY e.id HAVING count(*) > count(p.placement) AND count(p.show_order) < count(*)"
+        " ORDER BY e.name")] or ["- (none)"]
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(out) + "\n", encoding="utf-8")
 

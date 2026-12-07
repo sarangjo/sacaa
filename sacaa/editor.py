@@ -52,7 +52,7 @@ TEMPLATES = Path(__file__).parent / "templates"
 # Every form: its CSV and the columns it fills in (competition and season come from the event).
 FORMS = {
     "performances": ("results/performances.csv",
-                   ["placement", "team", "video_url", "notes", "source", "secondary_source"]),
+                   ["placement", "show_order", "team", "video_url", "notes", "source", "secondary_source"]),
     "awards": ("results/awards.csv",
                ["category", "people", "team", "whole_team", "song",
                 "notes", "source", "secondary_source"]),
@@ -473,17 +473,22 @@ async def _event_page(datasette, request, error: tuple[str, str] | None = None,
             "missing": name, "no_results": [], "no_awards": [],
             "events": [r[0] for r in (await db.execute("SELECT name FROM event ORDER BY name")).rows]}, 404)
     results = (await db.execute(
-        "SELECT section, result, team, people, song, video_url, notes, data_ref"
-        " FROM event_results WHERE event_id = ?", [event["id"]])).rows
+        "SELECT section, result, show_order, team, people, song, video_url, notes, data_ref"
+        " FROM event_results WHERE event_id = ?"
+        # Teams in running order where it's known, then by place, then the rest; awards last.
+        " ORDER BY section = 'award', show_order IS NULL, show_order, section_order, sort_key, team",
+        [event["id"]])).rows
     videos: dict[str, list[dict]] = {}       # team -> its main video, then its links
     for v in (await db.execute("SELECT team, kind, url, notes FROM performance_videos WHERE event_id = ?"
                                " ORDER BY performance_id, link_order", [event["id"]])).rows:
         label = "video" if v["kind"] == "main" else (v["notes"] if v["kind"] == "part" and v["notes"] else v["kind"])
         videos.setdefault(v["team"], []).append({"url": v["url"], "label": label, "notes": v["notes"]})
-    next_place = (await db.execute(
-        "SELECT coalesce(max(placement), 0) + 1 FROM performance WHERE event_id = ?", [event["id"]])).first()[0]
+    next_place, next_slot = (await db.execute(
+        "SELECT coalesce(max(placement), 0) + 1, max(show_order) + 1 FROM performance WHERE event_id = ?",
+        [event["id"]])).first()
 
-    values = {"performances": {"placement": str(next_place)}, "awards": {}}
+    # The next slot only once the running order is being typed in (some team has one).
+    values = {"performances": {"placement": str(next_place), "show_order": str(next_slot or "")}, "awards": {}}
     added, row_id = request.args.get("added"), ids.parse(request.args.get("id"))
     undo = None
     last = row_at(added, row_id) if added in FORMS and row_id else None

@@ -8,7 +8,9 @@ create a new team.
 
 - events.csv        one row per event: where/when it was, status, full-show video
 - performances.csv  one row per team that competed: its placement (two rows with the
-                    same placement = a tie), or a blank placement if it didn't place
+                    same placement = a tie), or a blank placement if it didn't place;
+                    and its show_order, its slot in the running order (1 = first on
+                    stage), blank if not known
 - awards.csv        one row per award winner: category, people (';'-separated), team, song
 - links.csv         extra videos and pages: alternates, parts, livestreams, event pages
 
@@ -198,19 +200,37 @@ def load_performances(ctx: Ctx):
                 raise SystemExit(f"{where}: placement should be a whole number (1, 2, 3, ...), "
                                  "or blank for a team that competed but didn't place")
             placement = int(row["placement"])
+        show_order = None
+        if value := (row.get("show_order") or "").strip():
+            if not value.isdigit() or int(value) < 1:
+                raise SystemExit(f"{where}: show_order should be a whole number (1 = first on stage), "
+                                 "or blank if it isn't known")
+            show_order = int(value)
         team_id = team_for(ctx, row["team"], circuits, where)
         if ctx.db.execute("SELECT 1 FROM performance WHERE event_id = ? AND team_id = ?",
                           (event_id, team_id)).fetchone():
             raise SystemExit(f"{where}: {ctx.team_names[team_id]} is already listed at this event")
+        if show_order is not None and (other := ctx.db.execute(
+                "SELECT t.name, p.data_ref FROM performance p JOIN team t ON t.id = p.team_id"
+                " WHERE p.event_id = ? AND p.show_order = ?", (event_id, show_order)).fetchone()):
+            raise SystemExit(f"{where}: show_order {show_order} is already {other[0]}'s slot at this event "
+                             f"({other[1]}); two teams can't perform in the same slot")
         perf_id = ctx.db.execute(
-            "INSERT INTO performance (id, event_id, team_id, placement, video_url, notes, data_ref)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (int(row["id"]), event_id, team_id, placement, one_url(row["video_url"], "video_url", where, OTHER_VIDEOS),
+            "INSERT INTO performance (id, event_id, team_id, placement, show_order, video_url, notes, data_ref)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (int(row["id"]), event_id, team_id, placement, show_order, one_url(row["video_url"], "video_url", where, OTHER_VIDEOS),
              row["notes"] or None, where),
         ).lastrowid
         cite(ctx, "performance", perf_id, row, where)
         if placement is not None:
             placed.append((perf_id, event_id, placement))
+    # A running order that's only partly recorded is worth finishing.
+    for (name, ref, known, total) in ctx.db.execute(
+            "SELECT e.name, e.data_ref, count(p.show_order), count(*) FROM performance p"
+            " JOIN event e ON e.id = p.event_id GROUP BY e.id"
+            " HAVING count(p.show_order) > 0 AND count(p.show_order) < count(*) ORDER BY e.name").fetchall():
+        ctx.issue(ref, "info", "show_order_partial",
+                  f"{name}: show order is recorded for {known} of its {total} teams.")
     # Labels: two teams sharing a placement is a tie.
     ties = Counter((e, p) for _, e, p in placed)
     for perf_id, event_id, p in placed:

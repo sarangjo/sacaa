@@ -9,7 +9,8 @@ from pathlib import Path
 import pytest
 from datasette.app import Datasette
 
-from sacaa import web
+import sacaa.build as b
+from sacaa import ids, web
 
 ROOT = Path(__file__).parent.parent
 
@@ -170,6 +171,46 @@ def test_seasons_page_links(pages, data):
                  if 'href="/competitions/jeena/2017-18"' in r)
     assert '<a href="https://youtu.be/show" target="_blank" rel="noopener">Full show</a>' in jeena
     assert '<a href="https://example.org/r" target="_blank" rel="noopener">Results</a>' in jeena
+
+
+def test_running_order(data):
+    perfs = data / "results" / "performances.csv"
+    ids.rewrite(perfs, {1: {"show_order": "2"}, 2: {"show_order": "1"}})
+    b.build(data.parent / "t.db", data.parent / "report.md")
+    ds = Datasette([str(data.parent / "t.db")], plugins_dir=str(ROOT / "plugins"))
+    page = asyncio.run(ds.client.get("/competitions/jeena/2017-18"))
+    section = page.text.split("<h2>Running order</h2>", 1)[1].split("</table>", 2)
+    assert re.findall(r'href="/teams/([^"]+)"', section[0]) == ["tamu-swaram", "cwru-dhamakapella"]
+    assert '<span class="medal p2">2nd</span>' in section[0].split("cwru")[0]     # each with its result
+    assert "The order is known for 2 of the 3 teams." in text(section[1])
+    # No running order recorded: no section.
+    assert "Running order" not in pages_text(ds, "/competitions/jeena/2018-19")
+
+
+def test_a_full_running_order_replaces_also_competed(data):
+    perfs = data / "results" / "performances.csv"
+    # Anahat 2011-12: 3 placed (ids 30-32) and 2 that only competed (33, 34).
+    ids.rewrite(perfs, {30: {"show_order": "3"}, 31: {"show_order": "5"}, 32: {"show_order": "1"},
+                        33: {"show_order": "4"}})
+    b.build(data.parent / "t.db", data.parent / "report.md")
+    ds = Datasette([str(data.parent / "t.db")], plugins_dir=str(ROOT / "plugins"))
+    # One team without a slot: "Also competed" still lists the unplaced teams.
+    assert "<h2>Also competed</h2>" in pages_text(ds, "/competitions/anahat/2011-12")
+
+    ids.rewrite(perfs, {34: {"show_order": "2"}})
+    b.build(data.parent / "t.db", data.parent / "report.md")
+    page = pages_text(ds, "/competitions/anahat/2011-12")
+    assert "Also competed" not in page and "<h2>Placings</h2>" in page
+    section = page.split("<h2>Running order</h2>", 1)[1].split("</table>", 1)[0]
+    assert re.findall(r'href="/teams/([^"]+)"', section) == [
+        "ucsd-sitaare", "rutgers-raag", "ucb-dil-se", "ucla-naya-zamaana", "cwru-dhamakapella"]
+    # It carries the unplaced teams' videos, since nothing else lists them now.
+    assert "8DSN1F1kk88" in section and "-d1izU2rQSM" in section
+    assert "The order is known" not in page
+
+
+def pages_text(ds, path):
+    return asyncio.run(ds.client.get(path)).text
 
 
 def test_map_page(pages, data):

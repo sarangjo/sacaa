@@ -49,11 +49,12 @@
 <h2>Recorded so far</h2>
 {% if results %}
 <table class="rows-and-columns ar-results">
-  <thead><tr><th>Result</th><th>Team</th><th>People</th><th>Song</th><th>Video</th><th>Notes</th><th>Row</th><th></th></tr></thead>
+  <thead><tr><th>Result</th><th>Order</th><th>Team</th><th>People</th><th>Song</th><th>Video</th><th>Notes</th><th>Row</th><th></th></tr></thead>
   <tbody>
   {% for r in results %}
   <tr>
     <td>{{ r.result }}</td>
+    <td>{{ r.show_order or "" }}</td>
     <td>{{ r.team or "" }}</td>
     <td>{{ r.people or "" }}</td>
     <td>{{ r.song or "" }}</td>
@@ -114,6 +115,7 @@
   {% if error and error[0] == "performances" %}<p class="ar-error">{{ error[1] }}</p>{% endif %}
   <div class="ar-fields">
     {{ field("performances", "placement", "Place", "ar-num") }}
+    {{ field("performances", "show_order", "Show order", "ar-num") }}
     {{ field("performances", "team", "Team", "ar-wide", list="ar-teams", required=True) }}
     {{ field("performances", "video_url", "Video URL (main)", "ar-url") }}
     <div class="ar-break"></div>
@@ -124,7 +126,8 @@
   {{ link_rows(links, "The Video URL above is the main video; add any alternate recordings of it here. For a video in parts, add every part here (Part 1, Part 2, ...) and leave the Video URL blank. They go in data/results/links.csv.") }}
   <input type="submit" value="Add team">
   <p class="ar-meta">Adds a row to <code>{{ files.performances }}</code>. Leave the place blank for a team that competed but
-  didn't place; two teams with the same place is a tie.</p>
+  didn't place; two teams with the same place is a tie. Show order is the team's slot in the running order (1 = first
+  on stage); leave it blank if it isn't known.</p>
 </form>
 
 <h2 id="awards">Add an award</h2>

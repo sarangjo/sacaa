@@ -31,6 +31,32 @@ def performances(db_path, event="Jeena 2017-18"):
                           (event,)).fetchall()
 
 
+def test_show_order_in_the_editor(data):
+    db_path, report = data.parent / "t.db", data.parent / "report.md"
+    csv_path = data / "results" / "performances.csv"
+    row_id = next_id(csv_path)
+    editor.add_row("performances", "Jeena", "2017-18", {"placement": "", "show_order": "4", "team": "UH Dhun"},
+                   db_path, report)
+    assert csv_path.read_text().endswith(f"\n{row_id},Jeena,2017-18,,4,UH Dhun,,,,\n")
+    with sqlite3.connect(db_path) as db:
+        assert db.execute("SELECT show_order FROM performance WHERE id = ?", (row_id,)).fetchone() == (4,)
+    ds = Datasette([str(db_path)], plugins_dir=str(ROOT / "plugins"))
+    form = lambda page: re.search(r'<form[^>]*>(?:(?!</form>).)*name="form" value="performances".*?</form>',
+                                  page, re.DOTALL).group(0)
+    # Once an event has some show order, the next slot is filled in; otherwise it's left blank.
+    jeena = asyncio.run(ds.client.get("/-/add-results/event?name=Jeena+2017-18")).text
+    assert 'name="show_order" class="ar-num" value="5"' in form(jeena)
+    # "Recorded so far": teams with a slot first, in running order, then the rest by place.
+    recorded = re.search(r'<table class="rows-and-columns ar-results">.*?</table>', jeena, re.DOTALL).group(0)
+    rows = [[re.sub(r"<[^>]+>", "", c) for c in re.findall(r"<td[^>]*>(.*?)</td>", tr, re.DOTALL)]
+            for tr in recorded.split("<tr>")[2:]]
+    assert [(r[0], r[2]) for r in rows[:4]] == [
+        ("competed", "UH Dhun"), ("1st", "CWRU Dhamakapella"), ("2nd", "TAMU Swaram"), ("3rd", "UMiami Tufaan")]
+    assert all(r[0].startswith("Outstanding") for r in rows[4:])     # awards after the teams
+    other = asyncio.run(ds.client.get("/-/add-results/event?name=Jeena+2018-19")).text
+    assert 'name="show_order" class="ar-num" value=""' in form(other)
+
+
 def test_add_and_undo(data):
     db_path, report = data.parent / "t.db", data.parent / "report.md"
     csv_path = data / "results" / "performances.csv"
@@ -41,7 +67,7 @@ def test_add_and_undo(data):
                             {"placement": "4", "team": "Dhun A Cappella", "notes": "a, b", "ignored": "x"},
                             db_path, report)
     assert change.id == row_id
-    assert csv_path.read_text().endswith(f'\n{row_id},Jeena,2017-18,4,Dhun A Cappella,,"a, b",,\n')
+    assert csv_path.read_text().endswith(f'\n{row_id},Jeena,2017-18,4,,Dhun A Cappella,,"a, b",,\n')
     assert ("4th", "UH Dhun") in performances(db_path)
     with sqlite3.connect(db_path) as db:      # the database has the row's id too
         assert db.execute("SELECT data_ref FROM performance WHERE id = ?", (row_id,)).fetchone() == (
@@ -141,7 +167,7 @@ def test_undo_finds_the_row_by_its_id(data):
         editor.undo_row("performances", first.id, "Jeena", "2018-19", db_path, report)
     editor.undo_row("performances", first.id, "Jeena", "2017-18", db_path, report)
     assert ("4th", "UH Dhun") not in performances(db_path)
-    assert csv_path.read_text().endswith(f"\n{second.id},Jeena,2017-18,,USC Asli Baat,,,,\n")
+    assert csv_path.read_text().endswith(f"\n{second.id},Jeena,2017-18,,,USC Asli Baat,,,,\n")
     # The id just freed isn't the largest, so it isn't given out again.
     assert editor.add_row("performances", "Jeena", "2017-18", {"team": "UH Dhun"}, db_path, report).id == second.id + 1
 
@@ -163,7 +189,7 @@ def test_edit_row(data):
     assert editor.edit_row("performances", 2, editor.version(rec), values, "Jeena", "2017-18",
                            db_path, report).also == []
     after = csv_path.read_text().splitlines()
-    assert after[2] == '2,Jeena,2017-18,4,TAMU Swaram,,"moved, per the results post",,asa-xlsx Jeena!C2'
+    assert after[2] == '2,Jeena,2017-18,4,,TAMU Swaram,,"moved, per the results post",,asa-xlsx Jeena!C2'
     assert after[:2] + after[3:] == before[:2] + before[3:]      # no other line touched
     assert ("4th", "TAMU Swaram") in performances(db_path)
 
@@ -455,14 +481,14 @@ def test_pages(data):
         edit_url = "/-/add-results/edit?event=Jeena+2017-18&form=performances&id=2"
         edit_page = await ds.client.get(edit_url, cookies=cookies)
         assert edit_page.status_code == 200
-        assert 'value="TAMU Swaram"' in edit_page.text and "Jeena,2017-18,2,TAMU Swaram" in edit_page.text
+        assert 'value="TAMU Swaram"' in edit_page.text and "Jeena,2017-18,2,,TAMU Swaram" in edit_page.text
         version = re.search(r'name="version" value="(\w+)"', edit_page.text).group(1)
         fields = {"csrftoken": token, "event": "Jeena 2017-18", "form": "performances", "id": "2",
                   "version": version, "placement": "2", "team": "TAMU Swaram", "notes": "checked",
                   "source": "", "secondary_source": "asa-xlsx Jeena!C2", "action": "save"}
         saved = await ds.client.post("/-/add-results/edit", cookies=cookies, data=fields)
         assert saved.status_code == 302
-        assert "Jeena,2017-18,2,TAMU Swaram,,checked,," in (data / "results" / "performances.csv").read_text()
+        assert "Jeena,2017-18,2,,TAMU Swaram,,checked,," in (data / "results" / "performances.csv").read_text()
         # The page it came from is out of date now.
         stale = await ds.client.post("/-/add-results/edit", cookies=cookies, data={**fields, "notes": "again"})
         assert stale.status_code == 400 and "changed since this page was loaded" in stale.text

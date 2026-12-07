@@ -75,6 +75,7 @@
   {% if form == "performances" %}
     <datalist id="ar-teams">{% for t in teams %}<option value="{{ t }}">{% endfor %}</datalist>
     {{ field("placement", "Place", "ar-num", autofocus=True) }}
+    {{ field("show_order", "Show order", "ar-num") }}
     {{ field("team", "Team", "ar-wide", list="ar-teams", required=True) }}
     {{ field("video_url", "Video URL (main)", "ar-url") }}
     <div class="ar-break"></div>

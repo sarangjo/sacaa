@@ -54,7 +54,7 @@
 </table>
 {% endif %}
 
-{% if competed %}
+{% if competed and not order_complete %}
 <h2>{{ "Also competed" if placed else "Teams" }}</h2>
 <table class="list">
   <thead><tr><th>Team</th><th>Videos</th></tr></thead>
@@ -64,6 +64,30 @@
   {% endfor %}
   </tbody>
 </table>
+{% endif %}
+
+{% if running_order %}
+<h2>Running order</h2>
+<table class="list">
+  <thead><tr><th class="num" style="width: 4em">Slot</th><th>Team</th><th style="width: 7em">Result</th>
+    {%- if order_complete %}<th>Videos</th>{% endif %}</tr></thead>
+  <tbody>
+  {% for p in running_order %}
+  <tr><td class="num">{{ p.show_order }}</td>
+    {% if order_complete %}
+    {#- No "Also competed" section: the unplaced teams' notes, sources and videos go here. #}
+    <td>{{ team_cell(p, p.cites if p.placement is none) }}</td>
+    {% else %}
+    <td><div class="who">{{ m.logo(p.team, p.logo, 28) }}<a href="{{ team_url(p.team_id) }}">{{ p.team }}</a></div></td>
+    {% endif %}
+    <td>{{ m.medal(p.placement, p.placement_label) }}</td>
+    {%- if order_complete %}<td>{{ m.videos(p.videos) }}</td>{% endif %}</tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% if running_order|length < placed|length + competed|length %}
+<p class="muted small">The order is known for {{ running_order|length }} of the {{ placed|length + competed|length }} teams.</p>
+{% endif %}
 {% endif %}
 
 {% if awards %}
