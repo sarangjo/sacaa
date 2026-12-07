@@ -2,6 +2,7 @@
 
 import asyncio
 import csv
+import html
 import json
 import re
 import sqlite3
@@ -249,6 +250,15 @@ def test_map_page(pages, data):
     assert all(p["url"].startswith(("/teams/", "/competitions/")) for p in points)
     assert all("logo" in p for p in points)
     assert "leaflet" in page.text
+    assert "Click one to open its page; click a group to zoom in." in page.text
+    assert "Not on the map" not in page.text and "at their schools" not in page.text
+    # The legend lists only the kinds on the map (the fixture's schools have no coordinates).
+    assert "Championships" not in legend(page.text)
+
+
+def legend(page):
+    """The map legend's words: each kind shown, with what its color means."""
+    return html.unescape(text(page.split('<div class="legend">', 1)[1].split("</div>", 1)[0])).strip()
 
 
 @pytest.mark.parametrize("path", ["/teams/nobody", "/competitions/nothing", "/competitions/jeena/1999-00",

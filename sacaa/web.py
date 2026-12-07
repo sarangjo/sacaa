@@ -549,11 +549,8 @@ async def map_page(request, datasette):
                        "events": r["events_recorded"], "lat": r["latitude"], "lng": r["longitude"], "url": url,
                        "logo": r["logo"]})
     static = site.datasette.urls.static_plugins
-    unmapped = await site.rows(
-        "SELECT c.id, c.name FROM competition c"
-        " WHERE c.id NOT IN (SELECT competition_id FROM map WHERE competition_id IS NOT NULL) ORDER BY c.name")
     return await _render(site, "map.html", {
-        "kinds": {p["kind"] for p in points}, "unmapped": unmapped,
+        "kinds": {p["kind"] for p in points},
         # </script> can't end the block early: json.dumps escapes "/" as needed below.
         "points": json.dumps(points).replace("</", "<\\/"),
         "leaflet_js": static("datasette-leaflet", "leaflet-v1.9.4.min.js"),

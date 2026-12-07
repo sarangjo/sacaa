@@ -9,6 +9,7 @@
   #map { height: 70vh; min-height: 420px; border-radius: 10px; border: 1px solid var(--line); }
   .legend { display: flex; gap: 1.2em; align-items: center; margin: 0.5em 0 0.8em; flex-wrap: wrap; }
   .legend label { display: inline-flex; align-items: center; gap: 0.35em; cursor: pointer; }
+  .legend .muted { font-size: 0.9em; }
   .dot { display: inline-block; width: 0.8em; height: 0.8em; border-radius: 50%; border: 2px solid #fff;
          box-shadow: 0 0 0 1px rgba(0,0,0,0.3); }
   .leaflet-popup-content { font: 14px/1.4 system-ui, sans-serif; }
@@ -23,11 +24,13 @@
 {% endblock %}
 {% block content %}
 <h1>Map</h1>
-<p class="muted">Teams and competitions at their schools (a competition held somewhere new each year, at its latest one). Click one to open its page; click a group to zoom in.
-{% if unmapped %}Not on the map, with no school of their own: {% for c in unmapped %}<a href="{{ comp_url(c.id) }}">{{ c.name }}</a>{{ ", " if not loop.last }}{% endfor %}.{% endif %}</p>
+<p class="muted">Click one to open its page; click a group to zoom in.</p>
 <div class="legend">
-  {% for kind, label in [("team", "Teams"), ("competition", "Competitions"), ("championship", "Championships")] if kind in kinds %}
-  <label><input type="checkbox" data-kind="{{ kind }}" checked> <span class="dot" style="background: var(--{{ kind }})"></span> {{ label }}</label>
+  {% for kind, label, meaning in [("team", "Teams", "at their school"),
+                                  ("competition", "Competitions", "at their host school"),
+                                  ("championship", "Championships", "at their latest edition's venue")] if kind in kinds %}
+  <label><input type="checkbox" data-kind="{{ kind }}" checked> <span class="dot" style="background: var(--{{ kind }})"></span>
+    {{ label }} <span class="muted">{{ meaning }}</span></label>
   {% endfor %}
 </div>
 <div id="map"></div>
