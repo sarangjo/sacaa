@@ -286,12 +286,12 @@ async def home(request, datasette):
         " (SELECT count(*) FROM event WHERE status = 'held') AS events,"
         " (SELECT count(*) FROM performance) AS performances, (SELECT count(*) FROM award) AS awards"))[0]
     latest = await site.rows(
-        "SELECT e.season, e.date, c.id AS comp_id, c.name AS competition, c.type, coalesce(e.logo, c.logo) AS logo,"
+        "SELECT e.season, e.date, c.id AS comp_id, c.name AS competition, c.type, el.logo,"
         " (SELECT t.id FROM performance p JOIN team t ON t.id = p.team_id"
         "   WHERE p.event_id = e.id AND p.placement = 1 ORDER BY t.name LIMIT 1) AS winner_id,"
         " (SELECT t.name FROM performance p JOIN team t ON t.id = p.team_id"
         "   WHERE p.event_id = e.id AND p.placement = 1 ORDER BY t.name LIMIT 1) AS winner"
-        " FROM event e JOIN competition c ON c.id = e.competition_id"
+        " FROM event e JOIN competition c ON c.id = e.competition_id JOIN event_logo el ON el.event_id = e.id"
         " WHERE e.status = 'held' AND EXISTS (SELECT 1 FROM performance p WHERE p.event_id = e.id)"
         " ORDER BY e.season DESC, c.type = 'championship' DESC, e.date DESC LIMIT 8")
     return await _render(site, "home.html", {"counts": counts, "latest": latest})
@@ -414,8 +414,9 @@ async def competition(request, datasette):
         "SELECT e.*, (SELECT count(*) FROM performance p WHERE p.event_id = e.id) AS teams,"
         " (SELECT count(*) FROM award a JOIN performance p ON p.id = a.performance_id"
         "   WHERE p.event_id = e.id) AS awards,"
-        " s.short_name AS own_school, s.name AS own_school_name"     # only where it isn't the competition's
-        " FROM event e LEFT JOIN school s ON s.id = e.school_id WHERE e.competition_id = ? ORDER BY e.season DESC",
+        " s.short_name AS own_school, s.name AS own_school_name,"     # only where it isn't the competition's
+        " el.logo AS shown_logo FROM event e LEFT JOIN school s ON s.id = e.school_id"
+        " JOIN event_logo el ON el.event_id = e.id WHERE e.competition_id = ? ORDER BY e.season DESC",
         [comp_id])
     ids = [e["id"] for e in events]
     podiums = await _podiums(site, ids)
@@ -448,11 +449,11 @@ async def event(request, datasette):
     site = await _site(datasette)
     comp_id = site.comp_by_slug.get(request.url_vars["slug"])
     rows = await site.rows(
-        "SELECT e.*, c.name AS competition, c.type, c.id AS comp_id, c.logo AS comp_logo,"
+        "SELECT e.*, c.name AS competition, c.type, c.id AS comp_id, el.logo AS shown_logo,"
         # The season's own school and host, else the competition's.
         " eh.host AS hosted_by, eh.school AS held_at, eh.school_name AS held_at_name FROM event e"
         " JOIN competition c ON c.id = e.competition_id JOIN event_host eh ON eh.event_id = e.id"
-        " WHERE e.competition_id = ? AND e.season = ?",
+        " JOIN event_logo el ON el.event_id = e.id WHERE e.competition_id = ? AND e.season = ?",
         [comp_id, request.url_vars["season"]]) if comp_id is not None else []
     if not rows:
         return await _not_found(site, "event")
@@ -515,8 +516,8 @@ async def seasons(request, datasette):
         return await _not_found(site, "season")
     events = await site.rows(
         "SELECT e.id, e.season, e.date, e.video_url, c.id AS comp_id, c.name AS competition, c.type,"
-        " coalesce(e.logo, c.logo) AS logo FROM event e JOIN competition c ON c.id = e.competition_id"
-        " WHERE e.status = 'held' AND e.season = ?"
+        " el.logo FROM event e JOIN competition c ON c.id = e.competition_id"
+        " JOIN event_logo el ON el.event_id = e.id WHERE e.status = 'held' AND e.season = ?"
         " ORDER BY c.type = 'championship' DESC, e.date DESC, c.name COLLATE NOCASE", [season])
     ids = [e["id"] for e in events]
     podiums = await _podiums(site, ids)

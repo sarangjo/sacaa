@@ -55,7 +55,7 @@
   <tbody>
   {% for e in events %}
   <tr{% if e.status == "cancelled" %} class="cancelled"{% endif %}>
-    <td><div class="who">{{ m.logo(c.name, e.logo or c.logo, 32) }}<div>
+    <td><div class="who">{{ m.logo(c.name, e.shown_logo, 32) }}<div>
       <a href="{{ event_url(c.id, e.season) }}">{{ e.season }}</a>{{ m.cites(e.cites) }}
       {% for d in e.designations %}<div><span class="chip desig">{{ d }}</span></div>{% endfor %}</div></div></td>
     <td class="wide" style="white-space: nowrap">{{ e.date|nice_date }}</td>

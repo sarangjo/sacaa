@@ -39,7 +39,7 @@ def test_pages(data):
     path = data / "results" / "performances.csv"
     note = "Also at https://a.example/1 and https://a.example/2."
     path.write_text(path.read_text().replace("Jeena,2017-18,1,,CWRU Dhamakapella,,,", f"Jeena,2017-18,1,,CWRU Dhamakapella,,{note},", 1))
-    b.build(data.parent / "t.db", data.parent / "report.md")
+    b.build(data.parent / "t.db", data.parent)
     ds = Datasette([str(data.parent / "t.db")], plugins_dir=str(ROOT / "plugins"))
 
     async def run():

@@ -32,7 +32,7 @@ def performances(db_path, event="Jeena 2017-18"):
 
 
 def test_show_order_in_the_editor(data):
-    db_path, report = data.parent / "t.db", data.parent / "report.md"
+    db_path, report = data.parent / "t.db", data.parent
     csv_path = data / "results" / "performances.csv"
     row_id = next_id(csv_path)
     editor.add_row("performances", "Jeena", "2017-18", {"placement": "", "show_order": "4", "team": "UH Dhun"},
@@ -57,8 +57,26 @@ def test_show_order_in_the_editor(data):
     assert 'name="show_order" class="ar-num" value=""' in form(other)
 
 
+def test_team_suggestions_are_the_events_circuit(data):
+    """The team box only suggests teams (and aliases) the build would accept for this event."""
+    teams = data / "teams.csv"
+    teams.write_text(teams.read_text() + "UTD Natya,Classical,UTD,Natya,\n")
+    db_path = data.parent / "t.db"
+    b.build(db_path, data.parent)
+    ds = Datasette([str(db_path)], plugins_dir=str(ROOT / "plugins"))
+    perf = next(r.id for r in ids.raw_records(data / "results" / "performances.csv")[2]
+                if (r.values["competition"], r.values["season"]) == ("Jeena", "2017-18"))
+    for url in ("/-/add-results/event?name=Jeena+2017-18",
+                f"/-/add-results/edit?event=Jeena+2017-18&form=performances&id={perf}"):
+        page = asyncio.run(ds.client.get(url)).text
+        suggested = re.findall(r'<option value="([^"]*)">', re.search(r'<datalist id="ar-teams">(.*?)</datalist>',
+                                                                       page, re.DOTALL).group(1))
+        assert "BU Suno" in suggested and "CWRU Dhamakapella" in suggested
+        assert "UTD Natya" not in suggested and "Natya" not in suggested
+
+
 def test_add_and_undo(data):
-    db_path, report = data.parent / "t.db", data.parent / "report.md"
+    db_path, report = data.parent / "t.db", data.parent
     csv_path = data / "results" / "performances.csv"
     original = csv_path.read_bytes()
     row_id = next_id(csv_path)
@@ -98,7 +116,7 @@ def test_share_ids_are_dropped_from_every_link_in_a_field(sep):
 
 
 def test_share_ids_are_dropped_when_a_row_is_saved(data):
-    db_path, report = data.parent / "t.db", data.parent / "report.md"
+    db_path, report = data.parent / "t.db", data.parent
     change = editor.add_row("performances", "Jeena", "2017-18", {
         "team": "UH Dhun", "video_url": "https://youtu.be/abc123?si=XyZ",
         "source": "https://youtu.be/full?si=Q 1:02:15; asa-xlsx Jeena!B2"}, db_path, report)
@@ -112,14 +130,14 @@ def test_share_ids_are_dropped_when_a_row_is_saved(data):
 
 
 def test_lineup_rows_keep_the_place_blank(data):
-    db_path, report = data.parent / "t.db", data.parent / "report.md"
+    db_path, report = data.parent / "t.db", data.parent
     change = editor.add_row("performances", "Jeena", "2017-18", {"team": "UH Dhun"}, db_path, report)
     assert ("competed", "UH Dhun") in performances(db_path)
     assert editor.row_at("performances", change.id)["placement"] == ""
 
 
 def test_rejected_row_changes_nothing(data):
-    db_path, report = data.parent / "t.db", data.parent / "report.md"
+    db_path, report = data.parent / "t.db", data.parent
     csv_path = data / "results" / "performances.csv"
     original, before = csv_path.read_bytes(), performances(db_path)
 
@@ -135,14 +153,14 @@ def test_rejected_row_changes_nothing(data):
 
 
 def test_new_issues_are_reported(data):
-    db_path, report = data.parent / "t.db", data.parent / "report.md"
+    db_path, report = data.parent / "t.db", data.parent
     change = editor.add_row("awards", "Jeena", "2017-18",
                             {"category": "Outstanding Male Solo", "team": "TAMU Swaram"}, db_path, report)
     assert change.new_issues == [("info", "Outstanding Male Solo: no winner name recorded.")]
 
 
 def test_awards_go_to_teams_at_the_event(data):
-    db_path, report = data.parent / "t.db", data.parent / "report.md"
+    db_path, report = data.parent / "t.db", data.parent
     awards = data / "results" / "awards.csv"
     original = awards.read_bytes()
     with pytest.raises(editor.EditError, match="^UH Dhun isn't in data/results/performances.csv for Jeena 2017-18"):
@@ -158,7 +176,7 @@ def test_awards_go_to_teams_at_the_event(data):
 
 def test_undo_finds_the_row_by_its_id(data):
     """Undo works after other rows were added (it needn't be the last row), but only for this event."""
-    db_path, report = data.parent / "t.db", data.parent / "report.md"
+    db_path, report = data.parent / "t.db", data.parent
     csv_path = data / "results" / "performances.csv"
     first = editor.add_row("performances", "Jeena", "2017-18", {"placement": "4", "team": "UH Dhun"},
                            db_path, report)
@@ -179,7 +197,7 @@ def awards_at(db_path, event="Jeena 2017-18"):
 
 
 def test_edit_row(data):
-    db_path, report = data.parent / "t.db", data.parent / "report.md"
+    db_path, report = data.parent / "t.db", data.parent
     csv_path = data / "results" / "performances.csv"
     before = csv_path.read_text().splitlines()
     rec = editor.find_row("performances", 2, "Jeena", "2017-18")
@@ -201,7 +219,7 @@ def test_edit_row(data):
 
 def test_rows_are_found_by_id_wherever_they_are(data):
     """Sorting the file (or adding rows above) doesn't change which row an id is."""
-    db_path, report = data.parent / "t.db", data.parent / "report.md"
+    db_path, report = data.parent / "t.db", data.parent
     csv_path = data / "results" / "performances.csv"
     header, *rows = csv_path.read_text().splitlines()
     csv_path.write_text("\n".join([header, *reversed(rows)]) + "\n")
@@ -214,7 +232,7 @@ def test_rows_are_found_by_id_wherever_they_are(data):
 
 
 def test_rejected_or_stale_edits_change_nothing(data):
-    db_path, report = data.parent / "t.db", data.parent / "report.md"
+    db_path, report = data.parent / "t.db", data.parent
     csv_path = data / "results" / "performances.csv"
     original = csv_path.read_bytes()
     rec = editor.find_row("performances", 2, "Jeena", "2017-18")
@@ -232,7 +250,7 @@ def test_rejected_or_stale_edits_change_nothing(data):
 def test_rows_written_with_an_alias_or_a_bare_year(data):
     """A row can name the competition by an alias (A3) and the season by its spring year (2017);
     the build reads them as All-American Awaaz 2016-17, and so does the editor."""
-    db_path, report = data.parent / "t.db", data.parent / "report.md"
+    db_path, report = data.parent / "t.db", data.parent
     assert editor.same_event({"competition": "A3", "season": "2017"}, "All-American Awaaz", "2016-17")
     assert editor.same_event({"competition": "all-american awaaz", "season": "2016-17"}, "All-American Awaaz", "2016-17")
     assert not editor.same_event({"competition": "A3", "season": "2018"}, "All-American Awaaz", "2016-17")
@@ -246,7 +264,7 @@ def test_rows_written_with_an_alias_or_a_bare_year(data):
 
 
 def test_changing_a_team_moves_its_awards_and_links(data):
-    db_path, report = data.parent / "t.db", data.parent / "report.md"
+    db_path, report = data.parent / "t.db", data.parent
     links = data / "results" / "links.csv"
     link_id = add_text(links, "Jeena,2017-18,CWRU Dhamakapella,video,https://v.example/a,,")
     b.build(db_path, report)
@@ -263,7 +281,7 @@ def test_changing_a_team_moves_its_awards_and_links(data):
 
 
 def test_delete_row(data):
-    db_path, report = data.parent / "t.db", data.parent / "report.md"
+    db_path, report = data.parent / "t.db", data.parent
     rec = editor.find_row("performances", 3, "Jeena", "2017-18")
     with pytest.raises(editor.EditError, match="UMiami Tufaan has 2 awards at this event; delete those first"):
         editor.delete_row("performances", 3, editor.version(rec), "Jeena", "2017-18", db_path, report)
@@ -293,7 +311,7 @@ def link_form(*links, start=1) -> dict[str, str]:
 
 
 def test_add_a_team_with_its_links(data):
-    db_path, report = data.parent / "t.db", data.parent / "report.md"
+    db_path, report = data.parent / "t.db", data.parent
     links = data / "results" / "links.csv"
     first = next_id(links)
     # A video in parts: no main video, every part a link.
@@ -316,7 +334,7 @@ def test_add_a_team_with_its_links(data):
 
 
 def test_rejected_videos_change_nothing(data):
-    db_path, report = data.parent / "t.db", data.parent / "report.md"
+    db_path, report = data.parent / "t.db", data.parent
     files = [data / "results" / f for f in ("performances.csv", "links.csv")]
     before = [f.read_bytes() for f in files]
     row = {"team": "UH Dhun", "video_url": "https://youtu.be/main0000000"}
@@ -344,7 +362,7 @@ def test_rejected_videos_change_nothing(data):
 
 
 def test_edit_a_teams_links(data):
-    db_path, report = data.parent / "t.db", data.parent / "report.md"
+    db_path, report = data.parent / "t.db", data.parent
     links = data / "results" / "links.csv"
     change = editor.add_row("performances", "Jeena", "2017-18", {
         "team": "UH Dhun", "video_url": "https://youtu.be/main0000000",
@@ -385,7 +403,7 @@ def test_edit_a_teams_links(data):
 
 
 def test_deleting_a_team_deletes_its_links(data):
-    db_path, report = data.parent / "t.db", data.parent / "report.md"
+    db_path, report = data.parent / "t.db", data.parent
     links = data / "results" / "links.csv"
     before = links.read_text()
     change = editor.add_row("performances", "Jeena", "2017-18", {
@@ -520,7 +538,7 @@ def test_rows_of_an_event_only_in_ekta(data):
     ekta_data(data)
     raw = data / "ekta" / "raw" / "org_instances.csv"
     raw.write_text(raw.read_text() + "oi_bl26,org_bl,competition,2026,aCappella,Buckeye Laya,,,,,,,,1,,,,,,,\n")
-    db_path, report = data.parent / "t.db", data.parent / "report.md"
+    db_path, report = data.parent / "t.db", data.parent
     b.build(db_path, report)
     change = editor.add_row("performances", "Buckeye Laya", "2025-26", {"placement": "1", "team": "UH Dhun"},
                             db_path, report)

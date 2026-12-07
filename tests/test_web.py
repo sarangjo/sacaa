@@ -178,7 +178,7 @@ def test_seasons_page_links(pages, data):
 def test_running_order(data):
     perfs = data / "results" / "performances.csv"
     ids.rewrite(perfs, {1: {"show_order": "2"}, 2: {"show_order": "1"}})
-    b.build(data.parent / "t.db", data.parent / "report.md")
+    b.build(data.parent / "t.db", data.parent)
     ds = Datasette([str(data.parent / "t.db")], plugins_dir=str(ROOT / "plugins"))
     page = asyncio.run(ds.client.get("/competitions/jeena/2017-18"))
     section = page.text.split("<h2>Running order</h2>", 1)[1].split("</table>", 2)
@@ -194,13 +194,13 @@ def test_a_full_running_order_replaces_also_competed(data):
     # Anahat 2011-12: 3 placed (ids 30-32) and 2 that only competed (33, 34).
     ids.rewrite(perfs, {30: {"show_order": "3"}, 31: {"show_order": "5"}, 32: {"show_order": "1"},
                         33: {"show_order": "4"}})
-    b.build(data.parent / "t.db", data.parent / "report.md")
+    b.build(data.parent / "t.db", data.parent)
     ds = Datasette([str(data.parent / "t.db")], plugins_dir=str(ROOT / "plugins"))
     # One team without a slot: "Also competed" still lists the unplaced teams.
     assert "<h2>Also competed</h2>" in pages_text(ds, "/competitions/anahat/2011-12")
 
     ids.rewrite(perfs, {34: {"show_order": "2"}})
-    b.build(data.parent / "t.db", data.parent / "report.md")
+    b.build(data.parent / "t.db", data.parent)
     page = pages_text(ds, "/competitions/anahat/2011-12")
     assert "Also competed" not in page and "<h2>Placings</h2>" in page
     section = page.split("<h2>Running order</h2>", 1)[1].split("</table>", 1)[0]
@@ -223,7 +223,7 @@ def test_a_competition_held_somewhere_new_each_year(data):
         w = csv.DictWriter(f, fieldnames=list(rows[0]), lineterminator="\n")
         w.writeheader()
         w.writerows(rows)
-    b.build(data.parent / "t.db", data.parent / "report.md")
+    b.build(data.parent / "t.db", data.parent)
     ds = Datasette([str(data.parent / "t.db")], plugins_dir=str(ROOT / "plugins"))
 
     listing = text(pages_text(ds, "/competitions"))
@@ -240,7 +240,7 @@ def test_a_competition_held_somewhere_new_each_year(data):
 def test_venue_and_address(data):
     ids.rewrite(data / "results" / "events.csv",
                 {1: {"venue": "Hogg Memorial Auditorium", "address": "2300 Whitis Ave, Austin, TX 78705"}})
-    b.build(data.parent / "t.db", data.parent / "report.md")
+    b.build(data.parent / "t.db", data.parent)
     ds = Datasette([str(data.parent / "t.db")], plugins_dir=str(ROOT / "plugins"))
     event = text(pages_text(ds, "/competitions/jeena/2017-18"))
     assert "Hogg Memorial Auditorium, 2300 Whitis Ave, Austin, TX 78705" in event
@@ -272,7 +272,7 @@ def test_map_page(pages, data):
 def test_a_championship_on_the_map(data):
     (data / "venues.csv").write_text("name,aliases,latitude,longitude,notes\nHarris Theater,,41.8839,-87.6221,\n")
     ids.rewrite(data / "results" / "events.csv", {74: {"venue": "Harris Theater"}})      # A3 2017-18
-    b.build(data.parent / "t.db", data.parent / "report.md")
+    b.build(data.parent / "t.db", data.parent)
     ds = Datasette([str(data.parent / "t.db")], plugins_dir=str(ROOT / "plugins"))
     page = pages_text(ds, "/map")
     points = json.loads(re.search(r"const points = (.*?);\n", page).group(1))
@@ -309,7 +309,10 @@ def test_competition_logos(pages, data):
     jeena = pages("/competitions/jeena").text
     assert img("https://img.example/jeena.png") in jeena and img("https://img.example/jeena-18.png") in jeena
     assert img("https://img.example/jeena-18.png") in pages("/competitions/jeena/2017-18").text
-    assert img("https://img.example/jeena.png") in pages("/competitions/jeena/2018-19").text
+    # A season with no logo of its own shows the nearest season's (see the event_logo view).
+    later = pages("/competitions/jeena/2018-19").text
+    assert img("https://img.example/jeena-18.png") in later and img("https://img.example/jeena.png") not in later
+    assert img("https://img.example/jeena-18.png") in pages("/seasons/2018-19").text
 
 
 

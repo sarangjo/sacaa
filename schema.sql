@@ -495,6 +495,33 @@ JOIN competition c ON c.id = e.competition_id
 LEFT JOIN school s ON s.id = coalesce(e.school_id, c.school_id)
 ORDER BY e.season DESC, c.name;
 
+-- The logo to show for each event: its own, else the logo of the nearest season of the
+-- same competition that has one (the older one when two are as near), else the
+-- competition's. logo_season is the season whose logo it is (NULL for the competition's).
+CREATE VIEW event_logo AS
+WITH ranked AS (    -- each event with every season of its competition that has a logo, nearest first
+    SELECT e.id AS event_id, o.id AS logo_event_id,
+           row_number() OVER (PARTITION BY e.id ORDER BY
+               abs(CAST(substr(o.season, 1, 4) AS INTEGER) - CAST(substr(e.season, 1, 4) AS INTEGER)) IS NULL,
+               abs(CAST(substr(o.season, 1, 4) AS INTEGER) - CAST(substr(e.season, 1, 4) AS INTEGER)),
+               o.season) AS rank
+    FROM event e JOIN event o ON o.competition_id = e.competition_id AND o.logo IS NOT NULL
+)
+SELECT
+    e.name               AS event,
+    c.name               AS competition,
+    e.season,
+    coalesce(n.logo, c.logo)  AS logo,
+    n.season             AS logo_season,
+    CASE WHEN n.id = e.id THEN 'event' WHEN n.id IS NOT NULL THEN 'nearest season'
+         WHEN c.logo IS NOT NULL THEN 'competition' END  AS logo_from,
+    e.id                 AS event_id
+FROM event e
+JOIN competition c ON c.id = e.competition_id
+LEFT JOIN ranked r ON r.event_id = e.id AND r.rank = 1
+LEFT JOIN event n ON n.id = r.logo_event_id
+ORDER BY e.season DESC, c.name;
+
 -- One team's history: every event it competed at (placed or not) and every
 -- award, oldest first. Pick the team with the facet (or ?team=...) in Datasette.
 CREATE VIEW team_history AS

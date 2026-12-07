@@ -27,14 +27,14 @@ def set_id(path, old: str, new: str):
 def test_bad_ids_stop_the_build(data, new, message):
     set_id(awards_csv(data), "2", new)
     with pytest.raises(SystemExit, match=message):
-        b.build(data.parent / "t.db", data.parent / "report.md")
+        b.build(data.parent / "t.db", data.parent)
 
 
 def test_an_id_column_is_needed(data):
     path = data / "event_designations.csv"
     path.write_text("competition,season,circuit_manager,designation,notes\nJeena,2018-19,ASA,Bid,\n")
     with pytest.raises(SystemExit, match="data/event_designations.csv has no id column"):
-        b.build(data.parent / "t.db", data.parent / "report.md")
+        b.build(data.parent / "t.db", data.parent)
 
 
 def test_fill_numbers_blank_ids_from_the_largest(data):
@@ -50,7 +50,7 @@ def test_fill_numbers_blank_ids_from_the_largest(data):
     # No other line touched.
     assert [x for i, x in enumerate(after) if i not in (5, len(after) - 1)] == \
         [x for i, x in enumerate(before) if i not in (5, len(before) - 1)]
-    b.build(data.parent / "t.db", data.parent / "report.md")
+    b.build(data.parent / "t.db", data.parent)
     assert ids.fill(data) == []
 
 

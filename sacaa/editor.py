@@ -144,7 +144,7 @@ def _issues(db_path: Path) -> set[tuple[str, str, str, str]]:
         return set(db.execute("SELECT severity, kind, coalesce(data_ref, ''), message FROM import_issue"))
 
 
-def _rebuild(originals: dict[Path, str], db_path: Path, report: Path) -> list[tuple[str, str]]:
+def _rebuild(originals: dict[Path, str], db_path: Path, reports: Path) -> list[tuple[str, str]]:
     """Rebuild after changing the files in `originals` ({path: text before the change});
     on failure, put them all back and raise EditError. Returns the new warnings."""
     before = _issues(db_path)
@@ -154,7 +154,7 @@ def _rebuild(originals: dict[Path, str], db_path: Path, report: Path) -> list[tu
             path.write_text(text, encoding="utf-8")
 
     try:
-        b.build(db_path, report)
+        b.build(db_path, reports)
     except SystemExit as e:
         restore()
         raise EditError(str(e)) from None
@@ -208,7 +208,7 @@ def _plain(message: str, refs: dict[str, str]) -> str:
 
 
 def add_row(form: str, competition: str, season: str, values: dict[str, str],
-            db_path: Path, report: Path) -> Change:
+            db_path: Path, reports: Path) -> Change:
     """Append a row for this event (and, for a team, its links) and rebuild; nothing
     changes if the build rejects it."""
     row = {c: clean_links(values.get(c, "")) for c in FORMS[form][1]}
@@ -228,14 +228,14 @@ def add_row(form: str, competition: str, season: str, values: dict[str, str],
         link_ids = [_append(LINKS, {"competition": competition, "season": season, "team": row["team"],
                                     **{f: x[f] for f in LINK_FIELDS}}) for x in links]
         try:
-            return Change(row_id, _rebuild(originals, db_path, report), link_ids)
+            return Change(row_id, _rebuild(originals, db_path, reports), link_ids)
         except EditError as e:
             refs = {f"data/{FORMS[form][0]} id {row_id}": "",
                     **{f"data/{LINKS} id {n}": f"link {k}" for k, n in enumerate(link_ids, 1)}}
             raise EditError(_plain(str(e), refs)) from None
 
 
-def undo_row(form: str, row_id: int, competition: str, season: str, db_path: Path, report: Path) -> dict:
+def undo_row(form: str, row_id: int, competition: str, season: str, db_path: Path, reports: Path) -> dict:
     """Remove the row just added (and a team's links). Returns the removed row, with the
     number of links removed under "links"."""
     with _lock:
@@ -251,7 +251,7 @@ def undo_row(form: str, row_id: int, competition: str, season: str, db_path: Pat
         if links:
             originals[b.DATA / LINKS] = (b.DATA / LINKS).read_text(encoding="utf-8")
             ids.rewrite(b.DATA / LINKS, {n: None for n in links})
-        _rebuild(originals, db_path, report)
+        _rebuild(originals, db_path, reports)
         return {**row, "links": len(links)}
 
 
@@ -307,7 +307,7 @@ class Edited:
 
 
 def edit_row(form: str, row_id: int, version_seen: str, values: dict[str, str], competition: str, season: str,
-             db_path: Path, report: Path) -> Edited | None:
+             db_path: Path, reports: Path) -> Edited | None:
     """Replace a row of this event with `values` and rebuild; nothing changes if the build
     rejects it. For a performance, `values` also holds its links (see link_entries): a
     changed one is rewritten, one with its URL cleared is deleted, a new one is added.
@@ -373,7 +373,7 @@ def edit_row(form: str, row_id: int, version_seen: str, values: dict[str, str], 
                                    **{f: x[f] for f in LINK_FIELDS}}) for x in added]
         done += [f"added id {n}" for n in new_ids]
         try:
-            return Edited(_rebuild(originals, db_path, report), also, done)
+            return Edited(_rebuild(originals, db_path, reports), also, done)
         except EditError as e:
             # Name the links the way the form numbers them.
             refs = {f"data/{FORMS[form][0]} id {row_id}": "this row"}
@@ -388,7 +388,7 @@ def edit_row(form: str, row_id: int, version_seen: str, values: dict[str, str], 
 
 
 def delete_row(form: str, row_id: int, version_seen: str, competition: str, season: str,
-               db_path: Path, report: Path) -> dict[str, str]:
+               db_path: Path, reports: Path) -> dict[str, str]:
     """Delete a row of this event and rebuild; a performance's links go with it. A performance
     with awards can't be deleted until they are. Returns the deleted row, with the number of
     links deleted under "links"."""
@@ -407,7 +407,7 @@ def delete_row(form: str, row_id: int, version_seen: str, competition: str, seas
             originals[b.DATA / LINKS] = (b.DATA / LINKS).read_text(encoding="utf-8")
             ids.rewrite(b.DATA / LINKS, {n: None for n in links})
         ids.rewrite(path, {row_id: None})
-        _rebuild(originals, db_path, report)
+        _rebuild(originals, db_path, reports)
         return {**rec.values, "links": len(links)}
 
 
@@ -520,8 +520,7 @@ async def _event_page(datasette, request, error: tuple[str, str] | None = None,
                      [{"url": r["video_url"], "label": "video"}] if r["video_url"] else []}
                     for r in results],
         "links": links, "link_kinds": LINK_KINDS,
-        "teams": [r[0] for r in (await db.execute(
-            "SELECT name FROM team UNION SELECT alias FROM team_alias ORDER BY 1")).rows],
+        "teams": await _teams(db, event["id"]),
         # An award can only go to a team already at the event.
         "event_teams": [r[0] for r in (await db.execute(
             "SELECT t.name FROM performance p JOIN team t ON t.id = p.team_id WHERE p.event_id = ?"
@@ -530,6 +529,18 @@ async def _event_page(datasette, request, error: tuple[str, str] | None = None,
         "values": values, "error": error, "focus": focus, "undo": undo,
         "files": {f: f"data/{path}" for f, (path, _) in FORMS.items()},
     }, 400 if error else 200)
+
+
+async def _teams(db, event_id: int) -> list[str]:
+    """The names and aliases of the teams in the event's circuit(s): the build only looks a
+    team up there, so a team from another circuit would be rejected."""
+    return [r[0] for r in (await db.execute(
+        "SELECT t.name FROM team t WHERE t.circuit_id IN (SELECT cc.circuit_id FROM competition_circuit cc"
+        "   JOIN event e ON e.competition_id = cc.competition_id WHERE e.id = :event)"
+        " UNION SELECT ta.alias FROM team_alias ta JOIN team t ON t.id = ta.team_id"
+        " WHERE t.circuit_id IN (SELECT cc.circuit_id FROM competition_circuit cc"
+        "   JOIN event e ON e.competition_id = cc.competition_id WHERE e.id = :event)"
+        " ORDER BY 1", {"event": event_id})).rows]
 
 
 async def _categories(db) -> list[dict]:
@@ -551,7 +562,7 @@ async def _change(datasette, request, fn):
     """Run a change to data/ and the rebuild in a thread. The build copies the new data into the
     database file Datasette has open, so the next page shows it."""
     db = _db(datasette)
-    return await asyncio.to_thread(fn, Path(db.path), b.DEFAULT_REPORT)
+    return await asyncio.to_thread(fn, Path(db.path), b.DEFAULT_REPORTS)
 
 
 async def add(datasette, request):
@@ -565,8 +576,8 @@ async def add(datasette, request):
     if form == "awards":
         posted["whole_team"] = "yes" if posted.get("whole_team") else ""
     try:
-        change = await _change(datasette, request, lambda db_path, report: add_row(
-            form, event["competition"], event["season"], posted, db_path, report))
+        change = await _change(datasette, request, lambda db_path, reports: add_row(
+            form, event["competition"], event["season"], posted, db_path, reports))
     except EditError as e:
         return await _event_page(datasette, request, error=(form, str(e)), posted=posted)
     msg = f"Added data/{FORMS[form][0]} id {change.id}"
@@ -589,8 +600,8 @@ async def undo(datasette, request):
     if form not in FORMS or row_id is None or event is None:
         return Response.text("Unknown form, id or event", status=400)
     try:
-        row = await _change(datasette, request, lambda db_path, report: undo_row(
-            form, row_id, event["competition"], event["season"], db_path, report))
+        row = await _change(datasette, request, lambda db_path, reports: undo_row(
+            form, row_id, event["competition"], event["season"], db_path, reports))
         links = f", and its {_plural(row['links'], 'link')} from data/{LINKS}" if row["links"] else ""
         datasette.add_message(request, f"Removed data/{FORMS[form][0]} id {row_id}{links}.", datasette.INFO)
     except EditError as e:
@@ -645,8 +656,7 @@ async def _edit_page(datasette, request, event, form: str, row_id: int, error: s
         "row_text": rec.text.rstrip("\n"), "values": values, "error": error, "attached": attached,
         "links": links, "link_kinds": LINK_KINDS, "links_file": f"data/{LINKS}",
         "event_url": _event_url(datasette, event["name"]),
-        "teams": [r[0] for r in (await db.execute(
-            "SELECT name FROM team UNION SELECT alias FROM team_alias ORDER BY 1")).rows],
+        "teams": await _teams(db, event["id"]),
         "event_teams": event_teams,
         "categories": await _categories(db),
     }, 400 if error else 200)
@@ -666,14 +676,14 @@ async def edit(datasette, request):
         params["whole_team"] = "yes" if params.get("whole_team") else ""
     try:
         if params.get("action") == "delete":
-            deleted = await _change(datasette, request, lambda db_path, report: delete_row(
-                form, row_id, params.get("version", ""), event["competition"], event["season"], db_path, report))
+            deleted = await _change(datasette, request, lambda db_path, reports: delete_row(
+                form, row_id, params.get("version", ""), event["competition"], event["season"], db_path, reports))
             links = f", and its {_plural(deleted['links'], 'link')} from data/{LINKS}" if deleted.get("links") else ""
             datasette.add_message(request, f"Deleted {row} ({deleted.get('team') or deleted.get('category')})"
                                   f"{links}.", datasette.INFO)
             return Response.redirect(_event_url(datasette, event["name"]))
-        result = await _change(datasette, request, lambda db_path, report: edit_row(
-            form, row_id, params.get("version", ""), params, event["competition"], event["season"], db_path, report))
+        result = await _change(datasette, request, lambda db_path, reports: edit_row(
+            form, row_id, params.get("version", ""), params, event["competition"], event["season"], db_path, reports))
     except EditError as e:
         return await _edit_page(datasette, request, event, form, row_id, error=str(e), posted=params)
     if result is None:

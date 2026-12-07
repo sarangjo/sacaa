@@ -43,7 +43,7 @@ def data(tmp_path, monkeypatch):
 
 def build(data: Path) -> sqlite3.Connection:
     db_path = data.parent / "t.db"
-    b.build(db_path, data.parent / "report.md")
+    b.build(db_path, data.parent)
     return sqlite3.connect(db_path)
 
 
@@ -53,7 +53,7 @@ def one(db, sql):
 
 def test_live_data_builds(tmp_path):
     """The real data/ builds with no errors (warnings are fine)."""
-    b.build(tmp_path / "t.db", tmp_path / "report.md")
+    b.build(tmp_path / "t.db", tmp_path)
     db = sqlite3.connect(tmp_path / "t.db")
     assert one(db, "SELECT count(*) FROM import_issue WHERE severity = 'error'") == 0
 
@@ -254,8 +254,8 @@ def test_ekta_logos(data):
 def test_ekta_snapshot(data):
     ekta_data(data)
     teams = data / "teams.csv"
-    teams.write_text(teams.read_text().replace("TAMU Swaram,TAMU,Swaram; Swaram A Cappella,",
-                                               "TAMU Swaram,TAMU,Swaram; Swaram A Cappella,org_swaram"))
+    teams.write_text(teams.read_text().replace("TAMU Swaram,A Cappella,TAMU,Swaram; Swaram A Cappella,",
+                                               "TAMU Swaram,A Cappella,TAMU,Swaram; Swaram A Cappella,org_swaram"))
     comps = data / "competitions.csv"
     comps.write_text(comps.read_text().replace("ASA national championship,", "ASA national championship,org_aaa"))
     events = data / "results" / "events.csv"
@@ -442,7 +442,7 @@ def test_event_dates(data):
 
 def test_report_lists_held_events_with_no_date(data):
     build(data)
-    report = (data.parent / "report.md").read_text()
+    report = (data.parent / "issues.md").read_text()
     section = report.split("## Events with no date", 1)[1].split("\n## ", 1)[0]
     assert "- Anahat 2005-06 — `data/results/events.csv id 7`" in section
     # A cancelled event has no date to find.
@@ -460,7 +460,7 @@ def test_report_lists_events_with_no_results_once_they_have_happened(data, monke
     def no_results(today):
         monkeypatch.setattr(b, "today", lambda: today)
         db = build(data)
-        section = (data.parent / "report.md").read_text().split("## Events with no results", 1)[1].split("\n## ", 1)[0]
+        section = (data.parent / "issues.md").read_text().split("## Events with no results", 1)[1].split("\n## ", 1)[0]
         listed = [line[2:] for line in section.splitlines() if line.startswith("- ")]
         noted = [m.split(":")[0] for m, in db.execute("SELECT message FROM import_issue WHERE kind = 'no_results'")]
         assert sorted(noted) == listed
@@ -476,7 +476,7 @@ def test_report_lists_events_with_no_results_once_they_have_happened(data, monke
 def test_report_lists_full_line_ups_without_a_complete_show_order(data):
     def listed():
         build(data)
-        section = (data.parent / "report.md").read_text().split(
+        section = (data.parent / "issues.md").read_text().split(
             "## Full line-ups without a complete show order", 1)[1].split("\n## ", 1)[0]
         return [line[2:] for line in section.splitlines() if line.startswith("- ")]
 
@@ -500,9 +500,9 @@ def test_placeholder_values(data):
     assert row in performances.read_text()
     performances.write_text(performances.read_text().replace(row, "Jeena,2017-18,1,,CWRU Dhamakapella,,n/a,", 1))
     teams = data / "teams.csv"       # ekta_org_id = none is meant, not a placeholder
-    assert "CWRU Dhamakapella,CWRU,Dhamakapella,\n" in teams.read_text()
-    teams.write_text(teams.read_text().replace("CWRU Dhamakapella,CWRU,Dhamakapella,\n",
-                                               "CWRU Dhamakapella,CWRU,Dhamakapella,none\n", 1))
+    assert "CWRU Dhamakapella,A Cappella,CWRU,Dhamakapella,\n" in teams.read_text()
+    teams.write_text(teams.read_text().replace("CWRU Dhamakapella,A Cappella,CWRU,Dhamakapella,\n",
+                                               "CWRU Dhamakapella,A Cappella,CWRU,Dhamakapella,none\n", 1))
     db = build(data)
     issues = db.execute("SELECT data_ref, message FROM import_issue WHERE kind = 'placeholder_value'"
                         " ORDER BY data_ref").fetchall()
@@ -612,10 +612,11 @@ def test_event_school_and_host(data):
                                         "season held somewhere else, or by someone else)."))]
 
     # The report lists held events with no school either way, by competition.
-    section = (data.parent / "report.md").read_text().split("## Events with no school", 1)[1].split("\n## ", 1)[0]
+    section = (data.parent / "issues.md").read_text().split("## Events with no school", 1)[1].split("\n## ", 1)[0]
     listed = [line[2:] for line in section.splitlines() if line.startswith("- ")]
     assert not any(line.startswith("Anahat:") for line in listed)
     assert any(line.startswith("Jeena: 2017-18, 2018-19, ") for line in listed)
+    assert not any(line.startswith("All-American Awaaz:") for line in listed)     # a championship, placed by venue
 
     set_event(data, "Anahat,2011-12", school="Westwood U")
     with pytest.raises(SystemExit, match=r"events.csv id 13: unknown school 'Westwood U'; add it to data/schools.csv"):
@@ -650,7 +651,7 @@ def test_venues(data):
     assert db.execute("SELECT data_ref, message FROM import_issue WHERE kind = 'venue_unused'").fetchall() == [
         ("data/venues.csv line 5", ("No event's venue is 'Englert Theatre' or one of its aliases. Check its "
          "spelling against the venue in data/results/events.csv or Ekta, or add that spelling to its aliases."))]
-    section = (data.parent / "report.md").read_text().split(
+    section = (data.parent / "issues.md").read_text().split(
         "## Championship editions without a mapped venue", 1)[1].split("\n## ", 1)[0]
     listed = [line[2:] for line in section.splitlines() if line.startswith("- ")]
     assert "All-American Awaaz 2018-19 — venue 'Cramton Auditorium' has no latitude and longitude in data/venues.csv" in listed
@@ -707,9 +708,36 @@ def test_ekta_host_that_changes_goes_on_each_event(data):
     assert one(db, "SELECT host FROM event WHERE name = 'All-American Awaaz 2017-18'") == "Georgia Tech ASA"
 
 
+def test_team_circuits(data):
+    """A team is in its teams.csv circuit, and only found by results in that circuit."""
+    teams = data / "teams.csv"
+    teams.write_text(teams.read_text() + "UTD Natya,Classical,UTD,Natya,\nBU Suno,Classical,BU,,\n")
+    db = build(data)
+    assert db.execute("SELECT t.name, ci.name FROM team t JOIN circuit ci ON ci.id = t.circuit_id"
+                      " WHERE t.name IN ('BU Suno', 'UTD Natya') ORDER BY 1, 2").fetchall() == [
+        ("BU Suno", "A Cappella"), ("BU Suno", "Classical"), ("UTD Natya", "Classical")]   # same name, two circuits
+    ids.append(data / "results" / "performances.csv", {"competition": "Jeena", "season": "2017-18", "team": "Natya"})
+    with pytest.raises(SystemExit, match="unknown team 'Natya'"):     # Jeena is an a cappella competition
+        build(data)
+
+
+@pytest.mark.parametrize("replace, error", [
+    ("BU Suno,,BU,", "line 2: circuit is blank"),
+    ("BU Suno,Acapella,BU,", r"line 2: unknown circuit 'Acapella' \(see data/circuits.csv\)"),
+    ("BU Suno,A Cappella,BU,,\nSuno,A Cappella,BU,BU Suno",
+     "line 3: 'BU Suno' is already the name or an alias of another A Cappella team"),
+])
+def test_bad_team_rows(data, replace, error):
+    teams = data / "teams.csv"
+    assert teams.read_text().splitlines()[1].startswith("BU Suno,A Cappella,BU,")
+    teams.write_text(teams.read_text().replace("BU Suno,A Cappella,BU,", replace, 1))
+    with pytest.raises(SystemExit, match=f"data/teams.csv {error}"):
+        build(data)
+
+
 @pytest.mark.parametrize("file, find, replace", [
     ("competitions.csv", "Anahat,Anahat,,,A Cappella,,,", "Anahat,Anahat,,,A Cappella,Berkeley,,"),
-    ("teams.csv", "BU Suno,BU,", "BU Suno,Boston U,"),
+    ("teams.csv", "BU Suno,A Cappella,BU,", "BU Suno,A Cappella,Boston U,"),
 ])
 def test_unknown_school_stops_the_build(data, file, find, replace):
     path = data / file
@@ -879,7 +907,7 @@ def test_lineups_and_videos(data):
         ("part", "Part 1"), ("part", "Part 2"), ("part", "Part 3"), ("part", "Part 4")]
     assert one(db, "SELECT count(*) FROM performance_videos WHERE kind = 'event page'") == 0
     # The report counts performances listed in performances.csv, placed or not.
-    assert "| Performances | 266 |" in (data.parent / "report.md").read_text()
+    assert "| Performances | 266 |" in (data.parent / "info.md").read_text()
 
     add_rows(perfs, "Jeena,2017-18,,,TAMU Swaram,,,,")
     with pytest.raises(SystemExit, match="TAMU Swaram is already listed at this event"):
@@ -968,6 +996,48 @@ def test_ekta_matches_by_school(data):
     assert one(db, "SELECT ekta_org_id FROM team WHERE name = 'UMD Anokha'") == "org_ano"
     assert one(db, "SELECT ekta_org_id FROM team WHERE name = 'USC Asli Baat'") is None
     assert one(db, "SELECT count(*) FROM import_issue WHERE kind = 'ekta_matched_by_school'") == 2
+    # They're for information: listed in info.md, not issues.md.
+    info, issues = (data.parent / "info.md").read_text(), (data.parent / "issues.md").read_text()
+    matches = info.split("## Ekta matches to confirm", 1)[1].split("\n## ", 1)[0]
+    assert "### `ekta_matched_by_school`" in matches and "UCB Dil Se was linked to Ekta team Dil Se" in matches
+    assert "ekta_matched_by_school" not in issues
+
+
+def test_reports(data):
+    """info.md: row counts, Ekta matches to confirm, primary sources. issues.md: everything to fix."""
+    build(data)
+    info, issues = (data.parent / "info.md").read_text(), (data.parent / "issues.md").read_text()
+    heads = lambda text: [line for line in text.splitlines() if line.startswith("## ")]
+    assert "| performance |" in info and "| performance |" not in issues
+    assert heads(info) == ["## Ekta matches to confirm", "## Primary sources"]
+    assert "## Ekta matches to confirm\n\nTeams linked" in info and "- (none)" in info     # none in the fixture
+    assert heads(issues) == ["## Issues by kind", "## Events with no results", "## Events with no date",
+                             "## Events with performances but no awards", "## Events with no school",
+                             "## Championship editions without a mapped venue",
+                             "## Full line-ups without a complete show order"]
+    # "Events with no school" is left out when every competition has a school (a championship needs none).
+    comps = data / "competitions.csv"
+    comps.write_text(comps.read_text().replace(",,A Cappella,,,", ",,A Cappella,UCLA,,"))
+    build(data)
+    issues = (data.parent / "issues.md").read_text()
+    assert "## Events with no school" not in heads(issues) and "## Events with no date" in heads(issues)
+
+
+def test_event_logo(data):
+    """An event with no logo shows the nearest season's (the older on a tie), else the competition's."""
+    db = build(data)
+    for season, logo in (("2011-12", "L11"), ("2015-16", "L15"), ("2019-20", "L19")):
+        db.execute("UPDATE event SET logo = ? WHERE name = ?", (logo, f"Anahat {season}"))
+    db.execute("UPDATE competition SET logo = 'C' WHERE name IN ('Anahat', 'Jeena')")
+    logo = lambda event: db.execute("SELECT logo, logo_season, logo_from FROM event_logo WHERE event = ?",
+                                    (event,)).fetchone()
+    assert logo("Anahat 2005-06") == ("L11", "2011-12", "nearest season")     # older than the oldest with one
+    assert logo("Anahat 2011-12") == ("L11", "2011-12", "event")
+    assert logo("Anahat 2013-14") == ("L11", "2011-12", "nearest season")     # two seasons from each: the older
+    assert logo("Anahat 2014-15") == ("L15", "2015-16", "nearest season")
+    assert logo("Anahat 2022-23") == ("L19", "2019-20", "nearest season")     # newer than the newest
+    assert logo("Jeena 2017-18") == ("C", None, "competition")                # no season has one
+    assert logo("Awaazein 2016-17") == (None, None, None)
 
 
 def test_school_aliases(data):
@@ -978,7 +1048,7 @@ def test_school_aliases(data):
     schools.write_text(text)
     # An alias works wherever a short name does...
     teams = data / "teams.csv"
-    teams.write_text(teams.read_text().replace("\nUCI Andaaz,UCI,", "\nUCI Andaaz,UC Irvine,"))
+    teams.write_text(teams.read_text().replace("\nUCI Andaaz,A Cappella,UCI,", "\nUCI Andaaz,A Cappella,UC Irvine,"))
     # ... and Ekta affiliations are matched against it.
     raw = data / "ekta" / "raw"
     raw.mkdir(parents=True)

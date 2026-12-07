@@ -5,7 +5,7 @@
 {% block content %}
 <div class="crumbs"><a href="{{ path('/competitions') }}">Competitions</a> / <a href="{{ comp_url(e.comp_id) }}">{{ e.competition }}</a> / {% if season_page %}<a href="{{ path('/seasons/' ~ e.season) }}">{{ e.season }}</a>{% else %}{{ e.season }}{% endif %}</div>
 <div class="hero">
-  {{ m.logo(e.competition, e.logo or e.comp_logo, 88) }}
+  {{ m.logo(e.competition, e.shown_logo, 88) }}
   <div>
     <h1>{{ e.competition }} {{ e.season }}{{ m.cites(e.cites) }}</h1>
     <div class="facts">

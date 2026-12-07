@@ -14,6 +14,6 @@ def data(tmp_path, monkeypatch):
     d = tmp_path / "data"
     shutil.copytree(FIXTURE, d)
     monkeypatch.setattr(b, "DATA", d)
-    monkeypatch.setattr(b, "DEFAULT_REPORT", tmp_path / "report.md")
-    b.build(tmp_path / "t.db", tmp_path / "report.md")
+    monkeypatch.setattr(b, "DEFAULT_REPORTS", tmp_path)
+    b.build(tmp_path / "t.db", tmp_path)
     return d
