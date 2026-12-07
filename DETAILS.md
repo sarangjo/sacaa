@@ -10,11 +10,11 @@ Ekta's data needs cleaning before it can be used: some organizations are duplica
 
 | Step | Where | What it is | Edit it? |
 |---|---|---|---|
-| Export | `raw/` | Ekta's organization instances and labels, exactly as fetched | No: re-export |
+| Export | `raw/` | Ekta's organization instances, exactly as fetched | No: re-export |
 | Fixes | `fixes.csv` | Your corrections to the export | **Yes** |
 | Clean | `clean/` | The export with the fixes applied: one row per team, per competition, per competition season | No: generated |
 
-1. **Export a snapshot.** This is read-only. Only public fields are requested: names, seasons, circuits, affiliations, locations, `elevated` and labels; each organization's own contact details (`info.contact`: email, Facebook, Instagram, Twitter, Snapchat, TikTok); team details (gender, colors, logo, website, founded year, music links); competition details (logo, date, venue, format, host, livestream). Long free text (bios and blurbs) is left out for now. Users, memberships, payment and registration details, and join codes are never fetched.
+1. **Export a snapshot.** This is read-only. Only public fields are requested: names, seasons, circuits, affiliations, locations and `elevated`; each organization's own contact details (`info.contact`: email, Facebook, Instagram, Twitter, Snapchat, TikTok); team details (gender, colors, logo, website, founded year, music links); competition details (logo, date, venue, format, host, livestream). Long free text (bios and blurbs) is left out for now. Users, memberships, payment and registration details, and join codes are never fetched.
 
    ```bash
    EKTA_MONGO_URI="mongodb://..." uv run --extra ekta python -m sacaa.ekta_export
@@ -26,7 +26,7 @@ Ekta's data needs cleaning before it can be used: some organizations are duplica
    EKTA_MONGO_URI="mongodb://..." uv run --extra ekta python -m sacaa.ekta_export --circuit aCappella
    ```
 
-   A team is included if its circuit matches. A competition is included if any of its circuits matches, and keeps all of them (Mehfil@UCSB stays "A Cappella; Fusion"). Labels come along with the competition seasons they belong to.
+   A team is included if its circuit matches. A competition is included if any of its circuits matches, and keeps all of them (Mehfil@UCSB stays "A Cappella; Fusion"). Ekta's labels aren't fetched: designations come only from `event_designations.csv`.
 
    This writes `data/ekta/raw/` and then runs the cleaning step, printing what needs attention.
 2. **Fix what's wrong** in `data/ekta/fixes.csv`, then re-run the cleaning step to check (no Ekta access needed):
@@ -56,7 +56,7 @@ Ekta's data needs cleaning before it can be used: some organizations are duplica
    - **teams:** compresses each Ekta team's seasons into one `team`, with the details of its latest season (gender, colors, logo, website, founded year, Spotify/YouTube/Apple Music/SoundCloud/Amazon Music links, and contact details: email, Facebook, Instagram, Twitter, Snapchat, TikTok) and its first and last Ekta seasons. Ekta's other names become aliases. Where `teams.csv` already gives a school or founded year, that wins; otherwise the school is filled in when the affiliation matches a school's short name, full name or alias in `schools.csv`. A team's location is its school's (city, state and map position), so Ekta's affiliation, city and state aren't kept. An Ekta team whose affiliation matches no school is reported as `ekta_team_no_school`, with how to fix it: add the school or an alias to `schools.csv`, or set the team's school in `teams.csv`;
    - **competitions:** fills the `host` and `school` where `competitions.csv` leaves them blank, and sets the `website`, `logo` and contact details, each from the latest season that has it;
    - **events:** turns each competition season into an `event`, filling `date`, `location` (venue plus address, or city and state) and `format` where `results/events.csv` leaves them blank, and setting the season's own `logo` (competitions often have a new one each year). Where both give a date or format and they differ, `events.csv` wins and the report shows `ekta_event_differs`;
-   - **championships and designations:** Ekta's `elevated` flag marks a national championship, so it's checked against the competition's `type`. The report warns when Ekta elevates a season of a competition that isn't a `championship` (`ekta_elevated_not_championship`), or doesn't elevate a championship's season (`ekta_championship_not_elevated`). Ekta labels (e.g. "A3 Bid Competition") become designations of the circuit manager running that circuit that season, matched by name to `designations.csv`; a label with no matching designation is reported as `ekta_label_unknown`.
+   - **championships:** Ekta marks a national championship `elevated`. Being a championship is a property of the competition, so every season of it must be elevated, or none. If an Ekta organization has some of each, something is wrong in Ekta: the export stops before writing anything, and the build stops too, until it's fixed in Ekta (or, for now, with a `set` fix on `elevated` in `fixes.csv`). The cleaned `competitions.csv` gives each competition a `type`: `championship` if it's elevated, otherwise `competition`. A competition that only comes from Ekta gets that type. One that's also in `competitions.csv` must have the same type in both, or the build stops. Set the type there, fix it in Ekta, or, if the match is wrong, set `ekta_org_id`. Ekta doesn't give designations: they come only from `event_designations.csv`.
 4. **Review** the `ekta_*` entries in the data report, and the `ekta_links` view. To fix a match, set `ekta_org_id` in `data/teams.csv` or `data/competitions.csv` to the right organization ID, or to `none` for a team or competition that isn't in Ekta. Problems in Ekta's own data belong in `fixes.csv`.
 
 Seasons: Ekta numbers a season by its spring year (2027 = 2026-27); SACAA writes it `2026-27` everywhere, and converts Ekta's numbers on import. Seasons written this way sort correctly as text.
@@ -67,7 +67,7 @@ Everything under `data/` is the source of truth; edit those files (in a text edi
 
 ### Results: `data/results/`
 
-Each file identifies an event by `competition` and `season`: one event per competition per season. `season` is written `2016-17`, or as a bare year read as the spring of a season (`2017` means 2016-17). What kind of event it was (e.g. a non-bid edition) is a designation, recorded in `event_designations.csv` or by an Ekta label.
+Each file identifies an event by `competition` and `season`: one event per competition per season. `season` is written `2016-17`, or as a bare year read as the spring of a season (`2017` means 2016-17). What kind of event it was (e.g. a non-bid edition) is a designation, recorded in `event_designations.csv`.
 
 Every row has two citation columns (see [Sources](#sources)): `source` for the primary source and `secondary_source` for a compilation it was taken from. `links.csv` has only `secondary_source`: a link's URL is its own source.
 
@@ -135,7 +135,7 @@ A **primary source** is where a fact was originally published: the competition's
 - **`circuit_managers.csv`** records which organization managed which circuit, and when. It has one row per manager per circuit per term:
   - Seasons are written as in the results files. A blank `start_season` means the start isn't known; a blank `end_season` means the manager is still active.
   - Rows that share an abbreviation are the same manager, and terms may overlap.
-- **`designations.csv`** lists each manager's own designations (e.g. ASA: `A3 Bid Competition`). Designation names only need to be unique within one manager. Ekta labels are matched to designations by name, so use Ekta's wording to import a label. Being a national championship isn't a designation: it's the competition's `type`.
+- **`designations.csv`** lists each manager's own designations (e.g. ASA: `A3 Bid Competition`). Designation names only need to be unique within one manager. Being a national championship isn't a designation: it's the competition's `type`.
 - **`event_designations.csv`** has one row per designation given to a specific event, identified the same way as in the results files, with `source` and `secondary_source` columns like the results files:
   - An event can hold designations from several managers, but only one from each. A conflict stops the build.
   - The data report warns about rows whose event isn't in `results/events.csv` or Ekta, and about designations outside the manager's term.
@@ -144,7 +144,7 @@ A **primary source** is where a fact was originally published: the competition's
 ### Generated
 
 - **`sacaa.db`**: the database, rebuilt on every run. A failed build leaves the previous one as it was.
-- **`reports/data_report.md`**: data-quality warnings, each pointing at the file and row to fix (by id in the files that have ids, otherwise by line) (also available as the `import_issue` table), how many records cite a primary source, and the events with no results, no awards or no date (cancelled events aren't listed as missing a date), and the events with a full line-up (teams beyond the placings) where at least one team has no show order, with how many teams have one.
+- **`reports/data_report.md`**: data-quality warnings, each pointing at the file and row to fix (by id in the files that have ids, otherwise by line) (also available as the `import_issue` table), how many records cite a primary source, and the events with no results, no awards or no date (cancelled events aren't listed as missing a date), and the events with a full line-up (teams beyond the placings) where at least one team has no show order, with how many teams have one. Only events that have already happened are listed as having no results: those dated before today, and undated ones in an earlier season (a season runs from July to June). Events still to come aren't listed until their date has passed.
 
   One of the checks is `placeholder_value`: a cell in any CSV the build reads, ours or Ekta's cleaned files (`data/ekta/clean/`), that holds a stand-in for "nothing": `NA`, `N/A`, `none`, `null`, `-`, `TBD`, `TBA`, `?`, `unknown` or `x` (any capitalization). Leave such a cell blank instead. For Ekta's data, the message gives the line to add to `data/ekta/fixes.csv` to blank it (`set,<id>,<column>,,`), or correct it in Ekta. `ekta_org_id` = `none` in `teams.csv` and `competitions.csv` is meant (not in Ekta) and isn't reported. The archive's pages don't turn these values into links.
 

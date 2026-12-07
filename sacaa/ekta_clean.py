@@ -10,6 +10,11 @@ the latest season's details), one row per competition (each detail, including th
 logo, from the latest season that has it), and one row per competition season (an
 event, with that season's own logo).
 
+A competition's type is 'championship' when Ekta marks it `elevated` (a national
+championship). That's a property of the competition, so every one of its seasons
+must be elevated, or none: an organization with some of each stops the export and
+the build, since something is wrong in Ekta.
+
 fixes.csv has the columns action, target, field, value, notes. Targets are Ekta
 IDs: an organization ID (org) or an organization instance ID (instance).
 
@@ -41,8 +46,8 @@ from pathlib import Path
 RAW_REF = "data/ekta/raw/org_instances.csv"
 FIX_REF = "data/ekta/fixes.csv"
 ACTIONS = ("merge", "move", "drop", "set")
-# Raw columns a 'set' fix can't change: IDs (use merge/move) and the label list.
-NOT_SETTABLE = {"oiid", "organization_id", "label_ids"}
+# Raw columns a 'set' fix can't change: IDs (use merge/move).
+NOT_SETTABLE = {"oiid", "organization_id"}
 
 GENDERS = {"allFemale": "all-female", "allMale": "all-male", "mixed": "mixed"}
 FORMATS = {"inPerson": "in-person", "virtual": "virtual", "hybrid": "hybrid"}
@@ -55,11 +60,9 @@ TEAM_COLUMNS = ["organization_id", "name", "other_names", "circuit", *TEAM_DETAI
                 "first_season", "last_season", "seasons", "latest_oiid"]
 COMP_COLUMNS = ["organization_id", "name", "other_names", "circuits", "host", "affiliation", "website", "logo",
                 *CONTACT,
-                "elevated_seasons", "first_season", "last_season", "seasons", "latest_oiid"]
+                "type", "first_season", "last_season", "seasons", "latest_oiid"]
 EVENT_COLUMNS = ["oiid", "organization_id", "competition", "season", "date", "location", "venue", "address",
-                 "city", "state", "country", "format", "host", "livestream", "logo", "elevated", "published",
-                 "label_ids"]
-LABEL_COLUMNS = ["label_id", "owner_ciid", "circuit", "name", "description"]
+                 "city", "state", "country", "format", "logo"]
 
 
 def norm(s: str) -> str:
@@ -84,7 +87,6 @@ class Clean:
     teams: list[dict] = field(default_factory=list)
     competitions: list[dict] = field(default_factory=list)
     events: list[dict] = field(default_factory=list)
-    labels: list[dict] = field(default_factory=list)
     issues: list[Issue] = field(default_factory=list)
     applied: int = 0          # fixes that did something
 
@@ -117,6 +119,35 @@ def parse_date(value: str) -> str | None:
         except ValueError:
             pass
     return None
+
+
+# ---------------------------------------------------------------- championships
+
+
+def mixed_elevated(instances) -> list[str]:
+    """Organizations with some instances elevated and some not, one line each. Ekta elevates
+    a national championship, which every season of it is, so each one is a mistake in Ekta.
+    Used by the export (on what it fetched) and by clean (after fixes)."""
+    by_org: dict[str, list[dict]] = defaultdict(list)
+    for i in instances:
+        by_org[i["organization_id"]].append(i)
+    out = []
+    for org, insts in sorted(by_org.items()):
+        flags = {i["elevated"] == "1" for i in insts}
+        if len(flags) == 2:
+            insts = sorted(insts, key=lambda i: (i["season"], i["oiid"]))
+            seasons = {True: [], False: []}
+            for i in insts:
+                seasons[i["elevated"] == "1"].append(
+                    season_text(int(i["season"])) if i["season"].isdigit() else i["season"] or "?")
+            name = next((i["name"] for i in reversed(insts) if i["name"]), org)
+            out.append(f"{name} (organization {org}): elevated in {', '.join(seasons[True])}; "
+                       f"not in {', '.join(seasons[False])}")
+    return out
+
+
+ELEVATED_RULE = ("Ekta marks some seasons of a competition elevated (a national championship) but not others. "
+                 "A championship is elevated in every season, so fix this in Ekta.")
 
 
 # ---------------------------------------------------------------- fixes
@@ -274,6 +305,9 @@ def clean(data: Path, write_files: bool = True) -> Clean | None:
     fixes = [(f"{FIX_REF} line {n}", r) for n, r in enumerate(read(data / "ekta" / "fixes.csv"), start=2)
              if any(r.values())]
     apply_fixes(instances, fixes, out)
+    if mixed := mixed_elevated(instances.values()):
+        raise SystemExit(f"{RAW_REF}: {ELEVATED_RULE} (Or, for now, correct `elevated` with a set fix in "
+                         f"{FIX_REF}.)\n  " + "\n  ".join(mixed))
 
     by_org: dict[str, list[dict]] = defaultdict(list)
     for row in instances.values():
@@ -313,7 +347,7 @@ def clean(data: Path, write_files: bool = True) -> Clean | None:
                   for col in ("host", "affiliation", "website", "logo", *CONTACT)}
         out.competitions.append({
             **common, "circuits": ";".join(circuits), **recent,
-            "elevated_seasons": "; ".join(season_text(int(i["season"])) for i in insts if i["elevated"] == "1")})
+            "type": "championship" if any(i["elevated"] == "1" for i in insts) else "competition"})
         for i in insts:
             date = parse_date(i.get("date", ""))
             season = int(i["season"])
@@ -336,12 +370,8 @@ def clean(data: Path, write_files: bool = True) -> Clean | None:
                 "venue": i.get("venue", ""), "address": i.get("address", ""), "city": i.get("city", ""),
                 "state": i.get("state", ""), "country": i.get("country", ""),
                 "format": FORMATS.get(i.get("competition_type", ""), i.get("competition_type", "")),
-                "host": i.get("host", ""), "livestream": i.get("livestream", ""), "logo": i.get("logo", ""),
-                "elevated": i["elevated"],
-                "published": i["published"], "label_ids": i["label_ids"]})
+                "logo": i.get("logo", "")})
 
-    kept_ois = {e["oiid"] for e in out.events}
-    out.labels = [r for r in read(raw_dir / "labels.csv") if r["owner_ciid"] in kept_ois or not r["owner_ciid"]]
     out.teams.sort(key=lambda r: (r["circuit"], r["name"].casefold(), r["organization_id"]))
     out.competitions.sort(key=lambda r: (r["name"].casefold(), r["organization_id"]))
     out.events.sort(key=lambda r: (r["competition"].casefold(), r["season"], r["oiid"]))
@@ -351,7 +381,9 @@ def clean(data: Path, write_files: bool = True) -> Clean | None:
         write(clean_dir / "teams.csv", TEAM_COLUMNS, out.teams)
         write(clean_dir / "competitions.csv", COMP_COLUMNS, out.competitions)
         write(clean_dir / "events.csv", EVENT_COLUMNS, out.events)
-        write(clean_dir / "labels.csv", LABEL_COLUMNS, out.labels)
+        # Ekta's labels aren't used (designations come from data/event_designations.csv); an
+        # older clean run left them here.
+        (clean_dir / "labels.csv").unlink(missing_ok=True)
     return out
 
 

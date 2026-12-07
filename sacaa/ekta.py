@@ -10,8 +10,10 @@ per competition season (data/ekta/clean/). This module merges those into SACAA:
   'none' to say a team or competition isn't in Ekta. A team with no exact match
   is linked to an Ekta team at the same school when one name ends with the other
   ("UCB Dil Se" / "Dil Se"), and reported as ekta_matched_by_school.
-- Ekta organizations with no SACAA match become new teams and competitions; a
-  new competition Ekta ever marks `elevated` gets type 'championship'.
+- Ekta organizations with no SACAA match become new teams and competitions. A
+  competition's type comes from the cleaned file: 'championship' when Ekta marks it
+  `elevated` (in every season; ekta_clean checks that). A competition in both must
+  have the same type in data/competitions.csv and in Ekta, or the build stops.
 - A team gets the details of its latest Ekta season (gender, colors, music
   links, contact details, ...); Ekta's other names become aliases. Its school,
   and so its location, is filled from the affiliation when that names a school
@@ -19,9 +21,8 @@ per competition season (data/ekta/clean/). This module merges those into SACAA:
   A competition gets its website, logo and contact details.
 - Each competition season becomes an event, linked by ekta_oiid. Ekta fills in
   the date, location and format where data/results/events.csv leaves them blank.
-- Ekta's `elevated` flag (a national championship) is checked against the
-  competition's type. Ekta labels become designations of the manager running that
-  circuit that season, matched by name to data/designations.csv.
+- Designations come only from data/event_designations.csv; Ekta's labels
+  aren't used.
 
 Everything here runs only if data/ekta/raw/org_instances.csv exists.
 """
@@ -34,7 +35,7 @@ from dataclasses import dataclass, field
 
 from . import build as B
 from . import ekta_clean
-from .build import Ctx, give_designation, in_term, key
+from .build import Ctx, key
 
 REF = "data/ekta/clean"
 
@@ -57,21 +58,12 @@ class EktaEvent:
     circuit_ids: list[int]
     row: dict
 
-    @property
-    def elevated(self) -> bool:
-        return self.row["elevated"] == "1"
-
-    @property
-    def label_ids(self) -> list[str]:
-        return [x for x in self.row["label_ids"].split(";") if x]
-
 
 @dataclass
 class Snapshot:
     teams: dict[str, Org]
     competitions: dict[str, Org]
     events: list[EktaEvent]
-    labels: dict[str, dict[str, str]]
     orgs: dict[str, Org] = field(default_factory=dict)
 
     def __post_init__(self):
@@ -106,10 +98,10 @@ def load(ctx: Ctx) -> Snapshot | None:
     comps = {o.org_id: o for r in clean.competitions if (o := org(r, "competition", "circuits"))}
     events = []
     for r in clean.events:
-        if r["organization_id"] in comps:
-            events.append(EktaEvent(r["oiid"], r["organization_id"], r["season"], int(r["season"][:4]),
-                                    comps[r["organization_id"]].circuit_ids, r))
-    return Snapshot(teams, comps, events, {r["label_id"]: r for r in clean.labels})
+        if (comp := comps.get(r["organization_id"])) is not None:
+            events.append(EktaEvent(r["oiid"], comp.org_id, r["season"], int(r["season"][:4]),
+                                    comp.circuit_ids, r))
+    return Snapshot(teams, comps, events)
 
 
 # ---------------------------------------------------------------- identities
@@ -179,9 +171,8 @@ def link_identities(ctx: Ctx, snap: Snapshot):
         if org_id in ctx.comp_by_org:
             continue
         name = _free_name(ctx, "competition", o.names[0] if o.names else f"Ekta competition {org_id}")
-        # A competition Ekta marks elevated is a manager's own championship.
-        comp_type = "championship" if o.row["elevated_seasons"] else "competition"
-        comp_id = ctx.db.execute("INSERT INTO competition (name, type) VALUES (?, ?)", (name, comp_type)).lastrowid
+        comp_id = ctx.db.execute("INSERT INTO competition (name, type) VALUES (?, ?)",
+                                 (name, o.row["type"])).lastrowid
         ctx.competition_by_name[name] = (comp_id, ())
         ctx.competition_keys.setdefault(key(name), name)
         _link_competition(ctx, name, comp_id, o)
@@ -323,6 +314,14 @@ def _link_team(ctx, team_id, o: Org):
 
 
 def _link_competition(ctx, name, comp_id, o: Org):
+    ours = ctx.db.execute("SELECT type FROM competition WHERE id = ?", (comp_id,)).fetchone()[0]
+    if ours != o.row["type"]:
+        ekta = (f"Ekta marks {o.names[0] if o.names else o.org_id} (organization {o.org_id}) elevated, a national "
+                "championship" if o.row["type"] == "championship" else
+                f"Ekta doesn't mark {o.names[0] if o.names else o.org_id} (organization {o.org_id}) elevated")
+        raise SystemExit(f"data/competitions.csv: {name} is type {ours}, but {ekta}. Set its type in "
+                         "data/competitions.csv or fix it in Ekta; if they're different competitions, set "
+                         "ekta_org_id to the right organization (or none).")
     ctx.comp_by_org[o.org_id] = comp_id
     ctx.db.execute("UPDATE competition SET ekta_org_id = ?, host = coalesce(host, ?),"
                    " school_id = coalesce(school_id, ?), website = ?, logo = ?, email = ?, facebook = ?,"
@@ -382,61 +381,3 @@ def link_events(ctx: Ctx, snap: Snapshot):
                  location if fmt != "virtual" else None, fmt, r.get("logo") or None, e.oiid, f"ekta {e.oiid}"),
             ).lastrowid
         ctx.event_by_oiid[e.oiid] = event_id
-
-
-# ---------------------------------------------------------------- designations
-
-
-def apply_designations(ctx: Ctx, snap: Snapshot):
-    """Check Ekta's `elevated` flag (a national championship) against the competition's
-    type, and turn Ekta labels into designations. Runs after the CSV designations,
-    which win if the two disagree."""
-    db = ctx.db
-    by_oiid = {e.oiid: e for e in snap.events}
-    for e in snap.events:
-        if e.oiid not in ctx.event_by_oiid:
-            continue
-        event_name, comp_type = db.execute(
-            "SELECT e.name, c.type FROM event e JOIN competition c ON c.id = e.competition_id WHERE e.id = ?",
-            (ctx.event_by_oiid[e.oiid],)).fetchone()
-        if e.elevated and comp_type != "championship":
-            ctx.issue(f"ekta {e.oiid}", "warning", "ekta_elevated_not_championship",
-                      f"Ekta marks {event_name} as elevated (a national championship), but its competition "
-                      "isn't type championship in data/competitions.csv.")
-        elif not e.elevated and comp_type == "championship":
-            ctx.issue(f"ekta {e.oiid}", "warning", "ekta_championship_not_elevated",
-                      f"{event_name} is a championship, but Ekta doesn't mark it elevated.")
-
-    # A label belongs to one competition season (usually the championship that hands
-    # it out); its designation belongs to whichever manager ran that circuit that season.
-    for label_id, label in snap.labels.items():
-        owner = by_oiid.get(label["owner_ciid"])
-        mgrs = [m for m in ctx.manager_names if owner and in_term(ctx, m, owner.circuit_ids, owner.start_year)]
-        if len(mgrs) != 1:
-            ctx.issue(f"ekta label {label_id}", "warning", "ekta_label_no_manager",
-                      f"Ekta label {label['name']!r} belongs to competition instance {label['owner_ciid']}, but "
-                      + ("that instance isn't in the snapshot" if not owner else
-                         "no circuit manager" if not mgrs else "more than one circuit manager")
-                      + " covers its circuit and season (see data/circuit_managers.csv); skipped.")
-            continue
-        mgr = mgrs[0]
-        des_id = ctx.designation_ids.get((mgr, key(label["name"])))
-        if des_id is None:
-            ctx.issue(f"ekta label {label_id}", "warning", "ekta_label_unknown",
-                      f"Ekta label {label['name']!r} has no matching {ctx.manager_names[mgr]} designation; "
-                      "add it to data/designations.csv to import it.")
-            continue
-        for e in snap.events:
-            if label_id in e.label_ids and e.oiid in ctx.event_by_oiid:
-                event_id = ctx.event_by_oiid[e.oiid]
-                event_name = db.execute("SELECT name FROM event WHERE id = ?", (event_id,)).fetchone()[0]
-                _give(ctx, event_id, event_name, mgr, des_id, f"ekta label {label_id}")
-
-
-def _give(ctx, event_id, event_name, mgr, des_id, ref):
-    prior = give_designation(ctx, event_id, mgr, des_id, ref)
-    if prior and prior[0] != des_id:
-        names = dict(ctx.db.execute("SELECT id, name FROM designation WHERE id IN (?, ?)", (des_id, prior[0])))
-        ctx.issue(ref, "warning", "ekta_designation_conflict",
-                  f"{event_name}: Ekta says {ctx.manager_names[mgr]} {names[des_id]!r}, but "
-                  f"{prior[1]} says {names[prior[0]]!r}; kept {names[prior[0]]!r}.")

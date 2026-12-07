@@ -1,4 +1,4 @@
-"""Export a snapshot of Ekta's teams, competitions and labels, with no personal data.
+"""Export a snapshot of Ekta's teams and competitions, with no personal data.
 
 Read-only: it only runs find() queries, and each query asks for an explicit list
 of fields, so users, memberships, payment details and join codes are never
@@ -12,10 +12,10 @@ To export only some circuits, name them by Ekta's circuit type (repeatable):
     ... python -m sacaa.ekta_export --circuit aCappella
 
 A team is included if its circuitType matches; a competition if any of its
-circuitTypes does (it keeps all its circuits). Labels come along with the
-competition instances they belong to.
+circuitTypes does (it keeps all its circuits). Ekta's labels aren't fetched:
+designations come only from data/event_designations.csv.
 
-Writes the raw export to data/ekta/raw/ (org_instances.csv, labels.csv), then
+Writes the raw export to data/ekta/raw/org_instances.csv, then
 cleans it with data/ekta/fixes.csv into data/ekta/clean/ (see sacaa.ekta_clean).
 The build picks it up automatically.
 """
@@ -36,7 +36,7 @@ DEFAULT_OUT = ROOT / "data" / "ekta" / "raw"
 # users and memberships. info.contact is the organization's own public contact.
 OI_PROJECTION = {
     "_id": 1, "organizationId": 1, "season": 1, "orgType": 1,
-    "circuitType": 1, "circuitTypes": 1, "elevated": 1, "published": 1, "labels": 1,
+    "circuitType": 1, "circuitTypes": 1, "elevated": 1, "published": 1,
     "info.name": 1, "info.affiliation": 1, "info.foundedYear": 1, "info.website": 1,
     "info.location.city": 1, "info.location.state": 1, "info.location.country": 1,
     "info.contact.email": 1, "info.contact.facebook": 1, "info.contact.instagram": 1, "info.contact.twitter": 1,
@@ -49,15 +49,13 @@ OI_PROJECTION = {
     "info.date": 1, "info.venue.name": 1, "info.venue.address": 1, "info.competitionType": 1,
     "info.hostOrganization": 1, "info.livestream": 1,
 }
-LABEL_PROJECTION = {"_id": 1, "ownerCiid": 1, "circuitType": 1, "info.name": 1, "info.description": 1}
 
 OI_COLUMNS = ["oiid", "organization_id", "org_type", "season", "circuits", "name", "affiliation",
-              "city", "state", "country", "founded_year", "website", "elevated", "published", "label_ids",
+              "city", "state", "country", "founded_year", "website", "elevated", "published",
               "gender", "primary_color", "secondary_color", "logo",
               "spotify", "youtube", "apple_music", "soundcloud", "amazon_music",
               "date", "venue", "address", "competition_type", "host", "livestream",
               "email", "facebook", "instagram", "twitter", "snapchat", "tiktok"]
-LABEL_COLUMNS = ["label_id", "owner_ciid", "circuit", "name", "description"]
 
 
 def _s(v) -> str:
@@ -90,7 +88,6 @@ def oi_row(doc: dict) -> dict[str, str]:
         "website": _s(info.get("website")),
         "elevated": _flag(doc.get("elevated")),
         "published": _flag(doc.get("published")),
-        "label_ids": ";".join(_s(x) for x in doc.get("labels") or []),
         "gender": _s(info.get("gender")),
         "primary_color": _s(info.get("primaryColor")),
         "secondary_color": _s(info.get("secondaryColor")),
@@ -107,17 +104,6 @@ def oi_row(doc: dict) -> dict[str, str]:
         "host": _s(info.get("hostOrganization")),
         "livestream": _s(info.get("livestream")),
         **{k: _s(contact.get(k)) for k in ("email", "facebook", "instagram", "twitter", "snapchat", "tiktok")},
-    }
-
-
-def label_row(doc: dict) -> dict[str, str]:
-    info = doc.get("info") or {}
-    return {
-        "label_id": _s(doc.get("_id")),
-        "owner_ciid": _s(doc.get("ownerCiid")),
-        "circuit": _s(doc.get("circuitType")),
-        "name": _s(info.get("name")),
-        "description": _s(info.get("description")),
     }
 
 
@@ -152,21 +138,18 @@ def main():
         query = {"$or": [{"circuitType": {"$in": args.circuit}}, {"circuitTypes": {"$in": args.circuit}}]}
     ois = [oi_row(d) for d in db["organizationinstances"].find(query, OI_PROJECTION)]
     ois.sort(key=lambda r: (r["org_type"], r["organization_id"], r["season"], r["oiid"]))
-    labels = [label_row(d) for d in db["labels"].find({}, LABEL_PROJECTION)]
-    if args.circuit:
-        exported = {r["oiid"] for r in ois}
-        labels = [r for r in labels if r["owner_ciid"] in exported]
-    labels.sort(key=lambda r: (r["owner_ciid"], r["name"], r["label_id"]))
     client.close()
 
+    from . import ekta_clean
+    if mixed := ekta_clean.mixed_elevated(ois):
+        raise SystemExit(f"Export stopped; nothing was written. {ekta_clean.ELEVATED_RULE}\n  " + "\n  ".join(mixed))
+
     write_csv(args.out / "org_instances.csv", OI_COLUMNS, ois)
-    write_csv(args.out / "labels.csv", LABEL_COLUMNS, labels)
     teams = sum(r["org_type"] == "team" for r in ois)
     print(f"Wrote {len(ois)} organization instances ({teams} team, {len(ois) - teams} competition) "
-          f"and {len(labels)} labels to {args.out}"
+          f"to {args.out}"
           + (f" (circuits: {', '.join(args.circuit)})" if args.circuit else ""))
     if args.out.resolve() == DEFAULT_OUT.resolve():
-        from . import ekta_clean
         ekta_clean.main()
 
 

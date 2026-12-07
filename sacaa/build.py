@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import collections
 import csv
+import datetime as dt
 import difflib
 import re
 import sqlite3
@@ -324,6 +325,22 @@ def csv_season(value: str, where: str) -> tuple[str | None, int | None]:
     raise SystemExit(f"{where}: season {value!r} should look like 2016-17 (or a bare year like 2017)")
 
 
+def today() -> dt.date:
+    return dt.date.today()
+
+
+# An event (as `e`) that has already happened, so its results could be in: dated before today,
+# or, with no date, in a season before this one. Use it with happened_params().
+HAPPENED = "(e.date < :today OR (e.date IS NULL AND e.season < :season))"
+
+
+def happened_params() -> dict[str, str]:
+    """Today, and the season it's in (from July: 2026-12-04 is in 2026-27, 2027-03-01 too)."""
+    d = today()
+    start = d.year if d.month >= 7 else d.year - 1
+    return {"today": d.isoformat(), "season": f"{start}-{(start + 1) % 100:02d}"}
+
+
 def season_range(row: dict[str, str], where: str):
     start_season, start_year = csv_season(row["start_season"], where)
     end_season, end_year = csv_season(row["end_season"], where)
@@ -549,7 +566,7 @@ PLACEHOLDERS = {"na", "n/a", "n.a.", "none", "null", "nil", "-", "--", "—", "t
 PLACEHOLDER_OK = {("teams.csv", "ekta_org_id"), ("competitions.csv", "ekta_org_id")}
 # Ekta's cleaned files, and the column that names what a row is (a fix's target).
 EKTA_CLEAN = {"teams.csv": "organization_id", "competitions.csv": "organization_id",
-              "events.csv": "oiid", "labels.csv": "label_id"}
+              "events.csv": "oiid"}
 
 
 def placeholders(ctx: Ctx):
@@ -559,7 +576,7 @@ def placeholders(ctx: Ctx):
     settable = set()     # Ekta columns a `set` fix can change
     if raw.exists():
         with open(raw, newline="", encoding="utf-8") as f:
-            settable = set(next(csv.reader(f), [])) - {"oiid", "organization_id", "label_ids"}
+            settable = set(next(csv.reader(f), [])) - {"oiid", "organization_id"}
     files = [p for p in sorted(DATA.rglob("*.csv")) if ekta / "raw" not in p.parents]
     for path in files:
         rel = path.relative_to(DATA).as_posix()
@@ -656,10 +673,12 @@ def write_report(db: sqlite3.Connection, path: Path):
         cited = q(f"SELECT count(DISTINCT entity_id) FROM citation WHERE entity = '{entity}' AND role = 'primary'")[0][0]
         out.append(f"| {label} | {total} | {cited} |")
     out.append("")
-    out += ["## Events with no results", ""]
-    out += [f"- {n}" for n, in q(
-        "SELECT name FROM event e WHERE status = 'held' AND NOT EXISTS"
-        " (SELECT 1 FROM performance p WHERE p.event_id = e.id) ORDER BY name")] or ["- (none)"]
+    out += ["## Events with no results", "",
+            ("Events that have already happened (dated before today, or undated in an earlier season); "
+             "events still to come aren't listed."), ""]
+    out += [f"- {n}" for n, in db.execute(
+        f"SELECT name FROM event e WHERE status = 'held' AND {HAPPENED} AND NOT EXISTS"
+        " (SELECT 1 FROM performance p WHERE p.event_id = e.id) ORDER BY name", happened_params())] or ["- (none)"]
     out += ["", "## Events with no date", "",
             ("After combining data/results/events.csv and Ekta. Add the date to events.csv (a new row if "
              "the event only comes from Ekta), or correct it in Ekta or data/ekta/fixes.csv. "
@@ -746,8 +765,6 @@ def populate(db: sqlite3.Connection):
     results.load_results(ctx, after_events=(lambda: ekta.link_events(ctx, snapshot)) if snapshot else None)
     add_result_team_seasons(ctx)
     assign_designations(ctx)
-    if snapshot:
-        ekta.apply_designations(ctx, snapshot)
     post_checks(ctx)
     db.commit()
 

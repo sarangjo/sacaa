@@ -191,7 +191,7 @@ CREATE TABLE event_designation (
     circuit_manager_id  INTEGER NOT NULL REFERENCES circuit_manager(id),
     designation_id      INTEGER NOT NULL,
     notes               TEXT,
-    data_ref            TEXT,       -- "data/event_designations.csv id 3", or "ekta label <id>"
+    data_ref            TEXT,       -- "data/event_designations.csv id 3"
     UNIQUE (event_id, circuit_manager_id),
     FOREIGN KEY (designation_id, circuit_manager_id) REFERENCES designation(id, circuit_manager_id)
 );

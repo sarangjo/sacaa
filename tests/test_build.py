@@ -5,6 +5,7 @@ data/ doesn't break them; test_live_data_builds checks the real data/.
 """
 
 import csv
+import datetime as dt
 import shutil
 import sqlite3
 from pathlib import Path
@@ -171,28 +172,24 @@ def test_bad_results_rows_stop_the_build(data, file, find, replace, message):
 
 # ---------------------------------------------------------------- Ekta snapshot
 
-EKTA_OIS = """oiid,organization_id,org_type,season,circuits,name,affiliation,city,state,country,founded_year,website,elevated,published,label_ids,gender,date,venue,address,competition_type,host,email,instagram
-oi_hum20,org_hum,team,2020,aCappella,Hum,UT,Austin,TX,,2008,,,1,,mixed,,,,,,old@example.edu,
-oi_hum25,org_hum,team,2025,aCappella,Hum A Cappella,UT Austin,Austin,TX,US,,https://hum.example,,1,,mixed,,,,,,hum@example.edu,@uthum
-oi_dha1,org_dha1,team,2026,aCappella,Dhamakapella,CWRU,,,,,,,1,,,,,,,
-oi_dha2,org_dha2,team,2026,aCappella,Dhamakapella,Case Western,,,,,,,1,,,,,,,
-oi_new,org_new,team,2027,aCappella,Brand New Gaana,Rice,,,,,,,1,,allFemale,,,,,
-oi_rawu,org_rawu,team,2027,raas,UW Awaaz,UW,,,,,,,1,,,,,,,
-oi_swa,org_swaram,team,2027,aCappella,Texas Swaram,Texas A&M,,,,,,,1,,,,,,,
-oi_aaa17,org_aaa,competition,2017,aCappella,All-American Awaaz,,,,,,,1,1,,,,,,,
-oi_aaa18,org_aaa,competition,2018,aCappella,All-American Awaaz,,,,,,,,1,,,2018-03-04,,,inPerson,
-oi_aaa27,org_aaa,competition,2027,aCappella,All-American Awaaz,,Atlanta,GA,US,,,1,1,,,2/20/2027,Fox Theatre,,inPerson,ASA
-oi_ana23,org_ana,competition,2023,aCappella,Anahat,UC Berkeley,Berkeley,CA,US,,https://anahat.example,1,1,,,2023-02-18T00:00:00.000Z,Zellerbach Hall,,inPerson,Indus,anahat@example.edu,@anahat
-oi_ana27,org_ana,competition,2027,aCappella,Anahat,,,,,,,,1,lab_bid;lab_wild,,,,,virtual,
-oi_meh27,org_meh,competition,2027,aCappella;bollywood,Mehfil@UCSB,,,,,,,,1,,,sometime in spring,,,,
-oi_jee27,org_jee,competition,2027,aCappella,Jeena A Cappella,,,,,,,,1,,,,,,,
-oi_raas,org_raas,competition,2027,raas,Raas All-Stars,,,,,,,1,1,,,,,,,
-oi_bad,org_bad,team,2027,kpop,Mystery Team,,,,,,,,1,,,,,,,
-oi_test,org_test,competition,2027,aCappella,Test Competition Please Ignore,,,,,,,,,,,,,,,
-"""
-EKTA_LABELS = """label_id,owner_ciid,circuit,name,description
-lab_bid,oi_aaa27,aCappella,Bid,
-lab_wild,oi_aaa27,aCappella,Wildcard,
+EKTA_OIS = """oiid,organization_id,org_type,season,circuits,name,affiliation,city,state,country,founded_year,website,elevated,published,gender,date,venue,address,competition_type,host,email,instagram
+oi_hum20,org_hum,team,2020,aCappella,Hum,UT,Austin,TX,,2008,,,1,mixed,,,,,,old@example.edu,
+oi_hum25,org_hum,team,2025,aCappella,Hum A Cappella,UT Austin,Austin,TX,US,,https://hum.example,,1,mixed,,,,,,hum@example.edu,@uthum
+oi_dha1,org_dha1,team,2026,aCappella,Dhamakapella,CWRU,,,,,,,1,,,,,,
+oi_dha2,org_dha2,team,2026,aCappella,Dhamakapella,Case Western,,,,,,,1,,,,,,
+oi_new,org_new,team,2027,aCappella,Brand New Gaana,Rice,,,,,,,1,allFemale,,,,,
+oi_rawu,org_rawu,team,2027,raas,UW Awaaz,UW,,,,,,,1,,,,,,
+oi_swa,org_swaram,team,2027,aCappella,Texas Swaram,Texas A&M,,,,,,,1,,,,,,
+oi_aaa17,org_aaa,competition,2017,aCappella,All-American Awaaz,,,,,,,1,1,,,,,,
+oi_aaa18,org_aaa,competition,2018,aCappella,All-American Awaaz,,,,,,,1,1,,2018-03-04,,,inPerson,
+oi_aaa27,org_aaa,competition,2027,aCappella,All-American Awaaz,,Atlanta,GA,US,,,1,1,,2/20/2027,Fox Theatre,,inPerson,ASA
+oi_ana23,org_ana,competition,2023,aCappella,Anahat,UC Berkeley,Berkeley,CA,US,,https://anahat.example,,1,,2023-02-18T00:00:00.000Z,Zellerbach Hall,,inPerson,Indus,anahat@example.edu,@anahat
+oi_ana27,org_ana,competition,2027,aCappella,Anahat,,,,,,,,1,,,,,virtual,
+oi_meh27,org_meh,competition,2027,aCappella;bollywood,Mehfil@UCSB,,,,,,,,1,,sometime in spring,,,,
+oi_jee27,org_jee,competition,2027,aCappella,Jeena A Cappella,,,,,,,,1,,,,,,
+oi_raas,org_raas,competition,2027,raas,Raas All-Stars,,,,,,,1,1,,,,,,
+oi_bad,org_bad,team,2027,kpop,Mystery Team,,,,,,,,1,,,,,,
+oi_test,org_test,competition,2027,aCappella,Test Competition Please Ignore,,,,,,,,,,,,,,
 """
 FIXES_HEADER = "action,target,field,value,notes\n"
 
@@ -201,7 +198,6 @@ def ekta_data(data, fixes=""):
     raw = data / "ekta" / "raw"
     raw.mkdir(parents=True, exist_ok=True)
     (raw / "org_instances.csv").write_text(EKTA_OIS)
-    (raw / "labels.csv").write_text(EKTA_LABELS)
     (data / "ekta" / "fixes.csv").write_text(FIXES_HEADER + fixes)
 
 
@@ -311,30 +307,86 @@ def test_ekta_snapshot(data):
         ("https://anahat.example", "anahat@example.edu", "@anahat")]
     # ... but events.csv wins when the two disagree.
     assert one(db, "SELECT date FROM event WHERE name = 'All-American Awaaz 2017-18'") == "2018-03-03"
-    # Labels -> designations of the manager running that circuit that season.
-    assert q("SELECT designation, data_ref FROM event_designations WHERE event = 'Anahat 2026-27'") == [
-        ("Bid", "ekta label lab_bid")]
-    # Ekta's elevated flag isn't a designation; it's checked against the competition type.
+    # Ekta's elevated flag isn't a designation; it makes a competition a championship.
     assert q("SELECT designation FROM event_designations WHERE event = 'All-American Awaaz 2026-27'") == [(None,)]
     assert one(db, "SELECT type FROM competition WHERE name = 'Raas All-Stars'") == "championship"   # Ekta-only, elevated
+    assert one(db, "SELECT type FROM competition WHERE name = 'Jeena'") == "competition"
 
     issues = {(k, r) for k, r in q("SELECT kind, data_ref FROM import_issue WHERE kind LIKE 'ekta%'")}
     assert ("ekta_ambiguous", "data/teams.csv") in issues
     assert ("ekta_possible_duplicate", "ekta org org_dha2") in issues or ("ekta_possible_duplicate", "ekta org org_dha1") in issues
     assert ("ekta_event_differs", "ekta oi_aaa18") in issues
     assert ("ekta_bad_date", "ekta oi_meh27") in issues
-    # Elevated vs championship: only the two seasons where they disagree are flagged.
-    assert {(k, r) for k, r in issues if "elevated" in k} == {
-        ("ekta_championship_not_elevated", "ekta oi_aaa18"),     # a championship Ekta doesn't elevate
-        ("ekta_elevated_not_championship", "ekta oi_ana23")}     # Ekta elevates a non-championship
-    assert ("ekta_label_unknown", "ekta label lab_wild") in issues
+    assert not {k for k, _ in issues if "elevated" in k}
     assert ("ekta_unknown_circuit", "ekta org org_bad") in issues
     hint = one(db, "SELECT message FROM import_issue WHERE kind = 'ekta_unmatched' AND message LIKE 'Jeena %'")
     assert "Jeena A Cappella (org_jee)" in hint
     # The cleaned snapshot is written out for review.
     clean = data / "ekta" / "clean"
-    assert {f.name for f in clean.iterdir()} == {"teams.csv", "competitions.csv", "events.csv", "labels.csv"}
+    assert {f.name for f in clean.iterdir()} == {"teams.csv", "competitions.csv", "events.csv"}
     assert "org_hum" in (clean / "teams.csv").read_text()
+    # An event keeps what the build uses; whether it's a championship is the competition's type.
+    events_header = (clean / "events.csv").read_text().splitlines()[0].split(",")
+    assert not {"livestream", "host", "elevated", "published"} & set(events_header)
+    comps = {r["name"]: r for r in csv.DictReader((clean / "competitions.csv").open())}
+    assert "elevated_seasons" not in next(iter(comps.values()))
+    assert (comps["All-American Awaaz"]["type"], comps["Anahat"]["type"]) == ("championship", "competition")
+
+
+def test_ekta_labels_are_not_used(data):
+    """Designations come only from data/event_designations.csv. An export from before labels
+    were dropped still has them (a label_ids column and labels.csv); they're ignored, and the
+    cleaned labels.csv an older build wrote is removed."""
+    ekta_data(data)
+    edit_ekta(data, {"oi_ana27": {"label_ids": "lab_bid"}})
+    (data / "ekta" / "raw" / "labels.csv").write_text("label_id,owner_ciid,circuit,name,description\n"
+                                                       "lab_bid,oi_aaa27,aCappella,Bid,\n")
+    clean = data / "ekta" / "clean"
+    clean.mkdir(parents=True, exist_ok=True)
+    (clean / "labels.csv").write_text("label_id,owner_ciid,circuit,name,description\nlab_bid,oi_aaa27,aCappella,Bid,\n")
+    db = build(data)
+    assert one(db, "SELECT count(*) FROM event_designation WHERE data_ref NOT LIKE 'data/event_designations.csv %'") == 0
+    assert one(db, "SELECT count(*) FROM event_designations WHERE event = 'Anahat 2026-27' AND designation IS NOT NULL") == 0
+    assert one(db, "SELECT count(*) FROM import_issue WHERE kind LIKE '%label%' OR data_ref LIKE '%label%'") == 0
+    assert not (clean / "labels.csv").exists()
+    assert "label" not in (clean / "events.csv").read_text().splitlines()[0]
+
+
+def test_ekta_mixed_elevated_stops_the_build(data):
+    """Every season of a championship is elevated in Ekta; some of each means Ekta is wrong."""
+    ekta_data(data)
+    edit_ekta(data, {"oi_aaa18": {"elevated": ""}})
+    with pytest.raises(SystemExit, match=r"(?s)but not others.*All-American Awaaz \(organization org_aaa\): "
+                                         r"elevated in 2016-17, 2026-27; not in 2017-18"):
+        build(data)
+    # A set fix can correct it until Ekta is fixed.
+    (data / "ekta" / "fixes.csv").write_text(FIXES_HEADER + "set,oi_aaa18,elevated,1,\n")
+    build(data)
+
+
+@pytest.mark.parametrize("org, elevated, message", [
+    # Ekta elevates a competition we don't call a championship...
+    ("oi_jee27", "1", (r"Jeena is type competition, but Ekta marks Jeena A Cappella \(organization org_jee\) "
+                      r"elevated, a national championship")),
+    # ... or doesn't elevate one we do.
+    ("org_aaa", "", (r"All-American Awaaz is type championship, but Ekta doesn't mark All-American Awaaz "
+                    r"\(organization org_aaa\) elevated")),
+])
+def test_ekta_type_must_match_ours(data, org, elevated, message):
+    ekta_data(data)
+    if org == "oi_jee27":       # match Jeena to its Ekta organization
+        comps = data / "competitions.csv"
+        rows = list(csv.DictReader(comps.open()))
+        for r in rows:
+            if r["name"] == "Jeena":
+                r["ekta_org_id"] = "org_jee"
+        with open(comps, "w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=list(rows[0]), lineterminator="\n")
+            w.writeheader()
+            w.writerows(rows)
+    edit_ekta(data, {org: {"elevated": elevated}})
+    with pytest.raises(SystemExit, match="data/competitions.csv: " + message):
+        build(data)
 
 
 def test_ekta_fixes(data):
@@ -391,6 +443,30 @@ def test_report_lists_held_events_with_no_date(data):
     assert "- Anahat 2005-06 — `data/results/events.csv id 7`" in section
     # A cancelled event has no date to find.
     assert "All-American Awaaz 2019-20" not in section
+
+
+def test_report_lists_events_with_no_results_once_they_have_happened(data, monkeypatch):
+    add_rows(data / "results" / "events.csv",
+             "Jeena,2023-24,2024-02-03,,,held,,,,",      # dated, past
+             "Jeena,2024-25,,,,held,,,,",                # undated, an earlier season
+             "Jeena,2025-26,2026-12-03,,,held,,,,",      # yesterday
+             "Jeena,2026-27,2027-02-06,,,held,,,,",      # dated, still to come
+             "Gathe Raho,2026-27,,,,held,,,,")           # undated, this season
+
+    def no_results(today):
+        monkeypatch.setattr(b, "today", lambda: today)
+        db = build(data)
+        section = (data.parent / "report.md").read_text().split("## Events with no results", 1)[1].split("\n## ", 1)[0]
+        listed = [line[2:] for line in section.splitlines() if line.startswith("- ")]
+        noted = [m.split(":")[0] for m, in db.execute("SELECT message FROM import_issue WHERE kind = 'no_results'")]
+        assert sorted(noted) == listed
+        return listed
+
+    already = ["Yaadein 2014-15", "Yaadein 2015-16"]       # in the fixture, undated
+    assert no_results(dt.date(2026, 12, 4)) == ["Jeena 2023-24", "Jeena 2024-25", "Jeena 2025-26", *already]
+    assert b.happened_params() == {"today": "2026-12-04", "season": "2026-27"}
+    assert no_results(dt.date(2027, 7, 1)) == ["Gathe Raho 2026-27", "Jeena 2023-24", "Jeena 2024-25",
+                                               "Jeena 2025-26", "Jeena 2026-27", *already]
 
 
 def test_report_lists_full_line_ups_without_a_complete_show_order(data):
@@ -726,10 +802,10 @@ def test_ekta_matches_by_school(data):
     raw = data / "ekta" / "raw"
     raw.mkdir(parents=True)
     (raw / "org_instances.csv").write_text(
-        "oiid,organization_id,org_type,season,circuits,name,affiliation,elevated,published,label_ids\n"
-        "oi_dil,org_dil,team,2025,aCappella,Dil Se,UC Berkeley,,1,\n"
-        "oi_ano,org_ano,team,2025,aCappella,Anokha A Cappella,University of Maryland,,1,\n"
-        "oi_asli,org_asli,team,2025,aCappella,Asli Baat,UCLA,,1,\n")          # right name, wrong school
+        "oiid,organization_id,org_type,season,circuits,name,affiliation,elevated,published\n"
+        "oi_dil,org_dil,team,2025,aCappella,Dil Se,UC Berkeley,,1\n"
+        "oi_ano,org_ano,team,2025,aCappella,Anokha A Cappella,University of Maryland,,1\n"
+        "oi_asli,org_asli,team,2025,aCappella,Asli Baat,UCLA,,1\n")          # right name, wrong school
     schools = data / "schools.csv"
     schools.write_text(schools.read_text().replace("\nUMD,,", "\nUMD,\"University of Maryland, College Park\","))
     db = build(data)
@@ -753,8 +829,8 @@ def test_school_aliases(data):
     raw = data / "ekta" / "raw"
     raw.mkdir(parents=True)
     (raw / "org_instances.csv").write_text(
-        "oiid,organization_id,org_type,season,circuits,name,affiliation,elevated,published,label_ids\n"
-        "oi_ii,org_ii,competition,2025,aCappella,Irvine Ilahi,UC Irvine,,1,\n")
+        "oiid,organization_id,org_type,season,circuits,name,affiliation,elevated,published\n"
+        "oi_ii,org_ii,competition,2025,aCappella,Irvine Ilahi,UC Irvine,,1\n")
     db = build(data)
     assert one(db, "SELECT s.short_name FROM team t JOIN school s ON s.id = t.school_id WHERE t.name = 'UCI Andaaz'") == "UCI"
     assert one(db, "SELECT s.short_name FROM competition c JOIN school s ON s.id = c.school_id"

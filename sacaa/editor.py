@@ -428,8 +428,8 @@ async def _render(datasette, request, template: str, context: dict, status: int 
     return Response.html(html, status=status)
 
 
-NO_RESULTS = """
-SELECT e.name FROM event e WHERE e.status = 'held'
+NO_RESULTS = f"""
+SELECT e.name FROM event e WHERE e.status = 'held' AND {b.HAPPENED}
    AND NOT EXISTS (SELECT 1 FROM performance p WHERE p.event_id = e.id)
  ORDER BY e.name"""
 NO_AWARDS = """
@@ -444,7 +444,7 @@ async def index(datasette, request):
     db = _db(datasette)
     names = lambda res: [r[0] for r in res.rows]
     return await _render(datasette, request, "add_results.html", {
-        "no_results": names(await db.execute(NO_RESULTS)),
+        "no_results": names(await db.execute(NO_RESULTS, b.happened_params())),
         "no_awards": names(await db.execute(NO_AWARDS)),
         "events": names(await db.execute("SELECT name FROM event ORDER BY name")),
     })
