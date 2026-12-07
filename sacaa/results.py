@@ -143,9 +143,10 @@ def load_events(ctx: Ctx) -> dict:
         fmt = row.get("format") or None
         if fmt is not None and fmt not in FORMATS:
             raise SystemExit(f"{where}: format must be one of {', '.join(FORMATS)}, or blank if unknown")
-        if fmt == "virtual" and row["location"]:
+        venue, address = (row.get("venue") or "").strip() or None, (row.get("address") or "").strip() or None
+        if fmt == "virtual" and (venue or address):
             ctx.issue(where, "warning", "virtual_with_location",
-                      f"{row['competition']} {season}: format is virtual but a location is given.")
+                      f"{row['competition']} {season}: format is virtual but a venue or address is given.")
         name = f"{comp} {season}"
         date = parse_date(ctx, row["date"], start_year, name, where)
         # school and host: only for a season that isn't at the competition's usual place.
@@ -162,9 +163,9 @@ def load_events(ctx: Ctx) -> dict:
                       "competition's own already; leave it blank in events.csv (it's only for a season "
                       "held somewhere else, or by someone else).")
         event_id = ctx.db.execute(
-            "INSERT INTO event (name, competition_id, season, date, location, school_id, host,"
-            " format, status, video_url, notes, data_ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (name, comp_id, season, date, row["location"] or None, school_id, host,
+            "INSERT INTO event (name, competition_id, season, date, venue, address, school_id, host,"
+            " format, status, video_url, notes, data_ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (name, comp_id, season, date, venue, address, school_id, host,
              fmt, status, one_url(row["video_url"], "video_url", where, OTHER_EVENT_VIDEOS),
              row["notes"] or None, where),
         ).lastrowid

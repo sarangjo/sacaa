@@ -237,6 +237,19 @@ def test_a_competition_held_somewhere_new_each_year(data):
     assert "Hosted by" not in text(pages_text(ds, "/competitions/anahat/2011-12"))
 
 
+def test_venue_and_address(data):
+    ids.rewrite(data / "results" / "events.csv",
+                {1: {"venue": "Hogg Memorial Auditorium", "address": "2300 Whitis Ave, Austin, TX 78705"}})
+    b.build(data.parent / "t.db", data.parent / "report.md")
+    ds = Datasette([str(data.parent / "t.db")], plugins_dir=str(ROOT / "plugins"))
+    event = text(pages_text(ds, "/competitions/jeena/2017-18"))
+    assert "Hogg Memorial Auditorium, 2300 Whitis Ave, Austin, TX 78705" in event
+    comp = pages_text(ds, "/competitions/jeena")
+    assert 'Hogg Memorial Auditorium<div class="muted">2300 Whitis Ave, Austin, TX 78705</div>' in comp
+    # Only an address (here, a city): shown on its own.
+    assert "Chicago, IL" in text(pages_text(ds, "/competitions/all-american-awaaz/2017-18"))
+
+
 def pages_text(ds, path):
     return asyncio.run(ds.client.get(path)).text
 
@@ -254,6 +267,19 @@ def test_map_page(pages, data):
     assert "Not on the map" not in page.text and "at their schools" not in page.text
     # The legend lists only the kinds on the map (the fixture's schools have no coordinates).
     assert "Championships" not in legend(page.text)
+
+
+def test_a_championship_on_the_map(data):
+    (data / "venues.csv").write_text("name,aliases,latitude,longitude,notes\nHarris Theater,,41.8839,-87.6221,\n")
+    ids.rewrite(data / "results" / "events.csv", {74: {"venue": "Harris Theater"}})      # A3 2017-18
+    b.build(data.parent / "t.db", data.parent / "report.md")
+    ds = Datasette([str(data.parent / "t.db")], plugins_dir=str(ROOT / "plugins"))
+    page = pages_text(ds, "/map")
+    points = json.loads(re.search(r"const points = (.*?);\n", page).group(1))
+    assert [(p["name"], p["school"], p["place"], p["lat"], p["lng"], p["url"]) for p in points
+            if p["kind"] == "championship"] == [
+        ("All-American Awaaz", "Harris Theater", "2017-18 edition", 41.8839, -87.6221, "/competitions/all-american-awaaz")]
+    assert "Championships at their latest edition's venue" in legend(page)
 
 
 def legend(page):

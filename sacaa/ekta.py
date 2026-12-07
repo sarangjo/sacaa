@@ -20,7 +20,8 @@ per competition season (data/ekta/clean/). This module merges those into SACAA:
   in schools.csv; a team that matches none is reported as ekta_team_no_school.
   A competition gets its website, logo and contact details.
 - Each competition season becomes an event, linked by ekta_oiid. Ekta fills in
-  the date, location and format where data/results/events.csv leaves them blank.
+  the date, venue and address (as a pair: only when events.csv gives neither) and
+  format where data/results/events.csv leaves them blank.
 - Designations come only from data/event_designations.csv; Ekta's labels
   aren't used.
 
@@ -350,7 +351,13 @@ def link_events(ctx: Ctx, snap: Snapshot):
         if comp_id is None:
             continue
         r = e.row
-        date, location, fmt = r["date"] or None, r["location"] or None, r["format"] or None
+        date, fmt = r["date"] or None, r["format"] or None
+        # With no street address, the address is Ekta's city and state (and country outside the US).
+        place = [r.get("city", ""), r.get("state", "")]
+        if r.get("country") and r["country"].upper() not in ("US", "USA", "UNITED STATES"):
+            place.append(r["country"])
+        venue = r.get("venue", "").strip() or None
+        address = r.get("address", "").strip() or ", ".join(p for p in place if p) or None
         host = r.get("host") or None      # only set when Ekta's host changes from season to season
         if fmt not in (None, "in-person", "virtual", "hybrid"):
             ctx.issue(f"ekta {e.oiid}", "warning", "ekta_bad_format",
@@ -371,17 +378,21 @@ def link_events(ctx: Ctx, snap: Snapshot):
                     ctx.issue(f"ekta {e.oiid}", "warning", "ekta_event_differs",
                               f"{name}: data/results/events.csv says {what} {mine}, Ekta says {theirs}; "
                               "kept events.csv.")
+            # Venue and address go together: Ekta's pair only fills an event that gives neither
+            # (and isn't virtual, by events.csv or Ekta).
+            fill = (csv_fmt or fmt) != "virtual"
             db.execute("UPDATE event SET ekta_oiid = ?, date = coalesce(date, ?),"
-                       " location = coalesce(location, ?), host = coalesce(host, ?), format = coalesce(format, ?),"
-                       " logo = ? WHERE id = ?",
-                       (e.oiid, date, location if fmt != "virtual" else None, host, fmt, r.get("logo") or None,
-                        event_id))
+                       " venue = CASE WHEN venue IS NULL AND address IS NULL THEN ? ELSE venue END,"
+                       " address = CASE WHEN venue IS NULL AND address IS NULL THEN ? ELSE address END,"
+                       " host = coalesce(host, ?), format = coalesce(format, ?), logo = ? WHERE id = ?",
+                       (e.oiid, date, venue if fill else None, address if fill else None, host, fmt,
+                        r.get("logo") or None, event_id))
         else:
             event_id = db.execute(
-                "INSERT INTO event (name, competition_id, season, date, location, host, format, logo,"
-                " ekta_oiid, data_ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO event (name, competition_id, season, date, venue, address, host, format, logo,"
+                " ekta_oiid, data_ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (f"{comp_names[comp_id]} {e.season}", comp_id, e.season, date,
-                 location if fmt != "virtual" else None, host, fmt, r.get("logo") or None, e.oiid,
-                 f"ekta {e.oiid}"),
+                 *((venue, address) if fmt != "virtual" else (None, None)), host, fmt, r.get("logo") or None,
+                 e.oiid, f"ekta {e.oiid}"),
             ).lastrowid
         ctx.event_by_oiid[e.oiid] = event_id

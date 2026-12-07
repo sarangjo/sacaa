@@ -15,7 +15,7 @@ import datetime as dt
 import re
 from dataclasses import dataclass
 
-from .build import Ctx, clean_url, lines, squash
+from .build import Ctx, clean_url, key, lines, squash
 
 PLACEMENTS = {"first": 1, "second": 2, "third": 3}
 
@@ -234,13 +234,16 @@ def performance(ctx: Ctx, event_id, team_id, ref, placement=None, label=None, vi
     return perf_id
 
 
-def import_workbook(ctx: Ctx, wb, sheet_to_comp: dict[str, str]):
+def import_workbook(ctx: Ctx, wb):
+    """Each sheet is one competition, named by its name or an alias in data/competitions.csv."""
     for ws in wb.worksheets:
-        if ws.title not in sheet_to_comp:
+        comp_name = ctx.competition_keys.get(key(ws.title))
+        if comp_name is None:
             ctx.issue(f"{ws.title}!A1", "error", "unknown_competition",
-                      f"Sheet {ws.title!r} is not in data/competitions.csv; skipped.")
+                      f"Sheet {ws.title!r} isn't the name or an alias of a competition in "
+                      "data/competitions.csv; skipped.")
             continue
-        import_sheet(ctx, ws, sheet_to_comp[ws.title])
+        import_sheet(ctx, ws, comp_name)
 
 
 def import_sheet(ctx: Ctx, ws, comp_name: str):
@@ -287,13 +290,14 @@ def import_sheet(ctx: Ctx, ws, comp_name: str):
             ctx.issue(ref(season_cell), "info", "season_inferred",
                       f"Bare year {season_cell_value!r} read as season {season.season}.", season_cell_value)
 
+        # The sheet's one location column (venue and city together) is kept whole as the address.
         location = next((values[c.index][0] for c in cols if c.role == "location"), None)
         # Events are identified by competition + season; an edition label in the sheet
         # (e.g. "2022 Non-Bid") is kept in the notes. Designations record the rest.
         name = f"{comp_name} {season.season}"
         event_id = db.execute(
             "INSERT INTO event (name, competition_id, season, season_inferred,"
-            " location, video_url, notes, data_ref)"
+            " address, video_url, notes, data_ref)"
             " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (name, comp_id, season.season, int(season.inferred),
              location, event_video, season.label, ref(season_cell)),

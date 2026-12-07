@@ -544,8 +544,9 @@ async def map_page(request, datasette):
             "SELECT m.*, coalesce(t.logo, c.logo) AS logo FROM map m"
             " LEFT JOIN team t ON t.id = m.team_id LEFT JOIN competition c ON c.id = m.competition_id"):
         url = site.team_url(r["team_id"]) if r["team_id"] else site.comp_url(r["competition_id"])
-        points.append({"kind": r["kind"], "name": r["name"], "school": r["school_name"] or r["school"],
-                       "place": place(r["city"], r["state"]),
+        # A championship at its latest edition's venue: the venue, and which season it was.
+        points.append({"kind": r["kind"], "name": r["name"], "school": r["school_name"] or r["school"] or r["venue"],
+                       "place": f"{r['edition']} edition" if r["edition"] else place(r["city"], r["state"]),
                        "events": r["events_recorded"], "lat": r["latitude"], "lng": r["longitude"], "url": url,
                        "logo": r["logo"]})
     static = site.datasette.urls.static_plugins

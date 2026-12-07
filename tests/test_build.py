@@ -155,11 +155,11 @@ def test_unknown_source_key_stops_the_build(data):
     ("awards.csv", "Jeena,2017-18,Outstanding Male Solo,", "Jeena,2017-18,Best Male Solo,", "unknown award category"),
     ("links.csv", "Jeena,2018-19,UH Dhun,alternate,", "Jeena,2018-19,,source,", "a source isn't a link"),
     ("events.csv", "Jeena,2018-19,", "Jeena,2017-18,", "listed twice"),
-    ("events.csv", "Jeena,2017-18,,,,,,held,", "Jeena,2017-18,,,,,,,held,", "events.csv line 2: more fields than the header"),
-    ("events.csv", "Jeena,2017-18,,,,,,held,", "Jeena,2017-18,,,,,,postponed,", "status must be one of"),
-    ("events.csv", "Jeena,2017-18,,,,,,held,", "Jeena,2017-18,,,,,Zoom,held,", "format must be one of"),
-    ("events.csv", "Jeena,2017-18,,,,,,held,", "Jeena,2017-18,11/19/2017,,,,,held,", "should be written YYYY-MM-DD"),
-    ("events.csv", "Jeena,2017-18,,,,,,held,", "Jeena,2017-18,2018-02-30,,,,,held,", "should be written YYYY-MM-DD"),
+    ("events.csv", "Jeena,2017-18,,,,,,,held,", "Jeena,2017-18,,,,,,,,held,", "events.csv line 2: more fields than the header"),
+    ("events.csv", "Jeena,2017-18,,,,,,,held,", "Jeena,2017-18,,,,,,,postponed,", "status must be one of"),
+    ("events.csv", "Jeena,2017-18,,,,,,,held,", "Jeena,2017-18,,,,,,Zoom,held,", "format must be one of"),
+    ("events.csv", "Jeena,2017-18,,,,,,,held,", "Jeena,2017-18,11/19/2017,,,,,,held,", "should be written YYYY-MM-DD"),
+    ("events.csv", "Jeena,2017-18,,,,,,,held,", "Jeena,2017-18,2018-02-30,,,,,,held,", "should be written YYYY-MM-DD"),
 ])
 def test_bad_results_rows_stop_the_build(data, file, find, replace, message):
     path = data / "results" / file
@@ -259,7 +259,7 @@ def test_ekta_snapshot(data):
     comps = data / "competitions.csv"
     comps.write_text(comps.read_text().replace("ASA national championship,", "ASA national championship,org_aaa"))
     events = data / "results" / "events.csv"
-    events.write_text(events.read_text().replace('A3,2017-18,,"Chicago, IL",', 'A3,2017-18,2018-03-03,"Chicago, IL",'))
+    events.write_text(events.read_text().replace('A3,2017-18,,,"Chicago, IL",', 'A3,2017-18,2018-03-03,,"Chicago, IL",'))
     # Results for a season only Ekta has: no events.csv row needed.
     placements = data / "results" / "performances.csv"
     add_rows(placements, "Anahat,2026-27,1,,UT Hum,,,,")
@@ -292,12 +292,13 @@ def test_ekta_snapshot(data):
     assert {r[0] for r in q("SELECT ci.name FROM competition_circuit cc JOIN circuit ci ON ci.id = cc.circuit_id"
                             " JOIN competition c ON c.id = cc.competition_id WHERE c.name = 'Mehfil@UCSB'")} == {
         "A Cappella", "Fusion"}
-    # Ekta fills in date, location and format where events.csv is blank, and the host where competitions.csv is.
-    assert q("SELECT date, location, format FROM event WHERE name = 'Anahat 2022-23'") == [
-        ("2023-02-18", "Zellerbach Hall, Berkeley, CA", "in-person")]
-    assert q("SELECT date, location, format FROM event WHERE name = 'All-American Awaaz 2026-27'") == [
-        ("2027-02-20", "Fox Theatre, Atlanta, GA", "in-person")]
-    assert q("SELECT location, format FROM event WHERE name = 'Anahat 2026-27'") == [(None, "virtual")]
+    # Ekta fills in date, venue and address, and format where events.csv is blank, and the host where
+    # competitions.csv is. With no street address, the address is the city and state.
+    assert q("SELECT date, venue, address, format FROM event WHERE name = 'Anahat 2022-23'") == [
+        ("2023-02-18", "Zellerbach Hall", "Berkeley, CA", "in-person")]
+    assert q("SELECT date, venue, address, format FROM event WHERE name = 'All-American Awaaz 2026-27'") == [
+        ("2027-02-20", "Fox Theatre", "Atlanta, GA", "in-person")]
+    assert q("SELECT venue, address, format FROM event WHERE name = 'Anahat 2026-27'") == [(None, None, "virtual")]
     assert q("SELECT team, placement_label FROM results WHERE competition = 'Anahat' AND season = '2026-27'") == [
         ("UT Hum", "1st")]
     assert one(db, "SELECT host FROM competition WHERE name = 'Anahat'") == "Indus"
@@ -430,8 +431,8 @@ def test_bad_ekta_fixes(data, fix, message):
 def test_event_dates(data):
     events = data / "results" / "events.csv"
     text = events.read_text()
-    text = text.replace("Jeena,2017-18,,,,,,held,", "Jeena,2017-18,2018-02-17,,,,,held,", 1)
-    text = text.replace("Jeena,2018-19,,,,,,held,", "Jeena,2018-19,2081-02-16,,,,,held,", 1)   # typo'd year
+    text = text.replace("Jeena,2017-18,,,,,,,held,", "Jeena,2017-18,2018-02-17,,,,,,held,", 1)
+    text = text.replace("Jeena,2018-19,,,,,,,held,", "Jeena,2018-19,2081-02-16,,,,,,held,", 1)   # typo'd year
     events.write_text(text)
     db = build(data)
     assert one(db, "SELECT date FROM event WHERE name = 'Jeena 2017-18'") == "2018-02-17"
@@ -450,11 +451,11 @@ def test_report_lists_held_events_with_no_date(data):
 
 def test_report_lists_events_with_no_results_once_they_have_happened(data, monkeypatch):
     add_rows(data / "results" / "events.csv",
-             "Jeena,2023-24,2024-02-03,,,,,held,,,,",      # dated, past
-             "Jeena,2024-25,,,,,,held,,,,",                # undated, an earlier season
-             "Jeena,2025-26,2026-12-03,,,,,held,,,,",      # yesterday
-             "Jeena,2026-27,2027-02-06,,,,,held,,,,",      # dated, still to come
-             "Gathe Raho,2026-27,,,,,,held,,,,")           # undated, this season
+             "Jeena,2023-24,2024-02-03,,,,,,held,,,,",      # dated, past
+             "Jeena,2024-25,,,,,,,held,,,,",                # undated, an earlier season
+             "Jeena,2025-26,2026-12-03,,,,,,held,,,,",      # yesterday
+             "Jeena,2026-27,2027-02-06,,,,,,held,,,,",      # dated, still to come
+             "Gathe Raho,2026-27,,,,,,,held,,,,")           # undated, this season
 
     def no_results(today):
         monkeypatch.setattr(b, "today", lambda: today)
@@ -621,6 +622,57 @@ def test_event_school_and_host(data):
         build(data)
 
 
+def write_venues(data, *rows):
+    (data / "venues.csv").write_text("name,aliases,latitude,longitude,notes\n" + "".join(r + "\n" for r in rows))
+
+
+def test_venues(data):
+    """Events link to venues.csv by venue name or alias; a championship is pinned at its latest venue."""
+    write_venues(data, "Harris Theater,Harris Theatre,41.8839,-87.6221,",
+                 "Baruch Performing Arts Center,,40.7404,-73.9836,",
+                 "Cramton Auditorium,,,,position not known yet",
+                 "Englert Theatre,The Englert Theater,41.6603,-91.5313,")
+    set_event(data, "A3,2016-17", venue="Baruch Performing Arts Center")
+    set_event(data, "A3,2017-18", venue="harris theatre")                     # an alias, spelled loosely
+    set_event(data, "A3,2018-19", venue="Cramton Auditorium")
+    set_event(data, "A3,2021-22", venue="Lila Cockrell Theatre")
+    db = build(data)
+    venue = lambda event: db.execute("SELECT v.name FROM event e LEFT JOIN venue v ON v.id = e.venue_id"
+                                     " WHERE e.name = ?", (event,)).fetchone()[0]
+    assert venue("All-American Awaaz 2017-18") == "Harris Theater"
+    assert venue("All-American Awaaz 2021-22") is None
+    assert db.execute("SELECT alias FROM venue_alias ORDER BY alias").fetchall() == [
+        ("Harris Theatre",), ("The Englert Theater",)]
+    # The latest edition at a venue with a position: 2018-19 (Cramton) and 2021-22 (not listed) have none.
+    assert db.execute("SELECT name, school, venue, edition, latitude, longitude FROM map"
+                      " WHERE kind = 'championship'").fetchall() == [
+        ("All-American Awaaz", None, "Harris Theater", "2017-18", 41.8839, -87.6221)]
+    assert db.execute("SELECT data_ref, message FROM import_issue WHERE kind = 'venue_unused'").fetchall() == [
+        ("data/venues.csv line 5", ("No event's venue is 'Englert Theatre' or one of its aliases. Check its "
+         "spelling against the venue in data/results/events.csv or Ekta, or add that spelling to its aliases."))]
+    section = (data.parent / "report.md").read_text().split(
+        "## Championship editions without a mapped venue", 1)[1].split("\n## ", 1)[0]
+    listed = [line[2:] for line in section.splitlines() if line.startswith("- ")]
+    assert "All-American Awaaz 2018-19 — venue 'Cramton Auditorium' has no latitude and longitude in data/venues.csv" in listed
+    assert "All-American Awaaz 2021-22 — venue 'Lila Cockrell Theatre' isn't in data/venues.csv" in listed
+    assert "All-American Awaaz 2022-23 — no venue given" in listed
+    assert not any(line.startswith(("All-American Awaaz 2016-17", "All-American Awaaz 2017-18",
+                                    "All-American Awaaz 2019-20")) for line in listed)     # mapped; cancelled
+
+
+@pytest.mark.parametrize("rows, error", [
+    (["Herbst Theatre,,37.7794,-122.4209,", "Herbst Theater,herbst theatre,,,"],
+     r"line 3: 'herbst theatre' is already the name or an alias of 'Herbst Theatre' \(data/venues.csv line 2\)"),
+    (["Herbst Theatre,,37.7794,,"], "line 2: give both latitude and longitude, or neither"),
+    (["Herbst Theatre,,north,-122.4,"], "line 2: 'north' isn't a valid latitude"),
+    ([",Herbst,1,2,"], "line 2: name is blank"),
+])
+def test_bad_venues(data, rows, error):
+    write_venues(data, *rows)
+    with pytest.raises(SystemExit, match=f"data/venues.csv {error}"):
+        build(data)
+
+
 def test_a_traveling_competition_is_mapped_at_its_latest_school(data):
     set_event(data, "Jeena,2017-18", school="UH")
     set_event(data, "Jeena,2018-19", school="TAMU", host="TAMU Swaram")
@@ -670,15 +722,37 @@ def test_unknown_school_stops_the_build(data, file, find, replace):
 def test_event_format(data):
     events = data / "results" / "events.csv"
     text = events.read_text()
-    assert "A3,2020-21,,Virtual,,,,held," in text
-    text = text.replace("A3,2020-21,,Virtual,,,,held,", "A3,2020-21,,,,,virtual,held,")
-    text = text.replace("Jeena,2017-18,,,,,,held,", "Jeena,2017-18,,Houston,,,virtual,held,", 1)
+    assert "A3,2020-21,,,Virtual,,,,held," in text
+    text = text.replace("A3,2020-21,,,Virtual,,,,held,", "A3,2020-21,,,,,,virtual,held,")
+    text = text.replace("Jeena,2017-18,,,,,,,held,", "Jeena,2017-18,,,Houston,,,virtual,held,", 1)
     events.write_text(text)
     db = build(data)
-    assert db.execute("SELECT format, location FROM event WHERE name = 'All-American Awaaz 2020-21'").fetchone() == (
-        "virtual", None)
+    assert db.execute("SELECT format, venue, address FROM event WHERE name = 'All-American Awaaz 2020-21'"
+                      ).fetchone() == ("virtual", None, None)
     assert db.execute("SELECT kind FROM import_issue WHERE kind = 'virtual_with_location'").fetchall() == [
         ("virtual_with_location",)]
+
+
+def test_ekta_fills_venue_and_address_as_a_pair(data):
+    """Ekta's venue and address only fill an event whose events.csv row gives neither, and isn't virtual."""
+    ekta_data(data)
+    edit_ekta(data, {"oi_aaa18": {"venue": "Harris Theater", "address": "205 E Randolph St, Chicago, IL 60601"},
+                     "oi_aaa17": {"venue": "Baruch Performing Arts Center", "address": "55 Lexington Ave"}})
+    comps = data / "competitions.csv"
+    comps.write_text(comps.read_text().replace("ASA national championship,", "ASA national championship,org_aaa"))
+    set_event(data, "A3,2016-17", venue="", address="")              # gives neither: Ekta's pair fills it
+    set_event(data, "A3,2017-18", venue="Auditorium Theatre", address="")    # a venue of its own: kept, alone
+    db = build(data)
+    pair = lambda event: db.execute("SELECT venue, address FROM event WHERE name = ?", (event,)).fetchone()
+    assert pair("All-American Awaaz 2016-17") == ("Baruch Performing Arts Center", "55 Lexington Ave")
+    assert pair("All-American Awaaz 2017-18") == ("Auditorium Theatre", None)
+    # Virtual in events.csv: Ekta's venue isn't filled in, whatever Ekta's own format.
+    set_event(data, "A3,2016-17", format="virtual")
+    db = build(data)
+    pair = lambda event: db.execute("SELECT venue, address FROM event WHERE name = ?", (event,)).fetchone()
+    assert pair("All-American Awaaz 2016-17") == (None, None)
+    header = (data / "ekta" / "clean" / "events.csv").read_text().splitlines()[0].split(",")
+    assert "location" not in header and {"venue", "address"} <= set(header)
 
 
 def test_championship_tallies_are_separate(data):

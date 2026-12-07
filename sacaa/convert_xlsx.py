@@ -23,7 +23,8 @@ DEFAULT_XLSX = build.ROOT / "ASA Competition Results.xlsx"
 # These are the files as first converted: awards.csv's video_url column was later moved to
 # performances.csv by hand, and every awarded team given a performances.csv row; its
 # award_as_printed column (the award's name as the spreadsheet printed it) was later dropped,
-# so it isn't written. Each file also starts with an id column (see sacaa/ids.py), numbering
+# so it isn't written. events.csv's location column was later split by hand into venue and
+# address (its column order then changed too). Each file also starts with an id column (see sacaa/ids.py), numbering
 # the rows from 1.
 FILES = {
     "events.csv": ["competition", "season", "date", "location", "format", "status", "video_url",
@@ -52,8 +53,7 @@ def convert(xlsx: Path, out: Path, force: bool = False) -> sqlite3.Connection:
         CREATE TABLE award (id INTEGER PRIMARY KEY, event_id INTEGER, category_id INTEGER, label TEXT,
             team_id INTEGER, performance_id INTEGER, song_title TEXT, video_url TEXT, raw_text TEXT,
             needs_review INTEGER, notes TEXT, data_ref TEXT);""")
-    sheet_to_comp = {row["sheet"]: row["name"] for row in build.read_csv("competitions.csv")}
-    xlsx_legacy.import_workbook(ctx, openpyxl.load_workbook(xlsx), sheet_to_comp)
+    xlsx_legacy.import_workbook(ctx, openpyxl.load_workbook(xlsx))
 
     # (primary source, secondary source) for a row taken from spreadsheet cell `ref`
     origin = lambda ref: ["", f"{SPREADSHEET_KEY} {ref}" if ref else ""]
@@ -62,7 +62,7 @@ def convert(xlsx: Path, out: Path, force: bool = False) -> sqlite3.Connection:
 
     events = [[c, s, v(d), v(loc), "", st, v(url), v(notes), *origin(ref)]
               for c, s, d, loc, st, url, notes, ref in db.execute(
-                  f"SELECT {key_cols}, e.date, e.location, e.status, e.video_url, e.notes, e.data_ref"
+                  f"SELECT {key_cols}, e.date, e.address, e.status, e.video_url, e.notes, e.data_ref"
                   f" FROM event e JOIN competition c ON c.id = e.competition_id ORDER BY {EVENT_ORDER}")]
     placements = [[c, s, p, t, v(url), v(notes), *origin(ref)]
                   for c, s, p, t, url, notes, ref in db.execute(

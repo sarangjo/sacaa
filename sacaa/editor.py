@@ -452,7 +452,7 @@ async def index(datasette, request):
 
 async def _event(db: Database, name: str):
     res = await db.execute(
-        "SELECT e.id, e.name, c.name AS competition, e.season, e.date, e.location, e.format, e.status,"
+        "SELECT e.id, e.name, c.name AS competition, e.season, e.date, e.venue, e.address, e.format, e.status,"
         " coalesce(e.data_ref, '') AS data_ref FROM event e JOIN competition c ON c.id = e.competition_id"
         " WHERE e.name = ?", [name])
     return res.first()

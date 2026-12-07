@@ -30,7 +30,7 @@
 {% set e = event %}
 <h1>{{ e.name }}</h1>
 <p class="ar-meta">
-  {{ e.date or "date unknown" }}{% if e.location %} · {{ e.location }}{% endif %}{% if e.format %} · {{ e.format }}{% endif %}
+  {{ e.date or "date unknown" }}{% if e.venue %} · {{ e.venue }}{% endif %}{% if e.address %} · {{ e.address }}{% endif %}{% if e.format %} · {{ e.format }}{% endif %}
   {% if e.status != "held" %} · <strong>{{ e.status }}</strong>{% endif %}
   · from {% if from_ekta %}Ekta{% else %}<code>{{ e.data_ref }}</code>{% endif %}
   · <a href="{{ event_results_url }}">event_results</a>

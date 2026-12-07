@@ -87,6 +87,22 @@ CREATE TABLE school_alias (
     school_id  INTEGER NOT NULL REFERENCES school(id)
 );
 
+-- A venue whose position is known (data/venues.csv), so an event held there can be
+-- placed on the map. Events link to it by their venue's name or one of its aliases.
+CREATE TABLE venue (
+    id         INTEGER PRIMARY KEY,
+    name       TEXT NOT NULL UNIQUE,
+    latitude   REAL CHECK (latitude BETWEEN -90 AND 90),
+    longitude  REAL CHECK (longitude BETWEEN -180 AND 180),
+    notes      TEXT
+);
+
+-- Other names for a venue ("The Englert Theater", "MIT Kresge Auditorium").
+CREATE TABLE venue_alias (
+    alias     TEXT PRIMARY KEY,
+    venue_id  INTEGER NOT NULL REFERENCES venue(id)
+);
+
 -- A team's lasting identity (Ekta: an Organization with team instances).
 -- Its location is its school's. The details below come from the team's latest Ekta
 -- season (data/ekta/clean/teams.csv);
@@ -171,7 +187,11 @@ CREATE TABLE event (
     season             TEXT,                   -- academic season, "2017-18"
     season_inferred    INTEGER NOT NULL DEFAULT 0,  -- 1 if season was guessed from a bare year
     date               TEXT,                   -- ISO date, when known
-    location           TEXT,                   -- where it was held; blank for a virtual event
+    -- Where it was held (both blank for a virtual event): the venue's name ("Herbst Theatre")
+    -- and its address ("401 Van Ness Ave, San Francisco, CA 94102", or just the city).
+    venue              TEXT,
+    address            TEXT,
+    venue_id           INTEGER REFERENCES venue(id),   -- the venues.csv row its venue names, if any
     -- This season's school and host, when they aren't the competition's (a competition that
     -- travels, or a one-off move). NULL = the competition's; the event_host view fills them in.
     school_id          INTEGER REFERENCES school(id),
@@ -615,8 +635,10 @@ ORDER BY season DESC, competition, team, link_order;
 
 -- One row per team and per competition that has a school with coordinates,
 -- placed at its school. A competition with no school of its own (one that travels)
--- is placed at the school of its latest event that has one. datasette-cluster-map
--- draws any table with latitude and longitude columns as a map.
+-- is placed at the school of its latest event that has one. A championship is placed
+-- at the venue of its latest held edition whose venue has coordinates in venues.csv
+-- (venue and edition say which), else at its school. datasette-cluster-map draws any
+-- table with latitude and longitude columns as a map.
 CREATE VIEW map AS
 SELECT
     'team'               AS kind,
@@ -626,6 +648,8 @@ SELECT
     s.name               AS school_name,
     s.city,
     s.state,
+    NULL                 AS venue,
+    NULL                 AS edition,
     (SELECT count(DISTINCT p.event_id) FROM performance p WHERE p.team_id = t.id)  AS events_recorded,
     s.latitude,
     s.longitude,
@@ -641,20 +665,28 @@ SELECT
     c.name,
     (SELECT group_concat(ci.name, ', ') FROM competition_circuit cc
        JOIN circuit ci ON ci.id = cc.circuit_id WHERE cc.competition_id = c.id),
-    s.short_name,
-    s.name,
-    s.city,
-    s.state,
+    CASE WHEN v.id IS NULL THEN s.short_name END,
+    CASE WHEN v.id IS NULL THEN s.name END,
+    CASE WHEN v.id IS NULL THEN s.city END,
+    CASE WHEN v.id IS NULL THEN s.state END,
+    v.name,
+    ed.season,
     (SELECT count(*) FROM event e WHERE e.competition_id = c.id AND e.status = 'held'),
-    s.latitude,
-    s.longitude,
+    coalesce(v.latitude, s.latitude),
+    coalesce(v.longitude, s.longitude),
     NULL,
     c.id
 FROM competition c
-JOIN school s ON s.id = coalesce(c.school_id,
+-- A championship's latest held edition at a venue with coordinates.
+LEFT JOIN event ed ON c.type = 'championship' AND ed.id = (
+    SELECT e.id FROM event e JOIN venue ve ON ve.id = e.venue_id
+     WHERE e.competition_id = c.id AND e.status = 'held' AND ve.latitude IS NOT NULL
+     ORDER BY e.season DESC LIMIT 1)
+LEFT JOIN venue v ON v.id = ed.venue_id
+LEFT JOIN school s ON s.id = coalesce(c.school_id,
     (SELECT e.school_id FROM event e WHERE e.competition_id = c.id AND e.school_id IS NOT NULL
         AND e.status = 'held' ORDER BY e.season DESC LIMIT 1))
-WHERE s.latitude IS NOT NULL AND s.longitude IS NOT NULL
+WHERE coalesce(v.latitude, s.latitude) IS NOT NULL AND coalesce(v.longitude, s.longitude) IS NOT NULL
 ORDER BY kind DESC, name;
 
 -- Every event with its designations, one row per (event, manager).

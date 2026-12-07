@@ -1,91 +1,92 @@
-id,competition,season,date,location,school,host,format,status,video_url,notes,source,secondary_source
-1,Jeena,2017-18,2017-11-11,"Hogg Memorial Auditorium, 2300 Whitis Ave, Austin, TX 78705",,,,held,https://www.youtube.com/watch?v=k7jCFx5c8BM,,https://www.facebook.com/events/252431298617543/,asa-xlsx Jeena!A2
-2,Jeena,2018-19,2018-11-10,"Hogg Memorial Auditorium, 2300 Whitis Ave, Austin, TX 78705",,,,held,https://www.youtube.com/watch?v=nCarY-N8vWs,,https://www.facebook.com/events/2127236187489964/,asa-xlsx Jeena!A3
-3,Jeena,2019-20,2019-11-16,"Hogg Memorial Auditorium, 2300 Whitis Ave, Austin, TX 78705",,,,held,https://www.youtube.com/watch?v=rD2GQ5mLFuI,,https://www.facebook.com/events/472536296940967/,asa-xlsx Jeena!A4
-4,Jeena,2020-21,2021-02-27,,,,virtual,held,https://youtu.be/uodD5kVVFBU,,https://www.instagram.com/p/CIerHspFZjg/,asa-xlsx Jeena!A5
-5,Jeena,2021-22,2022-02-05,"WCP Auditorium, 2201 Speedway, Austin, TX 78712",,,,held,https://www.youtube.com/watch?v=KELY2TfMZDA,,https://www.instagram.com/p/CXZ1BakFozX/,asa-xlsx Jeena!A6
-6,Jeena,2022-23,2023-01-21,"Union Theater, 2308 Whitis Ave, Austin, TX 78712",,,,held,,,https://liberalarts.utexas.edu/southasia/events/texas-isa-presents-jeena-2023,asa-xlsx Jeena!A7
-7,Anahat,2005-06,,,,,,held,,,,asa-xlsx Anahat!A2
-8,Anahat,2006-07,,,,,,held,,,,asa-xlsx Anahat!A3
-9,Anahat,2007-08,,,,,,held,,,,asa-xlsx Anahat!A4
-10,Anahat,2008-09,,,,,,held,,,,asa-xlsx Anahat!A5
-11,Anahat,2009-10,2009-11-07,"Zellerbach Playhouse, 2413 Bancroft Way, Berkeley, CA 94704",,,,held,,,https://www.youtube.com/watch?v=8KHvyw5UuE8,asa-xlsx Anahat!A6; https://en.wikipedia.org/wiki/Chai_Town#Notable_performances
-12,Anahat,2010-11,2010-11-13,,,,,held,,,https://en.wikipedia.org/wiki/Chai_Town#Notable_performances,asa-xlsx Anahat!A7
-13,Anahat,2011-12,2011-11-12,"Wheeler Auditorium, Wheeler Hall, Berkeley, CA 94720",,,,held,,The CalLink event page needs a CalNet login,https://www.youtube.com/watch?v=fdGMkimvdpo; https://callink.berkeley.edu/event/108174,asa-xlsx Anahat!A8
-14,Anahat,2012-13,2012-11-17,,,,,held,,,https://www.youtube.com/watch?v=FKxq2EO5zfk,asa-xlsx Anahat!A9
-15,Anahat,2013-14,2013-11-23,"Wheeler Auditorium, Wheeler Hall, Berkeley, CA 94720",,,,held,,,https://dailybruin.com/2013/12/02/a-cappella-group-naya-zamaana-places-first-at-anahat,asa-xlsx Anahat!A10
-16,Anahat,2014-15,2014-11-22,"Wheeler Auditorium, Wheeler Hall, Berkeley, CA 94720",,,,held,https://www.youtube.com/playlist?list=PLwoAn-zJdV05_hL5Ys1jesBCcVwqmiM35,,https://www.youtube.com/watch?v=0ZTr2QBVRuI,asa-xlsx Anahat!A11
-17,Anahat,2015-16,2015-12-05,"Wheeler Auditorium, Wheeler Hall, Berkeley, CA 94720",,,,held,https://www.youtube.com/playlist?list=PLwDzxn2u0a73SDjQGdcpDM7eD7H9wK66b,,https://www.facebook.com/events/1522351044744780/,asa-xlsx Anahat!A12
-18,Anahat,2016-17,2016-11-19,"Hertz Hall, 101 Cross-Sproul Path, Berkeley, CA 94704",,,,held,https://www.youtube.com/playlist?list=PLwDzxn2u0a71Q0WLlSWhEDhXvD9f5avuf,,https://www.eventbrite.com/e/uc-berkeley-indus-presents-anahat-2016-tickets-29063797601,asa-xlsx Anahat!A13
-19,Anahat,2017-18,2017-12-02,"Hertz Hall, 101 Cross-Sproul Path, Berkeley, CA 94704",,,,held,https://www.youtube.com/watch?v=LJ5u3Sw0dVk,,https://www.facebook.com/events/131268857571781/,asa-xlsx Anahat!A14
-20,Anahat,2018-19,2018-12-01,"Hertz Hall, 101 Cross-Sproul Path, Berkeley, CA 94704",,,,held,https://www.youtube.com/playlist?list=PLFwsWyNjSArNuUgpav8mp7MH0SciqLSSh,,https://www.facebook.com/events/316214122318167/,asa-xlsx Anahat!A15
-21,Anahat,2019-20,2019-11-16,"Hertz Hall, 101 Cross-Sproul Path, Berkeley, CA 94704",,,,held,https://www.youtube.com/watch?v=iZwzPpB7RQk,,https://www.facebook.com/events/2512587819025010/,asa-xlsx Anahat!A16
-22,Anahat,2020-21,2021-03-27,,,,virtual,held,,,https://www.instagram.com/p/CIerHspFZjg/,asa-xlsx Anahat!A17
-23,USC Mehfil,2018-19,2019-01-26,"Bovard Auditorium, 3551 Trousdale Pkwy, Los Angeles, CA 90089",,,,held,https://www.youtube.com/watch?v=DenYMsPOmZc,,https://www.facebook.com/events/2205767189648154,asa-xlsx USC Mehfil!A2
-24,Mehfil@UCSB,2020-21,2021-02-20,,,,virtual,held,https://youtu.be/lgzXgMr-TNk,,https://www.instagram.com/p/CIerHspFZjg/,asa-xlsx Mehfil@UCSB!A2
-25,Sangeet Saagar,2014-15,2015-01-31,"Talley Student Union, 2610 Cates Ave, Raleigh, NC 27607",,,,held,https://www.youtube.com/watch?v=s7XYL_M0C5I,,https://www.facebook.com/events/294645687411131/,asa-xlsx Sangeet Saagar!A2
-26,Sangeet Saagar,2015-16,2016-02-13,"Stewart Theatre, 2610 Cates Ave, Raleigh, NC 27607",,,,held,,,https://www.facebook.com/events/1499798847017528/,asa-xlsx Sangeet Saagar!A3
-27,Sangeet Saagar,2016-17,2017-02-18,"Memorial Hall, 114 East Cameron Ave, Chapel Hill, NC 27607",,,,held,,,https://www.facebook.com/events/338645463201227/,asa-xlsx Sangeet Saagar!A4
-28,Sangeet Saagar,2017-18,2018-01-20,"Stewart Theatre, 2610 Cates Ave, Raleigh, NC 27607",,,,held,https://www.youtube.com/watch?v=KS4bgO-2pYc,,https://www.facebook.com/events/2038658626368642/,asa-xlsx Sangeet Saagar!A5
-29,Sangeet Saagar,2018-19,2019-01-19,"Stewart Theatre, 2610 Cates Ave, Raleigh, NC 27607",,,,held,,,https://www.facebook.com/events/768312940186636/,asa-xlsx Sangeet Saagar!A6
-30,Sangeet Saagar,2019-20,2020-02-01,"Stewart Theatre, 2610 Cates Ave, Raleigh, NC 27607",,,,held,,,https://www.facebook.com/events/623413575134813/,asa-xlsx Sangeet Saagar!A7
-31,Sangeet Saagar,2020-21,2021-03-13,,,,virtual,held,,,https://www.instagram.com/p/CIerHspFZjg/,asa-xlsx Sangeet Saagar!A8
-32,Sahana,2017-18,2018-03-03,"Ackerman Grand Ballroom, 308 Westwood Plaza, Los Angeles, CA 90024",,,,held,https://www.youtube.com/playlist?list=PLELmpCvQS5gLp6OhT3otGtQKjfD9bP-ZE,,https://sharing.gofundme.com/c/f/ucla-sahana-2018/fb/s; https://www.facebook.com/events/171802260127433/,asa-xlsx Sahana!A2
-33,Sahana,2018-19,2019-02-02,"Ackerman Grand Ballroom, 308 Westwood Plaza, Los Angeles, CA 90024",,,,held,https://www.youtube.com/playlist?list=PLELmpCvQS5gKgOL1pYmPPAfkdwZsAygfl,,https://www.facebook.com/events/376886866471356/,asa-xlsx Sahana!A3
-34,Sahana,2019-20,2020-01-25,"Freud Playhouse, 245 Charles E Young Dr E, Los Angeles, CA 90024",,,,held,https://www.youtube.com/playlist?list=PLevylFe_UwseCZEBX4zZRxBxB8lgyZxjF,,https://www.facebook.com/events/777657929413225/,asa-xlsx Sahana!A4
-35,Gathe Raho,2008-09,,,,,,held,,"February 14, 2009? Englert Theatre?",,asa-xlsx Gathe Raho!A2
-36,Gathe Raho,2009-10,2010-04-10,"The Englert Theatre, 221 E Washington St, Iowa City, IA 52240",,,,held,,,https://dailyiowan.com/2010/04/08/a-capella-blend-at-the-englert/,asa-xlsx Gathe Raho!A3
-37,Gathe Raho,2010-11,2011-04-02,,,,,held,,,https://www.youtube.com/watch?v=2OO3mYpsycA,asa-xlsx Gathe Raho!A4
-38,Gathe Raho,2011-12,2012-02-11,,,,,held,,,https://en.wikipedia.org/wiki/Chai_Town#Notable_performances; https://www.kickstarter.com/projects/515640718/swaram-a-cappella/rewards,asa-xlsx Gathe Raho!A5
-39,Gathe Raho,2012-13,2013-02-09,"Iowa Memorial Union, 125 N Madison St, Iowa City, IA 52245",,,,held,,,https://www.facebook.com/events/200963566709212/,asa-xlsx Gathe Raho!A6; https://urbanasian.com/whats-happenin/2013/02/exclusive-interview-with-singer-dixi-patel/
-40,Gathe Raho,2013-14,2014-02-08,"The Englert Theatre, 221 E Washington St, Iowa City, IA 52240",,,,held,https://www.youtube.com/watch?v=-7r_nUbzY78,,https://krui.fm/2014/02/20/bummed-missed-gathe-raho-year/,asa-xlsx Gathe Raho!A7
-41,Gathe Raho,2014-15,2015-04-11,"The Englert Theatre, 221 E Washington St, Iowa City, IA 52240",,,,held,,,https://dailyiowan.com/2015/04/09/gathe-raho-takes-a-capella-beyond-empitch-perfectem/,asa-xlsx Gathe Raho!A8
-42,Gathe Raho,2015-16,2016-04-02,"The Englert Theatre, 221 E Washington St, Iowa City, IA 52240",,,,held,,,https://www.facebook.com/events/498124207041667/,asa-xlsx Gathe Raho!A9
-43,Gathe Raho,2016-17,2017-04-01,"The Englert Theatre, 221 E Washington St, Iowa City, IA 52240",,,,held,https://www.youtube.com/watch?v=qypnSt8GXQ8,,https://www.facebook.com/events/660272737485506/,asa-xlsx Gathe Raho!A10
-44,Gathe Raho,2017-18,2018-03-03,"University of Iowa Museum of Natural History, 17 N Clinton St, Iowa City, IA 52240",,,,held,,,https://www.facebook.com/events/375155529614905/,asa-xlsx Gathe Raho!A11
-45,Gathe Raho,2018-19,2019-02-23,"The Englert Theatre, 221 E Washington St, Iowa City, IA 52240",,,,held,https://www.youtube.com/watch?v=_Z0W90ha0mU,,https://www.facebook.com/events/358757594961262/,asa-xlsx Gathe Raho!A12
-46,Gathe Raho,2019-20,2020-02-22,"The Englert Theatre, 221 E Washington St, Iowa City, IA 52240",,,,held,,,https://www.facebook.com/events/177977586807216/,asa-xlsx Gathe Raho!A13
-47,Gathe Raho,2020-21,2021-03-06,,,,virtual,held,,,https://www.instagram.com/p/CIerHspFZjg/,asa-xlsx Gathe Raho!A14
-48,Steel City Sapna,2016-17,2017-04-08,"Bellefield Hall, 315 S Bellefield Ave, Pittsburgh, PA 15213",,,,held,,,https://www.facebook.com/events/659786987527077,asa-xlsx Steel City Sapna!A2
-49,Steel City Sapna,2017-18,2018-01-20,"Soldiers & Sailors Memorial Hall, 4141 5th Ave , Pittsburgh, PA 15213",,,,held,,,https://www.facebook.com/events/539306963072453/,asa-xlsx Steel City Sapna!A3
-50,Steel City Sapna,2018-19,2019-02-02,"Bellefield Hall, 315 S Bellefield Ave, Pittsburgh, PA 15213",,,,held,,,https://www.facebook.com/events/330285251153806/,asa-xlsx Steel City Sapna!A4
-51,Steel City Sapna,2019-20,2020-02-08,"Carnegie Music Hall of Oakland, 4400 Forbes Ave, Pittsburgh, PA 15213",,,,held,https://www.facebook.com/SteelCitySapna/videos/483528685671487/,,https://www.facebook.com/events/2652391381477052/,asa-xlsx Steel City Sapna!A5
-52,Steel City Sapna,2020-21,2021-03-20,,,,virtual,held,,,https://www.instagram.com/p/CIerHspFZjg/,asa-xlsx Steel City Sapna!A6
-53,Awaazein,2014-15,2015-03-28,"Edith O'Donnell Arts and Technology Building, 800 W Campbell Rd #3021, Richardson, TX 75080",,,,held,,,https://www.facebook.com/events/324001564466757/,asa-xlsx Awaazein!A2
-54,Awaazein,2015-16,2016-04-09,"Naomi Bruton Theatre, 1309 Canton St, Dallas, TX 75202",,,,held,https://www.youtube.com/playlist?list=PLGU1VQnI24DBNS4SKtUxHVypjhzmOyAsb,,https://www.facebook.com/events/1105997746097201/,asa-xlsx Awaazein!A3
-55,Awaazein,2016-17,2017-02-11,"Marshall Family Performing Arts Center, Addison, TX 75001",,,,held,https://www.youtube.com/watch?v=-qAZs5Fky4s,,https://www.facebook.com/events/367980270238896/,asa-xlsx Awaazein!A4
-56,Awaazein,2017-18,2018-03-24,"Marshall Family Performing Arts Center, Addison, TX 75001",,,,held,,,https://www.facebook.com/events/156295791703629/,asa-xlsx Awaazein!A5
-57,Awaazein,2018-19,2019-03-09,"Marshall Family Performing Arts Center, Addison, TX 75001",,,,held,https://www.youtube.com/watch?v=Wv3PH84M8m0,,https://www.facebook.com/events/358542664984641/,asa-xlsx Awaazein!A6
-58,Awaazein,2019-20,2020-03-07,"Marshall Family Performing Arts Center, Addison, TX 75001",,,,held,https://www.youtube.com/playlist?list=PLGU1VQnI24DBmVt9fPQBbmtVhTw7YFDth,,https://www.facebook.com/events/590725598151482/,asa-xlsx Awaazein!A7
-59,Yaadein,2014-15,2015-03-28,"Morse Auditorium, 602 Commonwealth Ave, Boston, MA 02215",,,,held,,,https://www.facebook.com/events/822764394463531/,asa-xlsx Yaadein!A2
-60,Yaadein,2015-16,2016-04-02,"Boston University Law Auditorium, 767 Commonwealth Ave, Boston, MA 02215",,,,held,,,https://www.facebook.com/events/991751210912355/,asa-xlsx Yaadein!A3
-61,Yaadein,2016-17,2017-03-25,"Boston University Law Auditorium, 767 Commonwealth Ave, Boston, MA 02215",,,,held,,,https://www.facebook.com/events/1747965402185225/,asa-xlsx Yaadein!A4
-62,Yaadein,2017-18,2018-04-07,"Boston University Law Auditorium, 767 Commonwealth Ave, Boston, MA 02215",,,,held,https://www.facebook.com/desiacappella/videos/1107891012699970/,,https://www.facebook.com/events/2052789404961915/,asa-xlsx Yaadein!A5
-63,A3,2016-17,2017-04-22,"Baruch Performing Arts Center, 55 Lexington Ave, New York, NY 10010",,,,held,https://www.youtube.com/watch?v=APzYVfk-KdM,,,asa-xlsx A3!A2
-64,A3,2017-18,2018-04-21,"Harris Theater, 205 E Randolph St, Chicago, IL 60601",,,,held,https://www.youtube.com/watch?v=Q-QLPQd1Xc4,,,asa-xlsx A3!A3
-65,A3,2018-19,2019-04-13,"Cramton Auditorium, 2455 6th St NW, Washington, DC 20059",,,,held,https://www.youtube.com/playlist?list=PLYRoJKGkHl_Cfhky0Y_9Ac3iHGvpXdxPe,,,asa-xlsx A3!A4
-66,A3,2019-20,,,,,,cancelled,,Cancelled due to COVID-19 Pandemic.,,asa-xlsx A3!A5
-67,A3,2025-26,,,,,,,https://youtu.be/PE-yhlpcJZ0,"Front row is main video, back/multi-cam are alternates",,
-68,Boston Bandish,2025-26,,,,,,,https://youtube.com/playlist?list=PLBOxJwMi3TlA&si=MmWa7Wd4TnP4-wyt,,,
-69,Buckeye Laya,2025-26,,,,,,,https://youtube.com/playlist?list=PLMt_qHGmLXenzNqTtH5QYhWG7TDIlraRL,As of 2026-12-03: USC Asli Baat front row is missing from playlist,,
-70,Gathe Raho,2025-26,,,,,,,https://www.youtube.com/live/SpwVnFERcC8,,,
-71,USC Mehfil,2025-26,,,,,,,https://www.youtube.com/live/DI_3ajeVctw,,,
-72,Rang de Raaga,2025-26,,,,,,,https://www.youtube.com/live/PD2or3n4KGA,,,
-73,Awaazein,2025-26,,,,,,,https://www.youtube.com/live/WbEz3-J_oS0,,,
-74,Jeena,2025-26,,,,,,,https://www.youtube.com/live/tKj-wPtRwGg,,,
-75,Davis Dhwani,2025-26,,,,,,,https://youtu.be/DPtWPsjckRg,,,
-76,Spartan Sitara,2025-26,,,,,,,https://www.youtube.com/playlist?list=PLc20WF3ek8Ntzo4ChABgr-7q0UET42Pu3,,,
-77,Steel City Sapna,2025-26,,,,,,,https://www.youtube.com/live/U3hwpA0qfAw,,,
-78,A3,2024-25,,,,,,,https://www.youtube.com/live/Pn_yCSmrPzE,,,
-79,Awaazein,2024-25,,,,,,,https://www.youtube.com/live/qFyHcWoL-VY,,,
-80,USC Mehfil,2024-25,,,,,,,https://youtu.be/LH0ohvUBzYk,,,
-81,Rang de Raaga,2024-25,,,,,,,https://www.youtube.com/live/CiJP0Fh5SfU,,,
-82,Davis Dhwani,2024-25,,,,,,,https://youtu.be/eK_Df3vOjYA,,,
-83,Steel City Sapna,2024-25,,,,,,,https://www.youtube.com/live/qMCsBA5Ovos,,,
-84,Spartan Sitara,2024-25,,,,,,,https://www.youtube.com/live/E-ogtPKUr40,,,
-85,Gathe Raho,2021-22,2022-04-02,,,,virtual,,https://youtu.be/_BJuMpboL8c,,,
-86,USC Mehfil,2023-24,,,,,,,https://www.youtube.com/live/drDIEdYlnIc,,,
-87,Davis Dhwani,2023-24,,,,,,,https://www.youtube.com/watch?v=eK_Df3vOjYA,,,
-88,Jeena,2023-24,,,,,,,https://www.youtube.com/playlist?list=PL7jFp9BygddYdp99i8IXdH3KGu6Pz42js,,,
-89,Sangeet Saagar,2023-24,,,,,,,,Did this event even happen? I can't find any record of it...,,
-90,Spartan Sitara,2023-24,,,,,,,https://youtu.be/Dioyn-91G98,,,
+id,competition,season,date,venue,address,school,host,format,status,video_url,notes,source,secondary_source
+1,Jeena,2017-18,2017-11-11,Hogg Memorial Auditorium,"2300 Whitis Ave, Austin, TX 78705",,,,held,https://www.youtube.com/watch?v=k7jCFx5c8BM,,https://www.facebook.com/events/252431298617543/,asa-xlsx Jeena!A2
+2,Jeena,2018-19,2018-11-10,Hogg Memorial Auditorium,"2300 Whitis Ave, Austin, TX 78705",,,,held,https://www.youtube.com/watch?v=nCarY-N8vWs,,https://www.facebook.com/events/2127236187489964/,asa-xlsx Jeena!A3
+3,Jeena,2019-20,2019-11-16,Hogg Memorial Auditorium,"2300 Whitis Ave, Austin, TX 78705",,,,held,https://www.youtube.com/watch?v=rD2GQ5mLFuI,,https://www.facebook.com/events/472536296940967/,asa-xlsx Jeena!A4
+4,Jeena,2020-21,2021-02-27,,,,,virtual,held,https://youtu.be/uodD5kVVFBU,,https://www.instagram.com/p/CIerHspFZjg/,asa-xlsx Jeena!A5
+5,Jeena,2021-22,2022-02-05,WCP Auditorium,"2201 Speedway, Austin, TX 78712",,,,held,https://www.youtube.com/watch?v=KELY2TfMZDA,,https://www.instagram.com/p/CXZ1BakFozX/,asa-xlsx Jeena!A6
+6,Jeena,2022-23,2023-01-21,Union Theater,"2308 Whitis Ave, Austin, TX 78712",,,,held,,,https://liberalarts.utexas.edu/southasia/events/texas-isa-presents-jeena-2023,asa-xlsx Jeena!A7
+7,Anahat,2005-06,,,,,,,held,,,,asa-xlsx Anahat!A2
+8,Anahat,2006-07,,,,,,,held,,,,asa-xlsx Anahat!A3
+9,Anahat,2007-08,,,,,,,held,,,,asa-xlsx Anahat!A4
+10,Anahat,2008-09,,,,,,,held,,,,asa-xlsx Anahat!A5
+11,Anahat,2009-10,2009-11-07,Zellerbach Playhouse,"2413 Bancroft Way, Berkeley, CA 94704",,,,held,,,https://www.youtube.com/watch?v=8KHvyw5UuE8,asa-xlsx Anahat!A6; https://en.wikipedia.org/wiki/Chai_Town#Notable_performances
+12,Anahat,2010-11,2010-11-13,,,,,,held,,,https://en.wikipedia.org/wiki/Chai_Town#Notable_performances,asa-xlsx Anahat!A7
+13,Anahat,2011-12,2011-11-12,Wheeler Auditorium,"Wheeler Hall, Berkeley, CA 94720",,,,held,,The CalLink event page needs a CalNet login,https://www.youtube.com/watch?v=fdGMkimvdpo; https://callink.berkeley.edu/event/108174,asa-xlsx Anahat!A8
+14,Anahat,2012-13,2012-11-17,,,,,,held,,,https://www.youtube.com/watch?v=FKxq2EO5zfk,asa-xlsx Anahat!A9
+15,Anahat,2013-14,2013-11-23,Wheeler Auditorium,"Wheeler Hall, Berkeley, CA 94720",,,,held,,,https://dailybruin.com/2013/12/02/a-cappella-group-naya-zamaana-places-first-at-anahat,asa-xlsx Anahat!A10
+16,Anahat,2014-15,2014-11-22,Wheeler Auditorium,"Wheeler Hall, Berkeley, CA 94720",,,,held,https://www.youtube.com/playlist?list=PLwoAn-zJdV05_hL5Ys1jesBCcVwqmiM35,,https://www.youtube.com/watch?v=0ZTr2QBVRuI,asa-xlsx Anahat!A11
+17,Anahat,2015-16,2015-12-05,Wheeler Auditorium,"Wheeler Hall, Berkeley, CA 94720",,,,held,https://www.youtube.com/playlist?list=PLwDzxn2u0a73SDjQGdcpDM7eD7H9wK66b,,https://www.facebook.com/events/1522351044744780/,asa-xlsx Anahat!A12
+18,Anahat,2016-17,2016-11-19,Hertz Hall,"101 Cross-Sproul Path, Berkeley, CA 94704",,,,held,https://www.youtube.com/playlist?list=PLwDzxn2u0a71Q0WLlSWhEDhXvD9f5avuf,,https://www.eventbrite.com/e/uc-berkeley-indus-presents-anahat-2016-tickets-29063797601,asa-xlsx Anahat!A13
+19,Anahat,2017-18,2017-12-02,Hertz Hall,"101 Cross-Sproul Path, Berkeley, CA 94704",,,,held,https://www.youtube.com/watch?v=LJ5u3Sw0dVk,,https://www.facebook.com/events/131268857571781/,asa-xlsx Anahat!A14
+20,Anahat,2018-19,2018-12-01,Hertz Hall,"101 Cross-Sproul Path, Berkeley, CA 94704",,,,held,https://www.youtube.com/playlist?list=PLFwsWyNjSArNuUgpav8mp7MH0SciqLSSh,,https://www.facebook.com/events/316214122318167/,asa-xlsx Anahat!A15
+21,Anahat,2019-20,2019-11-16,Hertz Hall,"101 Cross-Sproul Path, Berkeley, CA 94704",,,,held,https://www.youtube.com/watch?v=iZwzPpB7RQk,,https://www.facebook.com/events/2512587819025010/,asa-xlsx Anahat!A16
+22,Anahat,2020-21,2021-03-27,,,,,virtual,held,,,https://www.instagram.com/p/CIerHspFZjg/,asa-xlsx Anahat!A17
+23,USC Mehfil,2018-19,2019-01-26,Bovard Auditorium,"3551 Trousdale Pkwy, Los Angeles, CA 90089",,,,held,https://www.youtube.com/watch?v=DenYMsPOmZc,,https://www.facebook.com/events/2205767189648154,asa-xlsx USC Mehfil!A2
+24,Mehfil@UCSB,2020-21,2021-02-20,,,,,virtual,held,https://youtu.be/lgzXgMr-TNk,,https://www.instagram.com/p/CIerHspFZjg/,asa-xlsx Mehfil@UCSB!A2
+25,Sangeet Saagar,2014-15,2015-01-31,Talley Student Union,"2610 Cates Ave, Raleigh, NC 27607",,,,held,https://www.youtube.com/watch?v=s7XYL_M0C5I,,https://www.facebook.com/events/294645687411131/,asa-xlsx Sangeet Saagar!A2
+26,Sangeet Saagar,2015-16,2016-02-13,Stewart Theatre,"2610 Cates Ave, Raleigh, NC 27607",,,,held,,,https://www.facebook.com/events/1499798847017528/,asa-xlsx Sangeet Saagar!A3
+27,Sangeet Saagar,2016-17,2017-02-18,Memorial Hall,"114 East Cameron Ave, Chapel Hill, NC 27514",,,,held,,,https://www.facebook.com/events/338645463201227/,asa-xlsx Sangeet Saagar!A4
+28,Sangeet Saagar,2017-18,2018-01-20,Stewart Theatre,"2610 Cates Ave, Raleigh, NC 27607",,,,held,https://www.youtube.com/watch?v=KS4bgO-2pYc,,https://www.facebook.com/events/2038658626368642/,asa-xlsx Sangeet Saagar!A5
+29,Sangeet Saagar,2018-19,2019-01-19,Stewart Theatre,"2610 Cates Ave, Raleigh, NC 27607",,,,held,,,https://www.facebook.com/events/768312940186636/,asa-xlsx Sangeet Saagar!A6
+30,Sangeet Saagar,2019-20,2020-02-01,Stewart Theatre,"2610 Cates Ave, Raleigh, NC 27607",,,,held,,,https://www.facebook.com/events/623413575134813/,asa-xlsx Sangeet Saagar!A7
+31,Sangeet Saagar,2020-21,2021-03-13,,,,,virtual,held,,,https://www.instagram.com/p/CIerHspFZjg/,asa-xlsx Sangeet Saagar!A8
+32,Sahana,2017-18,2018-03-03,Ackerman Grand Ballroom,"308 Westwood Plaza, Los Angeles, CA 90024",,,,held,https://www.youtube.com/playlist?list=PLELmpCvQS5gLp6OhT3otGtQKjfD9bP-ZE,,https://sharing.gofundme.com/c/f/ucla-sahana-2018/fb/s; https://www.facebook.com/events/171802260127433/,asa-xlsx Sahana!A2
+33,Sahana,2018-19,2019-02-02,Ackerman Grand Ballroom,"308 Westwood Plaza, Los Angeles, CA 90024",,,,held,https://www.youtube.com/playlist?list=PLELmpCvQS5gKgOL1pYmPPAfkdwZsAygfl,,https://www.facebook.com/events/376886866471356/,asa-xlsx Sahana!A3
+34,Sahana,2019-20,2020-01-25,Freud Playhouse,"245 Charles E Young Dr E, Los Angeles, CA 90024",,,,held,https://www.youtube.com/playlist?list=PLevylFe_UwseCZEBX4zZRxBxB8lgyZxjF,,https://www.facebook.com/events/777657929413225/,asa-xlsx Sahana!A4
+35,Gathe Raho,2008-09,,,,,,,held,,"February 14, 2009? Englert Theatre?",,asa-xlsx Gathe Raho!A2
+36,Gathe Raho,2009-10,2010-04-10,The Englert Theatre,"221 E Washington St, Iowa City, IA 52240",,,,held,,,https://dailyiowan.com/2010/04/08/a-capella-blend-at-the-englert/,asa-xlsx Gathe Raho!A3
+37,Gathe Raho,2010-11,2011-04-02,,,,,,held,,,https://www.youtube.com/watch?v=2OO3mYpsycA,asa-xlsx Gathe Raho!A4
+38,Gathe Raho,2011-12,2012-02-11,,,,,,held,,,https://en.wikipedia.org/wiki/Chai_Town#Notable_performances; https://www.kickstarter.com/projects/515640718/swaram-a-cappella/rewards,asa-xlsx Gathe Raho!A5
+39,Gathe Raho,2012-13,2013-02-09,Iowa Memorial Union,"125 N Madison St, Iowa City, IA 52245",,,,held,,,https://www.facebook.com/events/200963566709212/,asa-xlsx Gathe Raho!A6; https://urbanasian.com/whats-happenin/2013/02/exclusive-interview-with-singer-dixi-patel/
+40,Gathe Raho,2013-14,2014-02-08,The Englert Theatre,"221 E Washington St, Iowa City, IA 52240",,,,held,https://www.youtube.com/watch?v=-7r_nUbzY78,,https://krui.fm/2014/02/20/bummed-missed-gathe-raho-year/,asa-xlsx Gathe Raho!A7
+41,Gathe Raho,2014-15,2015-04-11,The Englert Theatre,"221 E Washington St, Iowa City, IA 52240",,,,held,,,https://dailyiowan.com/2015/04/09/gathe-raho-takes-a-capella-beyond-empitch-perfectem/,asa-xlsx Gathe Raho!A8
+42,Gathe Raho,2015-16,2016-04-02,The Englert Theatre,"221 E Washington St, Iowa City, IA 52240",,,,held,,,https://www.facebook.com/events/498124207041667/,asa-xlsx Gathe Raho!A9
+43,Gathe Raho,2016-17,2017-04-01,The Englert Theatre,"221 E Washington St, Iowa City, IA 52240",,,,held,https://www.youtube.com/watch?v=qypnSt8GXQ8,,https://www.facebook.com/events/660272737485506/,asa-xlsx Gathe Raho!A10
+44,Gathe Raho,2017-18,2018-03-03,University of Iowa Museum of Natural History,"17 N Clinton St, Iowa City, IA 52240",,,,held,,,https://www.facebook.com/events/375155529614905/,asa-xlsx Gathe Raho!A11
+45,Gathe Raho,2018-19,2019-02-23,The Englert Theatre,"221 E Washington St, Iowa City, IA 52240",,,,held,https://www.youtube.com/watch?v=_Z0W90ha0mU,,https://www.facebook.com/events/358757594961262/,asa-xlsx Gathe Raho!A12
+46,Gathe Raho,2019-20,2020-02-22,The Englert Theatre,"221 E Washington St, Iowa City, IA 52240",,,,held,,,https://www.facebook.com/events/177977586807216/,asa-xlsx Gathe Raho!A13
+47,Gathe Raho,2020-21,2021-03-06,,,,,virtual,held,,,https://www.instagram.com/p/CIerHspFZjg/,asa-xlsx Gathe Raho!A14
+48,Steel City Sapna,2016-17,2017-04-08,Bellefield Hall,"315 S Bellefield Ave, Pittsburgh, PA 15213",,,,held,,,https://www.facebook.com/events/659786987527077,asa-xlsx Steel City Sapna!A2
+49,Steel City Sapna,2017-18,2018-01-20,Soldiers & Sailors Memorial Hall,"4141 5th Ave, Pittsburgh, PA 15213",,,,held,,,https://www.facebook.com/events/539306963072453/,asa-xlsx Steel City Sapna!A3
+50,Steel City Sapna,2018-19,2019-02-02,Bellefield Hall,"315 S Bellefield Ave, Pittsburgh, PA 15213",,,,held,,,https://www.facebook.com/events/330285251153806/,asa-xlsx Steel City Sapna!A4
+51,Steel City Sapna,2019-20,2020-02-08,Carnegie Music Hall of Oakland,"4400 Forbes Ave, Pittsburgh, PA 15213",,,,held,https://www.facebook.com/SteelCitySapna/videos/483528685671487/,,https://www.facebook.com/events/2652391381477052/,asa-xlsx Steel City Sapna!A5
+52,Steel City Sapna,2020-21,2021-03-20,,,,,virtual,held,,,https://www.instagram.com/p/CIerHspFZjg/,asa-xlsx Steel City Sapna!A6
+53,Awaazein,2014-15,2015-03-28,Edith O'Donnell Arts and Technology Building,"800 W Campbell Rd #3021, Richardson, TX 75080",,,,held,,,https://www.facebook.com/events/324001564466757/,asa-xlsx Awaazein!A2
+54,Awaazein,2015-16,2016-04-09,Naomi Bruton Theatre,"1309 Canton St, Dallas, TX 75202",,,,held,https://www.youtube.com/playlist?list=PLGU1VQnI24DBNS4SKtUxHVypjhzmOyAsb,,https://www.facebook.com/events/1105997746097201/,asa-xlsx Awaazein!A3
+55,Awaazein,2016-17,2017-02-11,Marshall Family Performing Arts Center,"4141 Spring Valley Rd, Addison, TX 75001",,,,held,https://www.youtube.com/watch?v=-qAZs5Fky4s,,https://www.facebook.com/events/367980270238896/,asa-xlsx Awaazein!A4
+56,Awaazein,2017-18,2018-03-24,Marshall Family Performing Arts Center,"4141 Spring Valley Rd, Addison, TX 75001",,,,held,,,https://www.facebook.com/events/156295791703629/,asa-xlsx Awaazein!A5
+57,Awaazein,2018-19,2019-03-09,Marshall Family Performing Arts Center,"4141 Spring Valley Rd, Addison, TX 75001",,,,held,https://www.youtube.com/watch?v=Wv3PH84M8m0,,https://www.facebook.com/events/358542664984641/,asa-xlsx Awaazein!A6
+58,Awaazein,2019-20,2020-03-07,Marshall Family Performing Arts Center,"4141 Spring Valley Rd, Addison, TX 75001",,,,held,https://www.youtube.com/playlist?list=PLGU1VQnI24DBmVt9fPQBbmtVhTw7YFDth,,https://www.facebook.com/events/590725598151482/,asa-xlsx Awaazein!A7
+59,Yaadein,2014-15,2015-03-28,Morse Auditorium,"602 Commonwealth Ave, Boston, MA 02215",,,,held,,,https://www.facebook.com/events/822764394463531/,asa-xlsx Yaadein!A2
+60,Yaadein,2015-16,2016-04-02,Boston University Law Auditorium,"767 Commonwealth Ave, Boston, MA 02215",,,,held,,,https://www.facebook.com/events/991751210912355/,asa-xlsx Yaadein!A3
+61,Yaadein,2016-17,2017-03-25,Boston University Law Auditorium,"767 Commonwealth Ave, Boston, MA 02215",,,,held,,,https://www.facebook.com/events/1747965402185225/,asa-xlsx Yaadein!A4
+62,Yaadein,2017-18,2018-04-07,Boston University Law Auditorium,"767 Commonwealth Ave, Boston, MA 02215",,,,held,https://www.facebook.com/desiacappella/videos/1107891012699970/,,https://www.facebook.com/events/2052789404961915/,asa-xlsx Yaadein!A5
+63,A3,2016-17,2017-04-22,Baruch Performing Arts Center,"55 Lexington Ave, New York, NY 10010",,,,held,https://www.youtube.com/watch?v=APzYVfk-KdM,,,asa-xlsx A3!A2
+64,A3,2017-18,2018-04-21,Harris Theater,"205 E Randolph St, Chicago, IL 60601",,,,held,https://www.youtube.com/watch?v=Q-QLPQd1Xc4,,,asa-xlsx A3!A3
+65,A3,2018-19,2019-04-13,Cramton Auditorium,"2455 6th St NW, Washington, DC 20059",,,,held,https://www.youtube.com/playlist?list=PLYRoJKGkHl_Cfhky0Y_9Ac3iHGvpXdxPe,,,asa-xlsx A3!A4
+66,A3,2019-20,,,,,,,cancelled,,Cancelled due to COVID-19 Pandemic.,,asa-xlsx A3!A5
+67,A3,2025-26,,,,,,,,https://youtu.be/PE-yhlpcJZ0,"Front row is main video, back/multi-cam are alternates",,
+68,Boston Bandish,2025-26,,,,,,,,https://youtube.com/playlist?list=PLBOxJwMi3TlA&si=MmWa7Wd4TnP4-wyt,,,
+69,Buckeye Laya,2025-26,,,,,,,,https://youtube.com/playlist?list=PLMt_qHGmLXenzNqTtH5QYhWG7TDIlraRL,As of 2026-12-03: USC Asli Baat front row is missing from playlist,,
+70,Gathe Raho,2025-26,,,,,,,,https://www.youtube.com/live/SpwVnFERcC8,,,
+71,USC Mehfil,2025-26,,,,,,,,https://www.youtube.com/live/DI_3ajeVctw,,,
+72,Rang de Raaga,2025-26,,,,,,,,https://www.youtube.com/live/PD2or3n4KGA,,,
+73,Awaazein,2025-26,,,,,,,,https://www.youtube.com/live/WbEz3-J_oS0,,,
+74,Jeena,2025-26,,,,,,,,https://www.youtube.com/live/tKj-wPtRwGg,,,
+75,Davis Dhwani,2025-26,,,,,,,,https://youtu.be/DPtWPsjckRg,,,
+76,Spartan Sitara,2025-26,,,,,,,,https://www.youtube.com/playlist?list=PLc20WF3ek8Ntzo4ChABgr-7q0UET42Pu3,,,
+77,Steel City Sapna,2025-26,,,,,,,,https://www.youtube.com/live/U3hwpA0qfAw,,,
+78,A3,2024-25,,,,,,,,https://www.youtube.com/live/Pn_yCSmrPzE,,,
+79,Awaazein,2024-25,,,,,,,,https://www.youtube.com/live/qFyHcWoL-VY,,,
+80,USC Mehfil,2024-25,,,,,,,,https://youtu.be/LH0ohvUBzYk,,,
+81,Rang de Raaga,2024-25,,,,,,,,https://www.youtube.com/live/CiJP0Fh5SfU,,,
+82,Davis Dhwani,2024-25,,,,,,,,https://youtu.be/eK_Df3vOjYA,,,
+83,Steel City Sapna,2024-25,,,,,,,,https://www.youtube.com/live/qMCsBA5Ovos,,,
+84,Spartan Sitara,2024-25,,,,,,,,https://www.youtube.com/live/E-ogtPKUr40,,,
+85,Gathe Raho,2021-22,2022-04-02,,,,,virtual,,https://youtu.be/_BJuMpboL8c,,,
+86,USC Mehfil,2023-24,,,,,,,,https://www.youtube.com/live/drDIEdYlnIc,,,
+87,Davis Dhwani,2023-24,,,,,,,,https://www.youtube.com/watch?v=eK_Df3vOjYA,,,
+88,Jeena,2023-24,,,,,,,,https://www.youtube.com/playlist?list=PL7jFp9BygddYdp99i8IXdH3KGu6Pz42js,,,
+89,Sangeet Saagar,2023-24,,,,,,,,,Did this event even happen? I can't find any record of it...,,
+90,Spartan Sitara,2023-24,,,,,,,,https://youtu.be/Dioyn-91G98,,,
+91,Anahat,2021-22,,,,,,virtual,,,,,

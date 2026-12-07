@@ -210,6 +210,8 @@ def seed(ctx: Ctx):
         ctx.school_by_key[key(alias)] = school_id
         db.execute("INSERT OR IGNORE INTO school_alias (alias, school_id) VALUES (?, ?)", (alias, school_id))
 
+    load_venues(ctx)
+
     a_cappella = ctx.circuit_by_name[A_CAPPELLA]
     for n, row in enumerate(read_csv("teams.csv"), start=2):
         school_id = school_for(ctx, row["school"], f"data/teams.csv line {n}")
@@ -236,6 +238,44 @@ def seed(ctx: Ctx):
             "INSERT INTO award_category (name, kind, description) VALUES (?, ?, ?)",
             (row["name"], row["kind"], row["description"] or None)).lastrowid
         ctx.category_kind[row["name"]] = row["kind"]
+
+
+def load_venues(ctx: Ctx):
+    """data/venues.csv: venues whose position is known. Names and aliases are matched like
+    team names (case and punctuation don't matter), and each must belong to one venue."""
+    ctx.venue_by_key = {}
+    for n, row in enumerate(read_csv("venues.csv"), start=2):
+        where = f"data/venues.csv line {n}"
+        if not row["name"]:
+            raise SystemExit(f"{where}: name is blank")
+        lat, lon = coordinate(row.get("latitude", ""), 90, where), coordinate(row.get("longitude", ""), 180, where)
+        if (lat is None) != (lon is None):
+            raise SystemExit(f"{where}: give both latitude and longitude, or neither")
+        names = [row["name"], *(a.strip() for a in row.get("aliases", "").split(";") if a.strip())]
+        for name in names:
+            if (other := ctx.venue_by_key.get(key(name))) is not None:
+                raise SystemExit(f"{where}: {name!r} is already the name or an alias of {other[1]!r} "
+                                 f"({other[2]}); each name can only point to one venue")
+        venue_id = ctx.db.execute("INSERT INTO venue (name, latitude, longitude, notes) VALUES (?, ?, ?, ?)",
+                                  (row["name"], lat, lon, row.get("notes") or None)).lastrowid
+        for name in names:
+            ctx.venue_by_key[key(name)] = (venue_id, row["name"], where)
+            if name != row["name"]:
+                ctx.db.execute("INSERT INTO venue_alias (alias, venue_id) VALUES (?, ?)", (name, venue_id))
+
+
+def link_venues(ctx: Ctx):
+    """Point each event at the venues.csv row its venue names (once Ekta has filled in venues)."""
+    used = set()
+    for event_id, venue in ctx.db.execute("SELECT id, venue FROM event WHERE venue IS NOT NULL").fetchall():
+        if (found := ctx.venue_by_key.get(key(venue))) is not None:
+            ctx.db.execute("UPDATE event SET venue_id = ? WHERE id = ?", (found[0], event_id))
+            used.add(found[0])
+    for venue_id, name, where in {v[0]: v for v in ctx.venue_by_key.values()}.values():
+        if venue_id not in used:
+            ctx.issue(where, "info", "venue_unused",
+                      f"No event's venue is {name!r} or one of its aliases. Check its spelling against the "
+                      "venue in data/results/events.csv or Ekta, or add that spelling to its aliases.")
 
 
 def coordinate(value: str, limit: int, where: str) -> float | None:
@@ -701,6 +741,16 @@ def write_report(db: sqlite3.Connection, path: Path):
         "SELECT eh.competition, group_concat(eh.season, ', ') FROM"
         " (SELECT * FROM event_host ORDER BY season) eh JOIN event e ON e.id = eh.event_id"
         " WHERE eh.school IS NULL AND e.status = 'held' GROUP BY eh.competition ORDER BY eh.competition")] or ["- (none)"]
+    out += ["", "## Championship editions without a mapped venue", "",
+            ("Held, in-person editions of a championship whose venue has no position, so the map can't place "
+             "the championship there. Add the venue (or this spelling of it, as an alias) to data/venues.csv "
+             "with its latitude and longitude."), ""]
+    out += [f"- {name} — " + (f"venue {venue!r} isn't in data/venues.csv" if venue and vid is None else
+                             f"venue {venue!r} has no latitude and longitude in data/venues.csv" if venue else
+                             "no venue given") for name, venue, vid in q(
+        "SELECT e.name, e.venue, e.venue_id FROM event e JOIN competition c ON c.id = e.competition_id"
+        " LEFT JOIN venue v ON v.id = e.venue_id WHERE c.type = 'championship' AND e.status = 'held'"
+        " AND coalesce(e.format, '') != 'virtual' AND v.latitude IS NULL ORDER BY e.name")] or ["- (none)"]
     out += ["", "## Full line-ups without a complete show order", "",
             ("Events that list every team that competed (not just the placings), where at least one team "
              "has no `show_order` in data/results/performances.csv."), ""]
@@ -770,6 +820,7 @@ def populate(db: sqlite3.Connection):
     # events.csv first, then Ekta's events (filling in what events.csv leaves blank),
     # then the performances, awards and links, which can refer to events from either.
     results.load_results(ctx, after_events=(lambda: ekta.link_events(ctx, snapshot)) if snapshot else None)
+    link_venues(ctx)
     add_result_team_seasons(ctx)
     assign_designations(ctx)
     post_checks(ctx)

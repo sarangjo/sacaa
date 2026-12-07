@@ -60,7 +60,7 @@
       {% for d in e.designations %}<div><span class="chip desig">{{ d }}</span></div>{% endfor %}</div></div></td>
     <td class="wide" style="white-space: nowrap">{{ e.date|nice_date }}</td>
     <td class="wide small">{% if e.status == "cancelled" %}<span class="chip cancelled">Cancelled</span>
-      {% else %}{{ e.location or "" }}{% if e.format and e.format != "in-person" %} <span class="chip">{{ e.format }}</span>{% endif %}
+      {% else %}{{ e.venue or e.address or "" }}{% if e.venue and e.address %}<div class="muted">{{ e.address }}</div>{% endif %}{% if e.format and e.format != "in-person" %} <span class="chip">{{ e.format }}</span>{% endif %}
       {#- A season held somewhere other than the competition's usual place. #}
       {% if e.host or e.own_school %}<div class="muted">{{ "Hosted by " ~ e.host if e.host }}{{ " · " if e.host and e.own_school }}{{ e.own_school_name or e.own_school or "" }}</div>{% endif %}{% endif %}</td>
     <td class="num">{{ e.teams or "" }}</td>

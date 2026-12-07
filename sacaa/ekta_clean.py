@@ -61,7 +61,7 @@ TEAM_COLUMNS = ["organization_id", "name", "other_names", "circuit", *TEAM_DETAI
 COMP_COLUMNS = ["organization_id", "name", "other_names", "circuits", "host", "affiliation", "website", "logo",
                 *CONTACT,
                 "type", "first_season", "last_season", "seasons", "latest_oiid"]
-EVENT_COLUMNS = ["oiid", "organization_id", "competition", "season", "date", "location", "venue", "address",
+EVENT_COLUMNS = ["oiid", "organization_id", "competition", "season", "date", "venue", "address",
                  "city", "state", "country", "host", "format", "logo"]
 
 
@@ -370,13 +370,9 @@ def clean(data: Path, write_files: bool = True) -> Clean | None:
                 out.issues.append(Issue(f"ekta {i['oiid']}", "warning", "ekta_date_outside_season",
                                         f"{i['name']} {season_text(season)}: date {date} is outside that season. "
                                         "The season or the date may be wrong in Ekta."))
-            place = ", ".join(p for p in (i.get("city", ""), i.get("state", "")) if p)
-            if i.get("country") and i["country"].upper() not in ("US", "USA", "UNITED STATES"):
-                place = ", ".join(p for p in (place, i["country"]) if p)
-            location = ", ".join(p for p in (i.get("venue", ""), i.get("address", "") or place) if p)
             out.events.append({
                 "oiid": i["oiid"], "organization_id": org, "competition": i["name"] or common["name"],
-                "season": season_text(season), "date": date, "location": location,
+                "season": season_text(season), "date": date,
                 "venue": i.get("venue", ""), "address": i.get("address", ""), "city": i.get("city", ""),
                 "state": i.get("state", ""), "country": i.get("country", ""),
                 "host": i.get("host", "").strip() if host_varies else "",

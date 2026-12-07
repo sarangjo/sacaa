@@ -12,7 +12,7 @@
       {% if e.date %}<span>{{ e.date|nice_date }}</span>{% endif %}
       {% if e.hosted_by %}<span>Hosted by {{ e.hosted_by }}</span>{% endif %}
       {% if e.held_at_name or e.held_at %}<span>{{ e.held_at_name or e.held_at }}</span>{% endif %}
-      {% if e.location %}<span>{{ e.location }}</span>{% endif %}
+      {% if e.venue or e.address %}<span>{{ e.venue or "" }}{% if e.venue and e.address %}, {% endif %}{{ e.address or "" }}</span>{% endif %}
       {% if e.format %}<span>{{ e.format|capitalize }}</span>{% endif %}
       {% if e.theme %}<span>Theme: {{ e.theme }}</span>{% endif %}
     </div>
