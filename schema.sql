@@ -172,6 +172,10 @@ CREATE TABLE event (
     season_inferred    INTEGER NOT NULL DEFAULT 0,  -- 1 if season was guessed from a bare year
     date               TEXT,                   -- ISO date, when known
     location           TEXT,                   -- where it was held; blank for a virtual event
+    -- This season's school and host, when they aren't the competition's (a competition that
+    -- travels, or a one-off move). NULL = the competition's; the event_host view fills them in.
+    school_id          INTEGER REFERENCES school(id),
+    host               TEXT,
     format             TEXT CHECK (format IN ('in-person', 'virtual', 'hybrid')),  -- NULL = unknown
     status             TEXT NOT NULL DEFAULT 'held' CHECK (status IN ('held', 'cancelled')),
     theme              TEXT,
@@ -453,6 +457,24 @@ FROM event e
 JOIN competition c ON c.id = e.competition_id
 ORDER BY e.season DESC, c.name;
 
+-- Each event's school and host: its own where events.csv gives one, otherwise its
+-- competition's. school_from / host_from say which ('event' or 'competition').
+CREATE VIEW event_host AS
+SELECT
+    e.name               AS event,
+    c.name               AS competition,
+    e.season,
+    s.short_name         AS school,
+    s.name               AS school_name,
+    CASE WHEN e.school_id IS NOT NULL THEN 'event' WHEN c.school_id IS NOT NULL THEN 'competition' END  AS school_from,
+    coalesce(e.host, c.host)  AS host,
+    CASE WHEN e.host IS NOT NULL THEN 'event' WHEN c.host IS NOT NULL THEN 'competition' END  AS host_from,
+    e.id                 AS event_id
+FROM event e
+JOIN competition c ON c.id = e.competition_id
+LEFT JOIN school s ON s.id = coalesce(e.school_id, c.school_id)
+ORDER BY e.season DESC, c.name;
+
 -- One team's history: every event it competed at (placed or not) and every
 -- award, oldest first. Pick the team with the facet (or ?team=...) in Datasette.
 CREATE VIEW team_history AS
@@ -592,8 +614,9 @@ SELECT * FROM (
 ORDER BY season DESC, competition, team, link_order;
 
 -- One row per team and per competition that has a school with coordinates,
--- placed at its school. datasette-cluster-map draws any table with latitude
--- and longitude columns as a map.
+-- placed at its school. A competition with no school of its own (one that travels)
+-- is placed at the school of its latest event that has one. datasette-cluster-map
+-- draws any table with latitude and longitude columns as a map.
 CREATE VIEW map AS
 SELECT
     'team'               AS kind,
@@ -628,7 +651,9 @@ SELECT
     NULL,
     c.id
 FROM competition c
-JOIN school s ON s.id = c.school_id
+JOIN school s ON s.id = coalesce(c.school_id,
+    (SELECT e.school_id FROM event e WHERE e.competition_id = c.id AND e.school_id IS NOT NULL
+        AND e.status = 'held' ORDER BY e.season DESC LIMIT 1))
 WHERE s.latitude IS NOT NULL AND s.longitude IS NOT NULL
 ORDER BY kind DESC, name;
 

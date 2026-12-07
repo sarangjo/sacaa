@@ -361,7 +361,9 @@ SELECT c.id, c.name, c.type, c.host, c.logo, s.short_name AS school, s.name AS s
        (SELECT count(*) FROM event e WHERE e.competition_id = c.id
          AND EXISTS (SELECT 1 FROM performance p WHERE p.event_id = e.id)) AS events_with_results,
        (SELECT min(season) FROM event e WHERE e.competition_id = c.id) AS first_season,
-       (SELECT max(season) FROM event e WHERE e.competition_id = c.id) AS last_season
+       (SELECT max(season) FROM event e WHERE e.competition_id = c.id) AS last_season,
+       -- No school of its own, but its events have one: it's held somewhere new each year.
+       (c.school_id IS NULL AND EXISTS (SELECT 1 FROM event e WHERE e.competition_id = c.id AND e.school_id IS NOT NULL)) AS travels
 FROM competition c LEFT JOIN school s ON s.id = c.school_id
 """
 
@@ -405,13 +407,16 @@ async def competition(request, datasette):
     c = (await site.rows(
         "SELECT c.*, s.short_name AS school, s.name AS school_name, s.city, s.state,"
         " (SELECT group_concat(ci.name, ', ') FROM competition_circuit cc JOIN circuit ci ON ci.id = cc.circuit_id"
-        "   WHERE cc.competition_id = c.id) AS circuits"
+        "   WHERE cc.competition_id = c.id) AS circuits,"
+        " (c.school_id IS NULL AND EXISTS (SELECT 1 FROM event e WHERE e.competition_id = c.id AND e.school_id IS NOT NULL)) AS travels"
         " FROM competition c LEFT JOIN school s ON s.id = c.school_id WHERE c.id = ?", [comp_id]))[0]
     events = await site.rows(
         "SELECT e.*, (SELECT count(*) FROM performance p WHERE p.event_id = e.id) AS teams,"
         " (SELECT count(*) FROM award a JOIN performance p ON p.id = a.performance_id"
-        "   WHERE p.event_id = e.id) AS awards"
-        " FROM event e WHERE e.competition_id = ? ORDER BY e.season DESC", [comp_id])
+        "   WHERE p.event_id = e.id) AS awards,"
+        " s.short_name AS own_school, s.name AS own_school_name"     # only where it isn't the competition's
+        " FROM event e LEFT JOIN school s ON s.id = e.school_id WHERE e.competition_id = ? ORDER BY e.season DESC",
+        [comp_id])
     ids = [e["id"] for e in events]
     podiums = await _podiums(site, ids)
     designations = await _designations(site, ids)
@@ -443,8 +448,11 @@ async def event(request, datasette):
     site = await _site(datasette)
     comp_id = site.comp_by_slug.get(request.url_vars["slug"])
     rows = await site.rows(
-        "SELECT e.*, c.name AS competition, c.type, c.id AS comp_id, c.logo AS comp_logo FROM event e"
-        " JOIN competition c ON c.id = e.competition_id WHERE e.competition_id = ? AND e.season = ?",
+        "SELECT e.*, c.name AS competition, c.type, c.id AS comp_id, c.logo AS comp_logo,"
+        # The season's own school and host, else the competition's.
+        " eh.host AS hosted_by, eh.school AS held_at, eh.school_name AS held_at_name FROM event e"
+        " JOIN competition c ON c.id = e.competition_id JOIN event_host eh ON eh.event_id = e.id"
+        " WHERE e.competition_id = ? AND e.season = ?",
         [comp_id, request.url_vars["season"]]) if comp_id is not None else []
     if not rows:
         return await _not_found(site, "event")
@@ -542,8 +550,8 @@ async def map_page(request, datasette):
                        "logo": r["logo"]})
     static = site.datasette.urls.static_plugins
     unmapped = await site.rows(
-        "SELECT c.id, c.name FROM competition c LEFT JOIN school s ON s.id = c.school_id"
-        " WHERE s.latitude IS NULL OR s.longitude IS NULL ORDER BY c.name")
+        "SELECT c.id, c.name FROM competition c"
+        " WHERE c.id NOT IN (SELECT competition_id FROM map WHERE competition_id IS NOT NULL) ORDER BY c.name")
     return await _render(site, "map.html", {
         "kinds": {p["kind"] for p in points}, "unmapped": unmapped,
         # </script> can't end the block early: json.dumps escapes "/" as needed below.

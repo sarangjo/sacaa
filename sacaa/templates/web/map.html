@@ -23,7 +23,7 @@
 {% endblock %}
 {% block content %}
 <h1>Map</h1>
-<p class="muted">Teams and competitions at their schools. Click one to open its page; click a group to zoom in.
+<p class="muted">Teams and competitions at their schools (a competition held somewhere new each year, at its latest one). Click one to open its page; click a group to zoom in.
 {% if unmapped %}Not on the map, with no school of their own: {% for c in unmapped %}<a href="{{ comp_url(c.id) }}">{{ c.name }}</a>{{ ", " if not loop.last }}{% endfor %}.{% endif %}</p>
 <div class="legend">
   {% for kind, label in [("team", "Teams"), ("competition", "Competitions"), ("championship", "Championships")] if kind in kinds %}

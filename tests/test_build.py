@@ -155,11 +155,11 @@ def test_unknown_source_key_stops_the_build(data):
     ("awards.csv", "Jeena,2017-18,Outstanding Male Solo,", "Jeena,2017-18,Best Male Solo,", "unknown award category"),
     ("links.csv", "Jeena,2018-19,UH Dhun,alternate,", "Jeena,2018-19,,source,", "a source isn't a link"),
     ("events.csv", "Jeena,2018-19,", "Jeena,2017-18,", "listed twice"),
-    ("events.csv", "Jeena,2017-18,,,,held,", "Jeena,2017-18,,,,,held,", "events.csv line 2: more fields than the header"),
-    ("events.csv", "Jeena,2017-18,,,,held,", "Jeena,2017-18,,,,postponed,", "status must be one of"),
-    ("events.csv", "Jeena,2017-18,,,,held,", "Jeena,2017-18,,,Zoom,held,", "format must be one of"),
-    ("events.csv", "Jeena,2017-18,,,,held,", "Jeena,2017-18,11/19/2017,,,held,", "should be written YYYY-MM-DD"),
-    ("events.csv", "Jeena,2017-18,,,,held,", "Jeena,2017-18,2018-02-30,,,held,", "should be written YYYY-MM-DD"),
+    ("events.csv", "Jeena,2017-18,,,,,,held,", "Jeena,2017-18,,,,,,,held,", "events.csv line 2: more fields than the header"),
+    ("events.csv", "Jeena,2017-18,,,,,,held,", "Jeena,2017-18,,,,,,postponed,", "status must be one of"),
+    ("events.csv", "Jeena,2017-18,,,,,,held,", "Jeena,2017-18,,,,,Zoom,held,", "format must be one of"),
+    ("events.csv", "Jeena,2017-18,,,,,,held,", "Jeena,2017-18,11/19/2017,,,,,held,", "should be written YYYY-MM-DD"),
+    ("events.csv", "Jeena,2017-18,,,,,,held,", "Jeena,2017-18,2018-02-30,,,,,held,", "should be written YYYY-MM-DD"),
 ])
 def test_bad_results_rows_stop_the_build(data, file, find, replace, message):
     path = data / "results" / file
@@ -327,7 +327,10 @@ def test_ekta_snapshot(data):
     assert "org_hum" in (clean / "teams.csv").read_text()
     # An event keeps what the build uses; whether it's a championship is the competition's type.
     events_header = (clean / "events.csv").read_text().splitlines()[0].split(",")
-    assert not {"livestream", "host", "elevated", "published"} & set(events_header)
+    assert not {"livestream", "elevated", "published"} & set(events_header)
+    # Anahat's host is the same every season Ekta gives one, so it's the competition's, not each event's.
+    assert {r["host"] for r in csv.DictReader((clean / "events.csv").open())} == {""}
+    assert not any(k == "ekta_host_varies" for k, _ in issues)
     comps = {r["name"]: r for r in csv.DictReader((clean / "competitions.csv").open())}
     assert "elevated_seasons" not in next(iter(comps.values()))
     assert (comps["All-American Awaaz"]["type"], comps["Anahat"]["type"]) == ("championship", "competition")
@@ -427,8 +430,8 @@ def test_bad_ekta_fixes(data, fix, message):
 def test_event_dates(data):
     events = data / "results" / "events.csv"
     text = events.read_text()
-    text = text.replace("Jeena,2017-18,,,,held,", "Jeena,2017-18,2018-02-17,,,held,", 1)
-    text = text.replace("Jeena,2018-19,,,,held,", "Jeena,2018-19,2081-02-16,,,held,", 1)   # typo'd year
+    text = text.replace("Jeena,2017-18,,,,,,held,", "Jeena,2017-18,2018-02-17,,,,,held,", 1)
+    text = text.replace("Jeena,2018-19,,,,,,held,", "Jeena,2018-19,2081-02-16,,,,,held,", 1)   # typo'd year
     events.write_text(text)
     db = build(data)
     assert one(db, "SELECT date FROM event WHERE name = 'Jeena 2017-18'") == "2018-02-17"
@@ -447,11 +450,11 @@ def test_report_lists_held_events_with_no_date(data):
 
 def test_report_lists_events_with_no_results_once_they_have_happened(data, monkeypatch):
     add_rows(data / "results" / "events.csv",
-             "Jeena,2023-24,2024-02-03,,,held,,,,",      # dated, past
-             "Jeena,2024-25,,,,held,,,,",                # undated, an earlier season
-             "Jeena,2025-26,2026-12-03,,,held,,,,",      # yesterday
-             "Jeena,2026-27,2027-02-06,,,held,,,,",      # dated, still to come
-             "Gathe Raho,2026-27,,,,held,,,,")           # undated, this season
+             "Jeena,2023-24,2024-02-03,,,,,held,,,,",      # dated, past
+             "Jeena,2024-25,,,,,,held,,,,",                # undated, an earlier season
+             "Jeena,2025-26,2026-12-03,,,,,held,,,,",      # yesterday
+             "Jeena,2026-27,2027-02-06,,,,,held,,,,",      # dated, still to come
+             "Gathe Raho,2026-27,,,,,,held,,,,")           # undated, this season
 
     def no_results(today):
         monkeypatch.setattr(b, "today", lambda: today)
@@ -575,6 +578,83 @@ def test_competition_school_and_host(data):
                       " WHERE c.name = 'Anahat' AND t.name = 'UCB Dil Se'").fetchone() == ("Indus", 1)
 
 
+def set_event(data, event: str, **values):
+    """Set columns on one events.csv row, picked by "Competition season"."""
+    path = data / "results" / "events.csv"
+    with open(path, newline="") as f:
+        rows = list(csv.DictReader(f))
+    for row in rows:
+        if f"{row['competition']},{row['season']}" == event:
+            row.update(values)
+    with open(path, "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]), lineterminator="\n")
+        w.writeheader()
+        w.writerows(rows)
+
+
+def test_event_school_and_host(data):
+    """A season held somewhere else has its own school and host; the others take the competition's."""
+    comps = data / "competitions.csv"
+    comps.write_text(comps.read_text().replace("Anahat,Anahat,,,A Cappella,,,", "Anahat,Anahat,,,A Cappella,UC Berkeley,Indus,"))
+    set_event(data, "Anahat,2011-12", school="UCLA", host="UCLA Naya Zamaana")
+    set_event(data, "Anahat,2012-13", host="Indus")                      # the competition's already
+    db = build(data)
+    host = lambda event: db.execute("SELECT school, host, school_from, host_from FROM event_host WHERE event = ?",
+                                    (event,)).fetchone()
+    assert host("Anahat 2011-12") == ("UCLA", "UCLA Naya Zamaana", "event", "event")
+    assert host("Anahat 2013-14") == ("UC Berkeley", "Indus", "competition", "competition")
+    assert host("Jeena 2017-18") == (None, None, None, None)
+    assert db.execute("SELECT school_id, host FROM event WHERE name = 'Anahat 2013-14'").fetchone() == (None, None)
+    assert db.execute("SELECT data_ref, message FROM import_issue WHERE kind = 'event_same_as_competition'"
+                      ).fetchall() == [("data/results/events.csv id 14", ("Anahat 2012-13: the host given here is the "
+                                        "competition's own already; leave it blank in events.csv (it's only for a "
+                                        "season held somewhere else, or by someone else)."))]
+
+    # The report lists held events with no school either way, by competition.
+    section = (data.parent / "report.md").read_text().split("## Events with no school", 1)[1].split("\n## ", 1)[0]
+    listed = [line[2:] for line in section.splitlines() if line.startswith("- ")]
+    assert not any(line.startswith("Anahat:") for line in listed)
+    assert any(line.startswith("Jeena: 2017-18, 2018-19, ") for line in listed)
+
+    set_event(data, "Anahat,2011-12", school="Westwood U")
+    with pytest.raises(SystemExit, match=r"events.csv id 13: unknown school 'Westwood U'; add it to data/schools.csv"):
+        build(data)
+
+
+def test_a_traveling_competition_is_mapped_at_its_latest_school(data):
+    set_event(data, "Jeena,2017-18", school="UH")
+    set_event(data, "Jeena,2018-19", school="TAMU", host="TAMU Swaram")
+    build(data)
+    db = sqlite3.connect(data.parent / "t.db")
+    db.execute("UPDATE school SET latitude = 30.6, longitude = -96.3")     # the fixture's schools have no position
+    assert db.execute("SELECT school FROM map WHERE name = 'Jeena'").fetchone() == ("TAMU",)
+    # A competition with a school of its own stays there, whatever its events say.
+    db.execute("UPDATE competition SET school_id = (SELECT id FROM school WHERE short_name = 'UT') WHERE name = 'Jeena'")
+    assert db.execute("SELECT school FROM map WHERE name = 'Jeena'").fetchone() == ("UT",)
+
+
+def test_ekta_host_that_changes_goes_on_each_event(data):
+    ekta_data(data)
+    comps = data / "competitions.csv"
+    comps.write_text(comps.read_text().replace("ASA national championship,", "ASA national championship,org_aaa"))
+    edit_ekta(data, {"oi_aaa18": {"host": "Emory ASA"}, "oi_aaa17": {"host": ""}})     # 2027-28's is ASA
+    db = build(data)
+    clean = {r["oiid"]: r["host"] for r in csv.DictReader((data / "ekta" / "clean" / "events.csv").open())}
+    assert (clean["oi_aaa17"], clean["oi_aaa18"], clean["oi_aaa27"]) == ("", "Emory ASA", "ASA")
+    assert one(db, "SELECT host FROM competition WHERE name = 'All-American Awaaz'") is None
+    assert one(db, "SELECT host FROM event WHERE name = 'All-American Awaaz 2017-18'") == "Emory ASA"
+    assert one(db, "SELECT host FROM event WHERE name = 'All-American Awaaz 2016-17'") is None
+    assert db.execute("SELECT data_ref, severity, message FROM import_issue WHERE kind = 'ekta_host_varies'"
+                      ).fetchall() == [("ekta org org_aaa", "info", (
+                          "All-American Awaaz (organization org_aaa): Ekta's host changes from season to season "
+                          "(2017-18: Emory ASA; 2026-27: ASA), so each event takes its own season's host and the "
+                          "competition has none. Check that's right."))]
+    # events.csv still wins over Ekta.
+    set_event(data, "A3,2017-18", host="Georgia Tech ASA")
+    db = build(data)
+    assert one(db, "SELECT host FROM event WHERE name = 'All-American Awaaz 2017-18'") == "Georgia Tech ASA"
+
+
 @pytest.mark.parametrize("file, find, replace", [
     ("competitions.csv", "Anahat,Anahat,,,A Cappella,,,", "Anahat,Anahat,,,A Cappella,Berkeley,,"),
     ("teams.csv", "BU Suno,BU,", "BU Suno,Boston U,"),
@@ -590,9 +670,9 @@ def test_unknown_school_stops_the_build(data, file, find, replace):
 def test_event_format(data):
     events = data / "results" / "events.csv"
     text = events.read_text()
-    assert "A3,2020-21,,Virtual,,held," in text
-    text = text.replace("A3,2020-21,,Virtual,,held,", "A3,2020-21,,,virtual,held,")
-    text = text.replace("Jeena,2017-18,,,,held,", "Jeena,2017-18,,Houston,virtual,held,", 1)
+    assert "A3,2020-21,,Virtual,,,,held," in text
+    text = text.replace("A3,2020-21,,Virtual,,,,held,", "A3,2020-21,,,,,virtual,held,")
+    text = text.replace("Jeena,2017-18,,,,,,held,", "Jeena,2017-18,,Houston,,,virtual,held,", 1)
     events.write_text(text)
     db = build(data)
     assert db.execute("SELECT format, location FROM event WHERE name = 'All-American Awaaz 2020-21'").fetchone() == (

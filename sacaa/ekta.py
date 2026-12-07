@@ -351,6 +351,7 @@ def link_events(ctx: Ctx, snap: Snapshot):
             continue
         r = e.row
         date, location, fmt = r["date"] or None, r["location"] or None, r["format"] or None
+        host = r.get("host") or None      # only set when Ekta's host changes from season to season
         if fmt not in (None, "in-person", "virtual", "hybrid"):
             ctx.issue(f"ekta {e.oiid}", "warning", "ekta_bad_format",
                       f"{comp_names[comp_id]} {e.season}: unknown competition type {fmt!r}; left blank.")
@@ -371,13 +372,16 @@ def link_events(ctx: Ctx, snap: Snapshot):
                               f"{name}: data/results/events.csv says {what} {mine}, Ekta says {theirs}; "
                               "kept events.csv.")
             db.execute("UPDATE event SET ekta_oiid = ?, date = coalesce(date, ?),"
-                       " location = coalesce(location, ?), format = coalesce(format, ?), logo = ? WHERE id = ?",
-                       (e.oiid, date, location if fmt != "virtual" else None, fmt, r.get("logo") or None, event_id))
+                       " location = coalesce(location, ?), host = coalesce(host, ?), format = coalesce(format, ?),"
+                       " logo = ? WHERE id = ?",
+                       (e.oiid, date, location if fmt != "virtual" else None, host, fmt, r.get("logo") or None,
+                        event_id))
         else:
             event_id = db.execute(
-                "INSERT INTO event (name, competition_id, season, date, location, format, logo,"
-                " ekta_oiid, data_ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO event (name, competition_id, season, date, location, host, format, logo,"
+                " ekta_oiid, data_ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (f"{comp_names[comp_id]} {e.season}", comp_id, e.season, date,
-                 location if fmt != "virtual" else None, fmt, r.get("logo") or None, e.oiid, f"ekta {e.oiid}"),
+                 location if fmt != "virtual" else None, host, fmt, r.get("logo") or None, e.oiid,
+                 f"ekta {e.oiid}"),
             ).lastrowid
         ctx.event_by_oiid[e.oiid] = event_id

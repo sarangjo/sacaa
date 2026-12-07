@@ -11,7 +11,8 @@
     <h1>{{ c.name }} {% if champ %}<span class="chip champ" style="font-size: 0.45em; vertical-align: middle">Championship</span>{% endif %}</h1>
     <div class="facts">
       {% if c.host %}<span>Hosted by {{ c.host }}</span>{% endif %}
-      {% if c.school_name or c.school %}<span>{{ c.school_name or c.school }}</span>{% endif %}
+      {% if c.school_name or c.school %}<span>{{ c.school_name or c.school }}</span>
+      {% elif c.travels %}<span>Hosted by a different school each year</span>{% endif %}
       {% set where = place(c.city, c.state) %}
       {% if where %}<span>{{ where }}</span>{% endif %}
       {% if c.circuits %}<span>{{ c.circuits }}</span>{% endif %}
@@ -59,7 +60,9 @@
       {% for d in e.designations %}<div><span class="chip desig">{{ d }}</span></div>{% endfor %}</div></div></td>
     <td class="wide" style="white-space: nowrap">{{ e.date|nice_date }}</td>
     <td class="wide small">{% if e.status == "cancelled" %}<span class="chip cancelled">Cancelled</span>
-      {% else %}{{ e.location or "" }}{% if e.format and e.format != "in-person" %} <span class="chip">{{ e.format }}</span>{% endif %}{% endif %}</td>
+      {% else %}{{ e.location or "" }}{% if e.format and e.format != "in-person" %} <span class="chip">{{ e.format }}</span>{% endif %}
+      {#- A season held somewhere other than the competition's usual place. #}
+      {% if e.host or e.own_school %}<div class="muted">{{ "Hosted by " ~ e.host if e.host }}{{ " · " if e.host and e.own_school }}{{ e.own_school_name or e.own_school or "" }}</div>{% endif %}{% endif %}</td>
     <td class="num">{{ e.teams or "" }}</td>
     <td><div class="podium">{% for p in e.podium if p.placement <= (1 if champ else 3) %}
       <div class="who">{{ m.medal(p.placement, p.placement_label) }} <a href="{{ team_url(p.team_id) }}">{{ p.team }}</a></div>

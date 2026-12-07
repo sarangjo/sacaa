@@ -62,7 +62,7 @@ COMP_COLUMNS = ["organization_id", "name", "other_names", "circuits", "host", "a
                 *CONTACT,
                 "type", "first_season", "last_season", "seasons", "latest_oiid"]
 EVENT_COLUMNS = ["oiid", "organization_id", "competition", "season", "date", "location", "venue", "address",
-                 "city", "state", "country", "format", "logo"]
+                 "city", "state", "country", "host", "format", "logo"]
 
 
 def norm(s: str) -> str:
@@ -345,6 +345,16 @@ def clean(data: Path, write_files: bool = True) -> Clean | None:
         # the latest season that has it.
         recent = {col: next((i[col] for i in reversed(insts) if i.get(col)), "")
                   for col in ("host", "affiliation", "website", "logo", *CONTACT)}
+        # A host that changes from season to season (a competition that travels) goes on each
+        # event instead, and the competition has none. Seasons that leave it blank don't count.
+        hosts = {season_text(int(i["season"])): i["host"].strip() for i in insts if i.get("host", "").strip()}
+        host_varies = len({norm(h) for h in hosts.values()}) > 1
+        if host_varies:
+            recent["host"] = ""
+            out.issues.append(Issue(f"ekta org {org}", "info", "ekta_host_varies",
+                                    f"{common['name']} (organization {org}): Ekta's host changes from season to "
+                                    f"season ({'; '.join(f'{s}: {h}' for s, h in hosts.items())}), so each event "
+                                    "takes its own season's host and the competition has none. Check that's right."))
         out.competitions.append({
             **common, "circuits": ";".join(circuits), **recent,
             "type": "championship" if any(i["elevated"] == "1" for i in insts) else "competition"})
@@ -369,6 +379,7 @@ def clean(data: Path, write_files: bool = True) -> Clean | None:
                 "season": season_text(season), "date": date, "location": location,
                 "venue": i.get("venue", ""), "address": i.get("address", ""), "city": i.get("city", ""),
                 "state": i.get("state", ""), "country": i.get("country", ""),
+                "host": i.get("host", "").strip() if host_varies else "",
                 "format": FORMATS.get(i.get("competition_type", ""), i.get("competition_type", "")),
                 "logo": i.get("logo", "")})
 

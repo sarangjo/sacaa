@@ -694,6 +694,13 @@ def write_report(db: sqlite3.Connection, path: Path):
         " AND EXISTS (SELECT 1 FROM performance p WHERE p.event_id = e.id)"
         " AND NOT EXISTS (SELECT 1 FROM award a JOIN performance p ON p.id = a.performance_id"
         " WHERE p.event_id = e.id) ORDER BY name")] or ["- (none)"]
+    out += ["", "## Events with no school", "",
+            ("Held events with no school in data/results/events.csv or data/competitions.csv (nor from Ekta). "
+             "For a competition held somewhere new each year, give each season's school in events.csv."), ""]
+    out += [f"- {comp}: {seasons}" for comp, seasons in q(
+        "SELECT eh.competition, group_concat(eh.season, ', ') FROM"
+        " (SELECT * FROM event_host ORDER BY season) eh JOIN event e ON e.id = eh.event_id"
+        " WHERE eh.school IS NULL AND e.status = 'held' GROUP BY eh.competition ORDER BY eh.competition")] or ["- (none)"]
     out += ["", "## Full line-ups without a complete show order", "",
             ("Events that list every team that competed (not just the placings), where at least one team "
              "has no `show_order` in data/results/performances.csv."), ""]

@@ -16,7 +16,8 @@
   <tr{% if c.type == "championship" %} class="champ"{% endif %}>
     <td data-value="{{ c.name }}"><div class="who">{{ m.logo(c.name, c.logo, 36) }}<div><a href="{{ comp_url(c.id) }}">{{ c.name }}</a>
       {% if c.type == "championship" %} <span class="chip champ">Championship</span>{% endif %}
-      {% if c.host or c.school_name %}<div class="muted small">{{ c.host or c.school_name }}</div>{% endif %}</div></div></td>
+      {% if c.host or c.school_name %}<div class="muted small">{{ c.host or c.school_name }}</div>
+      {% elif c.travels %}<div class="muted small">A different school each year</div>{% endif %}</div></div></td>
     <td class="wide">{{ place(c.city, c.state) }}</td>
     <td class="wide">{{ c.circuits or "" }}</td>
     <td class="num">{{ c.events }}</td>

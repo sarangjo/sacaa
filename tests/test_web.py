@@ -1,6 +1,7 @@
 """sacaa/web.py: the archive's own pages."""
 
 import asyncio
+import csv
 import json
 import re
 import sqlite3
@@ -207,6 +208,32 @@ def test_a_full_running_order_replaces_also_competed(data):
     # It carries the unplaced teams' videos, since nothing else lists them now.
     assert "8DSN1F1kk88" in section and "-d1izU2rQSM" in section
     assert "The order is known" not in page
+
+
+def test_a_competition_held_somewhere_new_each_year(data):
+    """No school of its own, but its events have one: the site says it travels."""
+    path = data / "results" / "events.csv"
+    with open(path, newline="") as f:
+        rows = list(csv.DictReader(f))
+    for row in rows:
+        if row["competition"] == "Jeena":
+            row.update({"2017-18": {"school": "UH", "host": "UH Dhun"}, "2018-19": {"school": "TAMU"}}.get(row["season"], {}))
+    with open(path, "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]), lineterminator="\n")
+        w.writeheader()
+        w.writerows(rows)
+    b.build(data.parent / "t.db", data.parent / "report.md")
+    ds = Datasette([str(data.parent / "t.db")], plugins_dir=str(ROOT / "plugins"))
+
+    listing = text(pages_text(ds, "/competitions"))
+    assert "Jeena A different school each year" in listing
+    assert "Anahat A different school each year" not in listing      # no school anywhere: nothing to say
+    comp = text(pages_text(ds, "/competitions/jeena"))
+    assert "Hosted by a different school each year" in comp
+    assert "Hosted by UH Dhun · UH" in comp and " TAMU " in comp       # each season's, in its row
+    event = text(pages_text(ds, "/competitions/jeena/2017-18"))
+    assert "Hosted by UH Dhun" in event and " UH " in event
+    assert "Hosted by" not in text(pages_text(ds, "/competitions/anahat/2011-12"))
 
 
 def pages_text(ds, path):

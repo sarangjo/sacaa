@@ -44,6 +44,7 @@ from .build import (
     csv_season,
     happened_params,
     read_csv,
+    school_for,
     squash,
 )
 
@@ -147,10 +148,23 @@ def load_events(ctx: Ctx) -> dict:
                       f"{row['competition']} {season}: format is virtual but a location is given.")
         name = f"{comp} {season}"
         date = parse_date(ctx, row["date"], start_year, name, where)
+        # school and host: only for a season that isn't at the competition's usual place.
+        school_text, host = (row.get("school") or "").strip(), (row.get("host") or "").strip() or None
+        school_id = school_for(ctx, school_text, where)
+        comp_school_id, comp_host = ctx.db.execute(
+            "SELECT school_id, host FROM competition WHERE id = ?", (comp_id,)).fetchone()
+        same = [what for what, same in (("school", school_id and school_id == comp_school_id),
+                                        ("host", host and comp_host and host.casefold() == comp_host.casefold()))
+                if same]
+        if same:
+            ctx.issue(where, "info", "event_same_as_competition",
+                      f"{name}: the {' and '.join(same)} given here {'are' if len(same) > 1 else 'is'} the "
+                      "competition's own already; leave it blank in events.csv (it's only for a season "
+                      "held somewhere else, or by someone else).")
         event_id = ctx.db.execute(
-            "INSERT INTO event (name, competition_id, season, date,"
-            " location, format, status, video_url, notes, data_ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (name, comp_id, season, date, row["location"] or None,
+            "INSERT INTO event (name, competition_id, season, date, location, school_id, host,"
+            " format, status, video_url, notes, data_ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (name, comp_id, season, date, row["location"] or None, school_id, host,
              fmt, status, one_url(row["video_url"], "video_url", where, OTHER_EVENT_VIDEOS),
              row["notes"] or None, where),
         ).lastrowid
