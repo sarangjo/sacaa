@@ -537,14 +537,17 @@ def assign_designations(ctx: Ctx):
 
 
 COMPETITION_TYPES = ("competition", "championship")
+# A competition's profile: optional columns in data/competitions.csv, which Ekta fills in where they're blank.
+COMPETITION_DETAILS = ("website", "logo", "email", "facebook", "instagram", "twitter", "snapchat", "tiktok")
 
 
 def add_competition(ctx: Ctx, name: str, circuits: str, notes: str | None, where: str,
                     ekta_org_id: str = "", aliases: str = "", school: str = "", host: str = "",
-                    type: str = "") -> int:
+                    type: str = "", details: dict[str, str] | None = None) -> int:
     """circuits: one circuit name, or several separated by ';'. aliases: other names
     (e.g. a former name) that other files may use for this competition, ';'-separated.
-    type: 'competition' (blank) or 'championship' (a circuit's national championship)."""
+    type: 'competition' (blank) or 'championship' (a circuit's national championship).
+    details: any of COMPETITION_DETAILS (website, logo, contact details)."""
     type = type.strip().lower() or "competition"
     if type not in COMPETITION_TYPES:
         raise SystemExit(f"{where}: type must be 'competition' or 'championship' (blank = competition)")
@@ -558,9 +561,11 @@ def add_competition(ctx: Ctx, name: str, circuits: str, notes: str | None, where
     for n in all_names:
         if key(n) in ctx.competition_keys:
             raise SystemExit(f"{where}: {n!r} is already a name or alias of {ctx.competition_keys[key(n)]!r}")
+    details = {c: (details or {}).get(c, "").strip() or None for c in COMPETITION_DETAILS}
     comp_id = ctx.db.execute(
-        "INSERT INTO competition (name, type, school_id, host, notes) VALUES (?, ?, ?, ?, ?)",
-        (name, type, school_for(ctx, school, where), host or None, notes or None)).lastrowid
+        f"INSERT INTO competition (name, type, school_id, host, notes, {', '.join(details)})"
+        f" VALUES (?, ?, ?, ?, ?{', ?' * len(details)})",
+        (name, type, school_for(ctx, school, where), host or None, notes or None, *details.values())).lastrowid
     circuit_ids = tuple(dict.fromkeys(ctx.circuit_by_name[c] for c in names))
     for c in circuit_ids:
         ctx.db.execute("INSERT INTO competition_circuit VALUES (?, ?)", (comp_id, c))
@@ -857,7 +862,8 @@ def setup(db: sqlite3.Connection) -> Ctx:
     for n, row in enumerate(read_csv("competitions.csv"), start=2):
         add_competition(ctx, row["name"], row["circuit"], row["notes"], f"data/competitions.csv line {n}",
                         row.get("ekta_org_id", ""), row.get("aliases", ""),
-                        row.get("school", ""), row.get("host", ""), row.get("type", ""))
+                        row.get("school", ""), row.get("host", ""), row.get("type", ""),
+                        {c: row[c] for c in COMPETITION_DETAILS if c in row})
     return ctx
 
 

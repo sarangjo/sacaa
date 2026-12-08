@@ -337,6 +337,26 @@ def test_ekta_snapshot(data):
     assert (comps["All-American Awaaz"]["type"], comps["Anahat"]["type"]) == ("championship", "competition")
 
 
+def test_competition_details_ours_win_over_ektas(data):
+    """competitions.csv can give a competition's website and contact details. Ekta only fills in
+    the columns it leaves blank, and a competition Ekta doesn't have keeps its own."""
+    ekta_data(data)
+    path = data / "competitions.csv"
+    with open(path, newline="") as f:
+        rows = list(csv.DictReader(f))
+    ours = {"Anahat": {"website": "https://anahat.org", "facebook": "anahatcomp"},   # instagram, email: Ekta's
+            "Sahana": {"instagram": "sahana.comp", "email": "sahana@example.edu"}}  # not in Ekta
+    with open(path, "w", newline="") as f:
+        w = csv.DictWriter(f, [*rows[0], "website", "email", "facebook", "instagram"])
+        w.writeheader()
+        w.writerows({**r, **ours.get(r["name"], {})} for r in rows)
+    db = build(data)
+    q = "SELECT website, email, facebook, instagram, tiktok FROM competition WHERE name = ?"
+    assert db.execute(q, ("Anahat",)).fetchone() == (
+        "https://anahat.org", "anahat@example.edu", "anahatcomp", "@anahat", None)
+    assert db.execute(q, ("Sahana",)).fetchone() == (None, "sahana@example.edu", None, "sahana.comp", None)
+
+
 def test_ekta_labels_are_not_used(data):
     """Designations come only from data/event_designations.csv. An export from before labels
     were dropped still has them (a label_ids column and labels.csv); they're ignored, and the

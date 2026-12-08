@@ -36,7 +36,7 @@ from dataclasses import dataclass, field
 
 from . import build as B
 from . import ekta_clean
-from .build import Ctx, key
+from .build import COMPETITION_DETAILS, Ctx, key
 
 REF = "data/ekta/clean"
 
@@ -324,11 +324,12 @@ def _link_competition(ctx, name, comp_id, o: Org):
                          "data/competitions.csv or fix it in Ekta; if they're different competitions, set "
                          "ekta_org_id to the right organization (or none).")
     ctx.comp_by_org[o.org_id] = comp_id
+    # competitions.csv wins: Ekta only fills in what it leaves blank, one column at a time.
     ctx.db.execute("UPDATE competition SET ekta_org_id = ?, host = coalesce(host, ?),"
-                   " school_id = coalesce(school_id, ?), website = ?, logo = ?, email = ?, facebook = ?,"
-                   " instagram = ?, twitter = ?, snapchat = ?, tiktok = ? WHERE id = ?",
+                   " school_id = coalesce(school_id, ?), "
+                   + ", ".join(f"{c} = coalesce({c}, ?)" for c in COMPETITION_DETAILS) + " WHERE id = ?",
                    (o.org_id, o.row["host"] or None, _school(ctx, o.row["affiliation"]),
-                    *(o.row.get(c) or None for c in ("website", "logo", *ekta_clean.CONTACT)), comp_id))
+                    *(o.row.get(c) or None for c in COMPETITION_DETAILS), comp_id))
     _, circuit_ids = ctx.competition_by_name[name]
     for c in o.circuit_ids:
         if c not in circuit_ids:

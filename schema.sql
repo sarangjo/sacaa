@@ -160,8 +160,8 @@ CREATE TABLE competition (
     type         TEXT NOT NULL DEFAULT 'competition' CHECK (type IN ('competition', 'championship')),
     school_id    INTEGER REFERENCES school(id),   -- the university it's held at
     host         TEXT,                            -- the organization that puts it on
-    website      TEXT,                            -- from Ekta, with the contact details below
-    logo         TEXT,                            -- image URL, from Ekta's latest season that has one
+    website      TEXT,                            -- data/competitions.csv, else Ekta; so are the contact details below
+    logo         TEXT,                            -- image URL; else Ekta's latest season that has one
     email        TEXT,
     facebook     TEXT,
     instagram    TEXT,
