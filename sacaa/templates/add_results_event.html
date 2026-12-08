@@ -42,7 +42,8 @@
   <input type="hidden" name="event" value="{{ e.name }}">
   <input type="hidden" name="form" value="{{ undo.form }}">
   <input type="hidden" name="id" value="{{ undo.id }}">
-  <button type="submit">Undo: remove {{ undo.file }} id {{ undo.id }}{% if undo.links %} and its {{ undo.links }} link{{ "s" if undo.links > 1 }}{% endif %}</button>
+  {% if undo.new_team %}<input type="hidden" name="new_team" value="{{ undo.new_team }}">{% endif %}
+  <button type="submit">Undo: remove {{ undo.file }} id {{ undo.id }}{% if undo.links %} and its {{ undo.links }} link{{ "s" if undo.links > 1 }}{% endif %}{% if undo.new_team %}, and the new team {{ undo.new_team }}{% endif %}</button>
 </form>
 {% endif %}
 
@@ -83,7 +84,7 @@
       </select>
     </label>
     <label>URL <input type="text" name="link-{{ i }}-url" class="ar-url" value="{{ l.url or '' }}"></label>
-    <label>Notes <input type="text" name="link-{{ i }}-notes" class="ar-mid" value="{{ l.notes or '' }}" placeholder="e.g. Part 1"></label>
+    <label>Notes <input type="text" name="link-{{ i }}-notes" class="ar-mid" value="{{ l.notes or '' }}" placeholder="e.g. Back row"></label>
   </div>
 {%- endmacro %}
 {% macro link_rows(links, hint) -%}
@@ -125,7 +126,8 @@
   </div>
   {{ link_rows(links, "The Video URL above is the main video; add any alternate recordings of it here. For a video in parts, add every part here (Part 1, Part 2, ...) and leave the Video URL blank. They go in data/results/links.csv.") }}
   <input type="submit" value="Add team">
-  <p class="ar-meta">Adds a row to <code>{{ files.performances }}</code>. Leave the place blank for a team that competed but
+  <p class="ar-meta">Adds a row to <code>{{ files.performances }}</code>. A team that isn't known yet can be created on
+  the next page. Leave the place blank for a team that competed but
   didn't place; two teams with the same place is a tie. Show order is the team's slot in the running order (1 = first
   on stage); leave it blank if it isn't known.</p>
 </form>

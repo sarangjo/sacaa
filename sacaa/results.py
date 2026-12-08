@@ -40,6 +40,7 @@ from . import ids
 from .build import (
     HAPPENED,
     Ctx,
+    UnknownTeam,
     cite,
     csv_season,
     happened_params,
@@ -193,8 +194,7 @@ def team_for(ctx: Ctx, name: str, circuits, where: str) -> int:
     ctx.lookup_circuits = list(circuits)
     team_id = ctx.resolve_team(name)
     if team_id is None:
-        raise SystemExit(f"{where}: unknown team {name!r}; add it to data/teams.csv, "
-                         "or add this spelling to an existing team's aliases")
+        raise UnknownTeam(where, name)
     ctx.remember_alias(name, team_id)
     return team_id
 

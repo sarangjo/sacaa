@@ -66,6 +66,16 @@ def lines(text: str | None) -> list[str]:
 # ---------------------------------------------------------------- import context
 
 
+class UnknownTeam(SystemExit):
+    """A results row names a team that isn't in its competition's circuit(s). The editor
+    catches it to offer to create the team."""
+
+    def __init__(self, where: str, name: str):
+        super().__init__(f"{where}: unknown team {name!r}; add it to data/teams.csv, "
+                         "or add this spelling to an existing team's aliases")
+        self.where, self.name = where, name
+
+
 @dataclass
 class Ctx:
     db: sqlite3.Connection
@@ -220,6 +230,13 @@ def seed(ctx: Ctx):
             raise SystemExit(f"{where}: unknown circuit {row['circuit']!r} (see data/circuits.csv)")
         circuit_id = ctx.circuit_by_name[row["circuit"]]
         school_id = school_for(ctx, row["school"], where)
+        keys = []       # of the team's name and aliases
+        for name in [row["name"], *row["aliases"].split(";")]:
+            if name.strip():
+                if (circuit_id, key(name)) in ctx.team_by_key:
+                    raise SystemExit(f"{where}: {name.strip()!r} is already the name or an alias of another "
+                                     f"{row['circuit']} team")
+                keys.append(key(name))
         team_id = db.execute(
             "INSERT INTO team (name, circuit_id, school_id) VALUES (?, ?, ?)",
             (row["name"], circuit_id, school_id),
@@ -229,13 +246,8 @@ def seed(ctx: Ctx):
         ctx.team_ref[team_id] = f"data/teams.csv line {n}"
         if row.get("ekta_org_id"):
             ctx.ekta_override[("team", team_id)] = row["ekta_org_id"]
-        for name in [row["name"], *row["aliases"].split(";")]:
-            if name.strip():
-                k = (circuit_id, key(name))
-                if k in ctx.team_by_key and ctx.team_by_key[k] != team_id:
-                    raise SystemExit(f"{where}: {name.strip()!r} is already the name or an alias of another "
-                                     f"{row['circuit']} team")
-                ctx.team_by_key[k] = team_id
+        for k in keys:
+            ctx.team_by_key[(circuit_id, k)] = team_id
 
     for n, row in enumerate(read_csv("award_categories.csv"), start=2):
         if row["kind"] not in ("individual", "team"):

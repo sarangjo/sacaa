@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}New team: {{ event.name }}{% endblock %}
+{% block extra_head %}
+<style>
+  .ar-form { margin: 1em 0 1.5em; }
+  .ar-fields { display: flex; flex-wrap: wrap; gap: 0.6em 0.8em; align-items: flex-end; }
+  .ar-fields label { display: flex; flex-direction: column; font-size: 0.85em; color: #555; gap: 0.2em;
+                    width: auto; }   /* Datasette sets form label { width: 15% } */
+  .ar-fields input[type=text], .ar-fields select { font-size: 1rem; padding: 0.25em 0.4em; }
+  .ar-fields .ar-wide { width: 16em; }
+  .ar-fields .ar-mid { width: 11em; }
+  .ar-error { color: #b00020; margin: 0.5em 0; }
+  .ar-meta { color: #555; }
+  .ar-similar { margin: 1em 0; }
+  .ar-similar button { margin: 0 0.4em 0.4em 0; }
+  .ar-actions { margin-top: 1em; display: flex; gap: 0.8em; }
+</style>
+{% endblock %}
+{% block crumbs %}<p class="crumbs"><a href="{{ urls.instance() }}">home</a> / <a href="{{ base }}">add results</a> / <a href="{{ event_url }}">{{ event.name }}</a></p>{% endblock %}
+{% block content %}
+<h1>New team: {{ typed }}</h1>
+<p>No team in {{ circuits|join(" or ") }} is called <strong>{{ typed }}</strong>, so it can't be added to
+{{ event.name }} yet. Create the team here and its performance is added too, or pick an existing team if this is
+another spelling of one.</p>
+
+{# The performance being added, carried by both forms. #}
+{% macro carried() -%}
+  <input type="hidden" name="csrftoken" value="{{ csrftoken() }}">
+  {% for k, v in hidden %}<input type="hidden" name="{{ k }}" value="{{ v }}">
+  {% endfor %}
+{%- endmacro %}
+
+{% if suggestions %}
+<form class="ar-similar" action="{{ base }}/new-team" method="post">
+  {{ carried() }}
+  <p class="ar-meta">Similar teams already in {{ circuits|join(" or ") }}. Pick one to add the performance for it
+  instead (to keep this spelling, add it to that team's aliases in <code>{{ teams_file }}</code> afterwards):</p>
+  {% for s in suggestions %}<button type="submit" name="use_team" value="{{ s }}">{{ s }}</button>{% endfor %}
+</form>
+{% endif %}
+
+<form class="ar-form" action="{{ base }}/new-team" method="post">
+  {{ carried() }}
+  {% if error %}<p class="ar-error">{{ error }}</p>{% endif %}
+  <h2>The new team</h2>
+  <datalist id="ar-schools">{% for s in schools %}<option value="{{ s }}">{% endfor %}</datalist>
+  <div class="ar-fields">
+    <label>Name <input type="text" name="new_name" class="ar-wide" value="{{ team.name }}" required autofocus></label>
+    <label>Circuit
+      {% if circuits|length == 1 %}
+      <input type="text" name="new_circuit" class="ar-mid" value="{{ circuits[0] }}" readonly>
+      {% else %}
+      <select name="new_circuit" required>
+        <option value=""></option>
+        {% for c in circuits %}<option{% if team.circuit == c %} selected{% endif %}>{{ c }}</option>{% endfor %}
+      </select>
+      {% endif %}
+    </label>
+    <label>School (short name) <input type="text" name="new_school" class="ar-mid" value="{{ team.school }}" list="ar-schools"></label>
+    <label>Aliases (; between names) <input type="text" name="new_aliases" class="ar-wide" value="{{ team.aliases }}"></label>
+  </div>
+  <p class="ar-meta">Adds a row to <code>{{ teams_file }}</code> (in name order) and the performance to
+  <code>{{ file }}</code>. The name is the team's current name; give other spellings (older names, the name without
+  the school) as aliases. The school must be in <code>data/schools.csv</code>; add a new one there first, or leave it
+  blank for now. A team is in one circuit{% if circuits|length > 1 %}: pick the one it competes in{% endif %}.</p>
+
+  <div class="ar-actions">
+    <button type="submit" name="action" value="create">Create team and add it</button>
+    <button type="submit" name="action" value="back" formnovalidate>Back (add nothing)</button>
+  </div>
+</form>
+{% endblock %}

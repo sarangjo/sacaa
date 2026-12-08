@@ -27,14 +27,14 @@
 {% if s.competition_events or s.championship_events %}
 <div class="stats">
   {% if s.championship_events %}
-  <div class="stat champ"><b>{{ s.championship_events }}</b>championship{{ "s" if s.championship_events != 1 }}
+  <div class="stat champ"><b>{{ s.championship_events }}</b>championship{{ "s" if s.championship_events != 1 }} attended
     {% if s.championship_1st + s.championship_2nd + s.championship_3rd %}<div class="small">
       {% if s.championship_1st %}{{ m.medal(1) }} ×{{ s.championship_1st }} {% endif %}
       {% if s.championship_2nd %}{{ m.medal(2) }} ×{{ s.championship_2nd }} {% endif %}
       {% if s.championship_3rd %}{{ m.medal(3) }} ×{{ s.championship_3rd }}{% endif %}</div>{% endif %}
   </div>
   {% endif %}
-  <div class="stat"><b>{{ s.competition_events }}</b>competition{{ "s" if s.competition_events != 1 }}
+  <div class="stat"><b>{{ s.competition_events }}</b>competition{{ "s" if s.competition_events != 1 }} attended
     {% if s.competition_1st + s.competition_2nd + s.competition_3rd %}<div class="small">
       {% if s.competition_1st %}{{ m.medal(1) }} ×{{ s.competition_1st }} {% endif %}
       {% if s.competition_2nd %}{{ m.medal(2) }} ×{{ s.competition_2nd }} {% endif %}

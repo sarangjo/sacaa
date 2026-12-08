@@ -111,7 +111,7 @@ def find(path: Path, row_id: int) -> Record | None:
     return next((r for r in raw_records(path)[2] if r.id == row_id), None)
 
 
-def _write(path: Path, header_text: str, texts: list[str]) -> None:
+def write(path: Path, header_text: str, texts: list[str]) -> None:
     out = [header_text]
     for t in texts:
         if not out[-1].endswith("\n"):
@@ -131,7 +131,7 @@ def rewrite(path: Path, changes: dict[int, dict[str, str] | None]) -> None:
         elif (new := changes[rec.id]) is not None:
             row = {**rec.values, **new}
             texts.append(text([row.get(c, "").strip() for c in header]))
-    _write(path, header_text, texts)
+    write(path, header_text, texts)
 
 
 def next_id(records: list[Record]) -> int:
@@ -173,7 +173,7 @@ def fill(data: Path) -> list[str]:
         start = next_id(records)
         for i, rec in enumerate(blank, start):
             rec.text = text([str(i) if c == "id" else rec.values.get(c, "") for c in header])
-        _write(path, header_text, [r.text for r in records])
+        write(path, header_text, [r.text for r in records])
         last = start + len(blank) - 1
         done.append(f"data/{rel}: numbered {len(blank)} row{'s' if len(blank) > 1 else ''} "
                     f"(id {start}{f'–{last}' if last > start else ''})")

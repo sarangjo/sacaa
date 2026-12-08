@@ -22,6 +22,14 @@ Events and the event's own links are edited in the CSVs by hand.
 An award goes to a team's performance, so the award form only offers the teams
 already added to the event.
 
+A team the build doesn't know (in the event's circuits) leads to a page for creating
+it: confirming that page inserts the team into data/teams.csv (in name order) and adds
+the performance, with one rebuild. Undo then removes both, unless the team has other
+results by then.
+
+A file that's open in LibreOffice (it has a .~lock.<name># file beside it) is never
+written, since saving it there would undo the change.
+
 Anyone who can reach the server can write to data/, so don't load this plugin
 (plugins/sacaa_editor.py) on a public Datasette.
 """
@@ -29,6 +37,7 @@ Anyone who can reach the server can write to data/, so don't load this plugin
 from __future__ import annotations
 
 import asyncio
+import difflib
 import hashlib
 import re
 import sqlite3
@@ -67,11 +76,20 @@ class EditError(Exception):
     pass
 
 
+class NewTeam(EditError):
+    """The row names a team the build doesn't know: the editor offers to create it."""
+
+    def __init__(self, message: str, name: str, where: str):
+        super().__init__(message)
+        self.name, self.where = name, where
+
+
 @dataclass
 class Change:
     id: int                                     # the new row's id
     new_issues: list[tuple[str, str]] = field(default_factory=list)   # (severity, message)
     links: list[int] = field(default_factory=list)                  # ids of the links.csv rows added with it
+    team_line: int | None = None                                    # data/teams.csv line of a team created with it
 
 
 # ---------------------------------------------------------------- CSV changes
@@ -137,6 +155,18 @@ def remove_row(form: str, row_id: int, competition: str, season: str) -> dict[st
     return rec.values
 
 
+def _originals(rels) -> dict[Path, str]:
+    """The text of each file about to change, to put back if the build rejects the change.
+    A file that's open in LibreOffice is left alone: saving it there would undo the change."""
+    out = {}
+    for rel in rels:
+        path = b.DATA / rel
+        if (path.parent / f".~lock.{path.name}#").exists():
+            raise EditError(f"data/{rel} is open in LibreOffice; close it there and try again")
+        out[path] = path.read_text(encoding="utf-8")
+    return out
+
+
 def _issues(db_path: Path) -> set[tuple[str, str, str, str]]:
     if not db_path.exists():
         return set()
@@ -157,6 +187,8 @@ def _rebuild(originals: dict[Path, str], db_path: Path, reports: Path) -> list[t
         b.build(db_path, reports)
     except SystemExit as e:
         restore()
+        if isinstance(e, b.UnknownTeam):
+            raise NewTeam(str(e), e.name, e.where) from None
         raise EditError(str(e)) from None
     except BaseException:
         restore()
@@ -208,10 +240,21 @@ def _plain(message: str, refs: dict[str, str]) -> str:
 
 
 def add_row(form: str, competition: str, season: str, values: dict[str, str],
-            db_path: Path, reports: Path) -> Change:
+            db_path: Path, reports: Path, new_team: dict[str, str] | None = None) -> Change:
     """Append a row for this event (and, for a team, its links) and rebuild; nothing
-    changes if the build rejects it."""
+    changes if the build rejects it. With new_team (a performance only: its name, circuit,
+    school and aliases), the team is first added to data/teams.csv, and the row is for it.
+    If the build doesn't know the row's team, NewTeam is raised."""
     row = {c: clean_links(values.get(c, "")) for c in FORMS[form][1]}
+    if new_team is not None:
+        if form != "performances":
+            raise EditError("only a performance can create a team")
+        new_team = {f: " ".join((new_team.get(f) or "").split()) for f in TEAM_FIELDS}
+        if not new_team["name"]:
+            raise EditError("the new team needs a name")
+        if not new_team["circuit"]:
+            raise EditError("pick the new team's circuit")
+        row["team"] = new_team["name"]
     links = [x for x in link_entries(values) if x["url"] or x["notes"]] if form == "performances" else []
     if form == "performances" and not row["team"].strip():
         raise EditError("a performance needs a team")
@@ -222,37 +265,89 @@ def add_row(form: str, competition: str, season: str, values: dict[str, str],
     if form == "performances":
         _check_videos(row, links)
     with _lock:
-        rels = [FORMS[form][0]] + ([LINKS] if links else [])
-        originals = {b.DATA / rel: (b.DATA / rel).read_text(encoding="utf-8") for rel in rels}
+        rels = [FORMS[form][0]] + ([LINKS] if links else []) + ([TEAMS] if new_team else [])
+        originals = _originals(rels)
+        team_line = insert_team(new_team) if new_team else None
         row_id = append_row(form, {"competition": competition, "season": season, **row})
         link_ids = [_append(LINKS, {"competition": competition, "season": season, "team": row["team"],
                                     **{f: x[f] for f in LINK_FIELDS}}) for x in links]
         try:
-            return Change(row_id, _rebuild(originals, db_path, reports), link_ids)
+            return Change(row_id, _rebuild(originals, db_path, reports), link_ids, team_line)
         except EditError as e:
             refs = {f"data/{FORMS[form][0]} id {row_id}": "",
                     **{f"data/{LINKS} id {n}": f"link {k}" for k, n in enumerate(link_ids, 1)}}
-            raise EditError(_plain(str(e), refs)) from None
+            if team_line:
+                refs[f"data/{TEAMS} line {team_line}"] = ""     # the page is about the new team
+            message = _plain(str(e), refs)
+            if isinstance(e, NewTeam) and e.where == f"data/{FORMS[form][0]} id {row_id}":
+                raise NewTeam(message, e.name, e.where) from None
+            raise EditError(message) from None
 
 
-def undo_row(form: str, row_id: int, competition: str, season: str, db_path: Path, reports: Path) -> dict:
-    """Remove the row just added (and a team's links). Returns the removed row, with the
-    number of links removed under "links"."""
+TEAMS = "teams.csv"
+TEAM_FIELDS = ("name", "circuit", "school", "aliases")
+
+
+def insert_team(team: dict[str, str]) -> int:
+    """Insert a row into data/teams.csv before the first team whose name sorts after it
+    (ignoring case), so a file kept in name order stays that way; every other row keeps its
+    exact text. Returns the new row's line, as the build counts lines."""
+    path = b.DATA / TEAMS
+    header, header_text, records = ids.raw_records(path)
+    if unknown := set(team) - set(header):
+        raise EditError(f"data/{TEAMS} has no column {', '.join(sorted(unknown))}")
+    at = next((i for i, r in enumerate(records)
+               if r.values.get("name", "").casefold() > team["name"].casefold()), len(records))
+    texts = [r.text for r in records]
+    texts.insert(at, ids.text([team.get(c, "") for c in header]))
+    ids.write(path, header_text, texts)
+    return at + 2
+
+
+def remove_team(name: str, circuit: str) -> bool:
+    """Remove the data/teams.csv row with this name and circuit. Whether there was one."""
+    path = b.DATA / TEAMS
+    _, header_text, records = ids.raw_records(path)
+    keep = [r for r in records if (r.values.get("name", "").strip(), r.values.get("circuit", "").strip())
+            != (name, circuit)]
+    if len(keep) == len(records):
+        return False
+    ids.write(path, header_text, [r.text for r in keep])
+    return True
+
+
+def undo_row(form: str, row_id: int, competition: str, season: str, db_path: Path, reports: Path,
+             new_team: str | None = None) -> dict:
+    """Remove the row just added (and a team's links). new_team is the name of a team created
+    with it, which goes too if it has no other performances. Returns the removed row, with the
+    number of links removed under "links" and whether the team was removed under "team_removed"."""
     with _lock:
-        path = _path(form)
-        originals = {path: path.read_text(encoding="utf-8")}
-        links = []
+        links, team = [], None
         if form == "performances":
             attached = _attached(db_path, row_id)
             if attached[FORMS["awards"][0]]:
                 raise EditError("this team has awards now; delete them first, or edit the team instead")
             links = attached[LINKS]
+            if new_team:
+                team = _sole_team(db_path, row_id, new_team)
+        originals = _originals([FORMS[form][0]] + ([LINKS] if links else []) + ([TEAMS] if team else []))
         row = remove_row(form, row_id, competition, season)
         if links:
-            originals[b.DATA / LINKS] = (b.DATA / LINKS).read_text(encoding="utf-8")
             ids.rewrite(b.DATA / LINKS, {n: None for n in links})
+        removed = remove_team(*team) if team else False
         _rebuild(originals, db_path, reports)
-        return {**row, "links": len(links)}
+        return {**row, "links": len(links), "team_removed": removed}
+
+
+def _sole_team(db_path: Path, perf_id: int, name: str) -> tuple[str, str] | None:
+    """(name, circuit) of the performance's team, if it's called `name` and has no other
+    performance; None otherwise."""
+    with sqlite3.connect(f"file:{db_path}?mode=ro", uri=True) as db:
+        found = db.execute(
+            "SELECT t.name, c.name, (SELECT count(*) FROM performance o WHERE o.team_id = t.id AND o.id != p.id)"
+            " FROM performance p JOIN team t ON t.id = p.team_id JOIN circuit c ON c.id = t.circuit_id"
+            " WHERE p.id = ?", (perf_id,)).fetchone()
+    return (found[0], found[1]) if found and found[0] == name and found[2] == 0 else None
 
 
 def row_at(form: str, row_id: int) -> dict[str, str] | None:
@@ -365,8 +460,7 @@ def edit_row(form: str, row_id: int, version_seen: str, values: dict[str, str], 
         changes = {rel: ch for rel, ch in changes.items() if ch}
         if not changes and not added:
             return None
-        rels = set(changes) | ({LINKS} if added else set())
-        originals = {b.DATA / rel: (b.DATA / rel).read_text(encoding="utf-8") for rel in rels}
+        originals = _originals(set(changes) | ({LINKS} if added else set()))
         for rel, ch in changes.items():
             ids.rewrite(b.DATA / rel, ch)
         new_ids = [_append(LINKS, {"competition": competition, "season": season, "team": new["team"],
@@ -401,12 +495,10 @@ def delete_row(form: str, row_id: int, version_seen: str, competition: str, seas
                 raise EditError(f"{rec.values.get('team')} has {n} award{'s' if n > 1 else ''} at this event; "
                                 "delete those first")
             links = attached[LINKS]
-        path = _path(form)
-        originals = {path: path.read_text(encoding="utf-8")}
+        originals = _originals([FORMS[form][0]] + ([LINKS] if links else []))
         if links:
-            originals[b.DATA / LINKS] = (b.DATA / LINKS).read_text(encoding="utf-8")
             ids.rewrite(b.DATA / LINKS, {n: None for n in links})
-        ids.rewrite(path, {row_id: None})
+        ids.rewrite(_path(form), {row_id: None})
         _rebuild(originals, db_path, reports)
         return {**rec.values, "links": len(links)}
 
@@ -501,6 +593,9 @@ async def _event_page(datasette, request, error: tuple[str, str] | None = None,
             if added == "performances":
                 links = len((await asyncio.to_thread(_attached, Path(db.path), row_id))[LINKS])
             undo = {"form": added, "id": row_id, "file": f"data/{FORMS[added][0]}", "links": links}
+            # A team created with the row goes with it (if it has no other results by then).
+            if added == "performances" and (team := request.args.get("new_team")) and last.get("team") == team:
+                undo["new_team"] = team
     focus = added if added in FORMS else "performances"
     links = [{}]
     if error:
@@ -543,6 +638,41 @@ async def _teams(db, event_id: int) -> list[str]:
         " ORDER BY 1", {"event": event_id})).rows]
 
 
+async def _circuits(db, event_id: int) -> list[str]:
+    """The names of the event's competition's circuits."""
+    return [r[0] for r in (await db.execute(
+        "SELECT ci.name FROM circuit ci JOIN competition_circuit cc ON cc.circuit_id = ci.id"
+        " JOIN event e ON e.competition_id = cc.competition_id WHERE e.id = ? ORDER BY ci.id", [event_id])).rows]
+
+
+async def _similar_teams(db, event_id: int, typed: str, n: int = 5) -> list[str]:
+    """Teams in the event's circuits with a name or alias like `typed`, in case it's a typo
+    or another spelling: close matches, then names that contain it or are contained in it."""
+    circuits = await _circuits(db, event_id)
+    spellings: dict[str, str] = {}      # key of a name or alias -> the team's name
+    for spelling, name in (await db.execute(
+            "SELECT t.name, t.name FROM team t JOIN circuit ci ON ci.id = t.circuit_id WHERE ci.name IN"
+            f" ({', '.join('?' * len(circuits))})"
+            " UNION ALL SELECT ta.alias, t.name FROM team_alias ta JOIN team t ON t.id = ta.team_id"
+            f" JOIN circuit ci ON ci.id = t.circuit_id WHERE ci.name IN ({', '.join('?' * len(circuits))})",
+            circuits * 2)).rows:
+        spellings.setdefault(b.key(spelling), name)
+    for row in b.read_csv(TEAMS):       # aliases no result has used yet aren't in the database
+        if row["circuit"] in circuits:
+            for spelling in [row["name"], *row["aliases"].split(";")]:
+                if spelling.strip():
+                    spellings.setdefault(b.key(spelling), row["name"])
+    k = b.key(typed)
+    hits = difflib.get_close_matches(k, spellings, n=n, cutoff=0.6)
+    if len(k) >= 3:
+        hits += [x for x in spellings if k in x or (len(x) >= 4 and x in k)]
+    out: list[str] = []
+    for h in hits:
+        if spellings[h] not in out:
+            out.append(spellings[h])
+    return out[:n]
+
+
 async def _categories(db) -> list[dict]:
     """The award categories, in file order, each with its kind ('individual' or 'team')."""
     return [{"name": r[0], "kind": r[1]}
@@ -579,16 +709,86 @@ async def add(datasette, request):
         change = await _change(datasette, request, lambda db_path, reports: add_row(
             form, event["competition"], event["season"], posted, db_path, reports))
     except EditError as e:
+        if isinstance(e, NewTeam) and form == "performances":
+            return await _new_team_page(datasette, request, event, posted)
         return await _event_page(datasette, request, error=(form, str(e)), posted=posted)
+    return _added(datasette, request, event, form, change)
+
+
+def _added(datasette, request, event, form: str, change: Change, team: str | None = None):
+    """Report a row just added (and a team created with it) and go back to the event."""
     msg = f"Added data/{FORMS[form][0]} id {change.id}"
     if change.links:
         msg += f", and {_plural(len(change.links), 'link')} (data/{LINKS} " + \
             (f"id {change.links[0]})" if len(change.links) == 1 else f"ids {change.links[0]}–{change.links[-1]})")
+    if change.team_line:
+        msg = f"Created the team {team} (data/{TEAMS} line {change.team_line}). {msg}"
     datasette.add_message(request, msg + ".", datasette.INFO)
     for severity, message in change.new_issues:
         datasette.add_message(request, f"{severity}: {message}",
                               datasette.WARNING if severity != "info" else datasette.INFO)
-    return Response.redirect(_event_url(datasette, event["name"], added=form, id=change.id))
+    extra = {"new_team": team} if change.team_line else {}
+    return Response.redirect(_event_url(datasette, event["name"], added=form, id=change.id, **extra))
+
+
+# The new-team page's own fields; everything else on it is the performance being added.
+NEW_TEAM_KEYS = ("action", "use_team", *(f"new_{f}" for f in TEAM_FIELDS))
+
+
+async def _new_team_page(datasette, request, event, posted: dict[str, str], error: str | None = None):
+    """Shown when a performance names a team the build doesn't know: create the team, use a
+    similar existing team instead, or go back. The performance comes along as hidden fields."""
+    db = _db(datasette)
+    typed = (posted.get("team") or "").strip()
+    circuits = await _circuits(db, event["id"])
+    if "new_name" in posted:
+        team = {f: posted.get(f"new_{f}", "") for f in TEAM_FIELDS}
+    else:
+        team = {"name": typed, "circuit": circuits[0] if len(circuits) == 1 else "", "school": "", "aliases": ""}
+    schools = [r[0] for r in (await db.execute(
+        "SELECT short_name FROM school UNION SELECT alias FROM school_alias ORDER BY 1")).rows]
+    return await _render(datasette, request, "add_results_team.html", {
+        "event": dict(event), "event_url": _event_url(datasette, event["name"]),
+        "typed": typed, "team": team, "circuits": circuits, "schools": schools,
+        "suggestions": await _similar_teams(db, event["id"], typed),
+        "hidden": [(k, v) for k, v in posted.items() if k != "csrftoken" and k not in NEW_TEAM_KEYS],
+        "error": error, "teams_file": f"data/{TEAMS}", "file": f"data/{FORMS['performances'][0]}",
+    }, 400 if error else 200)
+
+
+async def new_team(datasette, request):
+    """POST from the new-team page: create the team and add its performance, add the
+    performance for an existing team instead (use_team), or go back (action=back)."""
+    if request.method != "POST":
+        return Response.redirect(datasette.urls.path(BASE))
+    posted = await request.post_vars()
+    db = _db(datasette)
+    event = await _event(db, posted.get("event", ""))
+    if event is None:
+        return Response.text("Unknown event", status=400)
+    perf = {k: v for k, v in posted.items() if k not in NEW_TEAM_KEYS}
+    if posted.get("action") == "back":
+        note = (f"Nothing added: {perf.get('team', '')!r} isn't a team yet. Fix the spelling, "
+                "or add it again to create the team.")
+        return await _event_page(datasette, request, posted=perf, error=("performances", note))
+    if use := posted.get("use_team"):
+        perf["team"] = use
+        try:
+            change = await _change(datasette, request, lambda db_path, reports: add_row(
+                "performances", event["competition"], event["season"], perf, db_path, reports))
+        except EditError as e:
+            return await _event_page(datasette, request, error=("performances", str(e)), posted=perf)
+        return _added(datasette, request, event, "performances", change)
+    team = {f: " ".join(posted.get(f"new_{f}", "").split()) for f in TEAM_FIELDS}
+    circuits = await _circuits(db, event["id"])
+    try:
+        if team["circuit"] not in circuits:
+            raise EditError(f"the team's circuit must be {' or '.join(circuits)}, the competition's")
+        change = await _change(datasette, request, lambda db_path, reports: add_row(
+            "performances", event["competition"], event["season"], perf, db_path, reports, new_team=team))
+    except EditError as e:
+        return await _new_team_page(datasette, request, event, posted, error=str(e))
+    return _added(datasette, request, event, "performances", change, team["name"])
 
 
 async def undo(datasette, request):
@@ -601,9 +801,10 @@ async def undo(datasette, request):
         return Response.text("Unknown form, id or event", status=400)
     try:
         row = await _change(datasette, request, lambda db_path, reports: undo_row(
-            form, row_id, event["competition"], event["season"], db_path, reports))
+            form, row_id, event["competition"], event["season"], db_path, reports, posted.get("new_team")))
         links = f", and its {_plural(row['links'], 'link')} from data/{LINKS}" if row["links"] else ""
-        datasette.add_message(request, f"Removed data/{FORMS[form][0]} id {row_id}{links}.", datasette.INFO)
+        team = f", and the team {posted['new_team']} from data/{TEAMS}" if row["team_removed"] else ""
+        datasette.add_message(request, f"Removed data/{FORMS[form][0]} id {row_id}{links}{team}.", datasette.INFO)
     except EditError as e:
         datasette.add_message(request, f"Couldn't undo: {e}", datasette.ERROR)
     return Response.redirect(_event_url(datasette, event["name"]))
@@ -709,6 +910,7 @@ def register_routes():
         (rf"^{BASE}/event$", event_page),
         (rf"^{BASE}/add$", add),
         (rf"^{BASE}/undo$", undo),
+        (rf"^{BASE}/new-team$", new_team),
         (rf"^{BASE}/edit$", edit),
     ]
 

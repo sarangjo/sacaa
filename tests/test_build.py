@@ -726,6 +726,8 @@ def test_team_circuits(data):
     ("BU Suno,Acapella,BU,", r"line 2: unknown circuit 'Acapella' \(see data/circuits.csv\)"),
     ("BU Suno,A Cappella,BU,,\nSuno,A Cappella,BU,BU Suno",
      "line 3: 'BU Suno' is already the name or an alias of another A Cappella team"),
+    ("BU Suno,A Cappella,BU,,\nBU Suno,A Cappella,,",      # the very same name: no crash in the database
+     "line 3: 'BU Suno' is already the name or an alias of another A Cappella team"),
 ])
 def test_bad_team_rows(data, replace, error):
     teams = data / "teams.csv"

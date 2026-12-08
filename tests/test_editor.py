@@ -97,6 +97,141 @@ def test_add_and_undo(data):
     assert ("4th", "UH Dhun") not in performances(db_path)
 
 
+NEW_TEAM = {"name": "UTD Nritya", "circuit": "A Cappella", "school": "UTD", "aliases": "Nritya"}
+
+
+def test_create_a_team_with_its_performance(data):
+    """A performance can create its team: one row in teams.csv, in name order, and the performance.
+    Undo takes both out again."""
+    db_path, report = data.parent / "t.db", data.parent
+    teams, perfs = data / "teams.csv", data / "results" / "performances.csv"
+    original_teams, original_perfs = teams.read_bytes(), perfs.read_bytes()
+    row_id = next_id(perfs)
+
+    change = editor.add_row("performances", "Jeena", "2017-18", {"placement": "", "team": "Nritya!"},
+                            db_path, report, new_team={**NEW_TEAM, "name": "  UTD   Nritya "})
+    assert change.id == row_id
+    lines = teams.read_text().splitlines()
+    assert lines[change.team_line - 1] == "UTD Nritya,A Cappella,UTD,Nritya,"
+    assert lines[change.team_line - 2].startswith("UTD Dhunki,") and lines[change.team_line].startswith("UW Awaaz,")
+    assert perfs.read_text().endswith(f"\n{row_id},Jeena,2017-18,,,UTD Nritya,,,,\n")    # the team's name
+    assert ("competed", "UTD Nritya") in performances(db_path)
+    with sqlite3.connect(db_path) as db:
+        assert db.execute("SELECT s.short_name FROM team t JOIN school s ON s.id = t.school_id"
+                          " WHERE t.name = 'UTD Nritya'").fetchone() == ("UTD",)
+
+    removed = editor.undo_row("performances", row_id, "Jeena", "2017-18", db_path, report, new_team="UTD Nritya")
+    assert removed["team_removed"]
+    assert teams.read_bytes() == original_teams and perfs.read_bytes() == original_perfs
+
+
+def test_undo_keeps_a_new_team_with_other_results(data):
+    db_path, report = data.parent / "t.db", data.parent
+    teams = data / "teams.csv"
+    first = editor.add_row("performances", "Jeena", "2017-18", {"team": NEW_TEAM["name"]}, db_path, report,
+                           new_team=NEW_TEAM)
+    editor.add_row("performances", "Jeena", "2018-19", {"team": "Nritya"}, db_path, report)
+    removed = editor.undo_row("performances", first.id, "Jeena", "2017-18", db_path, report, new_team="UTD Nritya")
+    assert not removed["team_removed"] and "UTD Nritya,A Cappella" in teams.read_text()
+
+
+@pytest.mark.parametrize("team, message", [
+    ({"school": "Nowhere U"}, "^unknown school 'Nowhere U'; add it to data/schools.csv$"),
+    ({"name": "UT Hum"}, "^'UT Hum' is already the name or an alias of another A Cappella team$"),
+    ({"aliases": "Dhun A Cappella"}, "^'Dhun A Cappella' is already the name or an alias"),
+    ({"circuit": "Classical"}, "^unknown team 'UTD Nritya'"),          # not a circuit Jeena is in
+    ({"name": " "}, "needs a name"),
+    ({"circuit": ""}, "pick the new team's circuit"),
+])
+def test_rejected_new_team_changes_nothing(data, team, message):
+    db_path, report = data.parent / "t.db", data.parent
+    teams, perfs = data / "teams.csv", data / "results" / "performances.csv"
+    original_teams, original_perfs = teams.read_bytes(), perfs.read_bytes()
+    with pytest.raises(editor.EditError, match=message):
+        editor.add_row("performances", "Jeena", "2017-18", {"team": "x"}, db_path, report,
+                       new_team={**NEW_TEAM, **team})
+    assert teams.read_bytes() == original_teams and perfs.read_bytes() == original_perfs
+
+
+def test_files_open_in_libreoffice_are_left_alone(data):
+    db_path, report = data.parent / "t.db", data.parent
+    perfs = data / "results" / "performances.csv"
+    original = perfs.read_bytes()
+    (data / ".~lock.teams.csv#").write_text("someone")
+    with pytest.raises(editor.EditError, match="^data/teams.csv is open in LibreOffice"):
+        editor.add_row("performances", "Jeena", "2017-18", {"team": "x"}, db_path, report, new_team=NEW_TEAM)
+    (data / "results" / ".~lock.performances.csv#").write_text("someone")
+    with pytest.raises(editor.EditError, match="^data/results/performances.csv is open in LibreOffice"):
+        editor.add_row("performances", "Jeena", "2017-18", {"team": "UH Dhun"}, db_path, report)
+    assert perfs.read_bytes() == original
+
+
+def test_new_team_page(data):
+    db_path = data.parent / "t.db"
+    ds = Datasette([str(db_path)], plugins_dir=str(ROOT / "plugins"))
+    teams = data / "teams.csv"
+    original_teams = teams.read_bytes()
+
+    async def run():
+        page = await ds.client.get("/-/add-results/event?name=Jeena+2017-18")
+        token = page.cookies["ds_csrftoken"]
+        cookies = {"ds_csrftoken": token}
+        form = {"csrftoken": token, "event": "Jeena 2017-18", "form": "performances", "placement": "",
+                "team": "UH Dhn", "notes": "from the program", "source": "asa-xlsx X1",
+                "link-1-kind": "video", "link-1-url": "", "link-1-notes": ""}
+        post = lambda url, **extra: ds.client.post(url, cookies=cookies, data={**form, **extra})
+
+        # An unknown team leads to the new-team page, which carries the performance along.
+        new = await post("/-/add-results/add")
+        assert new.status_code == 200 and "<h1>New team: UH Dhn</h1>" in new.text
+        assert 'name="new_name" class="ar-wide" value="UH Dhn"' in new.text
+        assert 'name="new_circuit" class="ar-mid" value="A Cappella" readonly' in new.text
+        assert '<input type="hidden" name="notes" value="from the program">' in new.text
+        assert '<button type="submit" name="use_team" value="UH Dhun">UH Dhun</button>' in new.text
+        assert 'name="csrftoken"' in new.text and new.text.count('name="form" value="performances"') == 2
+
+        # Going back adds nothing and keeps what was typed.
+        back = await post("/-/add-results/new-team", action="back")
+        assert back.status_code == 400 and "Nothing added" in back.text and 'value="from the program"' in back.text
+
+        # A similar team instead.
+        used = await post("/-/add-results/new-team", use_team="UH Dhun")
+        assert used.status_code == 302 and "new_team" not in used.headers["location"]
+        assert ("competed", "UH Dhun") in performances(db_path)
+        await ds.client.post("/-/add-results/undo", cookies=cookies, data={
+            "csrftoken": token, "event": "Jeena 2017-18", "form": "performances",
+            "id": re.search(r"id=(\d+)", used.headers["location"]).group(1)})
+
+        # A rejected team shows the page again with what was typed.
+        bad = await post("/-/add-results/new-team", action="create", new_name="UTD Nritya", new_circuit="A Cappella",
+                         new_school="Nowhere U", new_aliases="Nritya")
+        assert bad.status_code == 400 and "unknown school &#39;Nowhere U&#39;" in bad.text
+        assert 'name="new_school" class="ar-mid" value="Nowhere U"' in bad.text
+        wrong = await post("/-/add-results/new-team", action="create", new_name="UTD Nritya", new_circuit="Classical")
+        assert wrong.status_code == 400 and "circuit must be A Cappella" in wrong.text
+        assert teams.read_bytes() == original_teams
+
+        # Creating it adds the team and the performance; undo removes both.
+        made = await post("/-/add-results/new-team", action="create", new_name="UTD Nritya",
+                          new_circuit="A Cappella", new_school="UTD", new_aliases="Nritya")
+        assert made.status_code == 302 and "new_team=UTD+Nritya" in made.headers["location"]
+        after = await ds.client.get(made.headers["location"], cookies={**cookies, **made.cookies})
+        assert "Created the team UTD Nritya (data/teams.csv line" in after.text
+        assert ", and the new team UTD Nritya</button>" in after.text
+        assert ("competed", "UTD Nritya") in performances(db_path)
+        perf = ids.find(data / "results" / "performances.csv",
+                        int(re.search(r"id=(\d+)", made.headers["location"]).group(1)))
+        assert (perf.values["notes"], perf.values["source"]) == ("from the program", "asa-xlsx X1")
+        undone = await ds.client.post("/-/add-results/undo", cookies=cookies, data={
+            "csrftoken": token, "event": "Jeena 2017-18", "form": "performances", "id": str(perf.id),
+            "new_team": "UTD Nritya"})
+        assert undone.status_code == 302
+        assert teams.read_bytes() == original_teams
+        assert ("competed", "UTD Nritya") not in performances(db_path)
+
+    asyncio.run(run())
+
+
 @pytest.mark.parametrize("url, cleaned", [
     ("https://youtu.be/abc123?si=XyZ_09-a", "https://youtu.be/abc123"),
     ("https://youtu.be/abc123?si=XyZ&t=95", "https://youtu.be/abc123?t=95"),
@@ -141,8 +276,9 @@ def test_rejected_row_changes_nothing(data):
     csv_path = data / "results" / "performances.csv"
     original, before = csv_path.read_bytes(), performances(db_path)
 
-    with pytest.raises(editor.EditError, match="^unknown team 'Nobody'"):
+    with pytest.raises(editor.NewTeam, match="^unknown team 'Nobody'") as unknown:
         editor.add_row("performances", "Jeena", "2017-18", {"placement": "4", "team": "Nobody"}, db_path, report)
+    assert unknown.value.name == "Nobody"
     with pytest.raises(editor.EditError, match="already listed"):
         editor.add_row("performances", "Jeena", "2017-18", {"placement": "4", "team": "TAMU Swaram"},
                        db_path, report)
@@ -442,9 +578,9 @@ def test_pages(data):
 
         form = {"csrftoken": token, "event": "Jeena 2017-18", "form": "performances",
                 "placement": "4", "team": "Nobody"}
-        bad = await ds.client.post("/-/add-results/add", data=form, cookies=cookies)
-        assert bad.status_code == 400
-        assert "unknown team" in bad.text and 'value="Nobody"' in bad.text
+        new_team = await ds.client.post("/-/add-results/add", data=form, cookies=cookies)
+        assert new_team.status_code == 200
+        assert "New team: Nobody" in new_team.text and 'value="Nobody"' in new_team.text
 
         ok = await ds.client.post("/-/add-results/add", cookies=cookies,
                                   data={**form, "team": "UH Dhun", "source": "asa-xlsx X1"})
