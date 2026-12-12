@@ -230,7 +230,7 @@ CREATE TABLE performance (
     placement        INTEGER,                -- 1, 2, 3 ... NULL = competed, didn't place (or not known)
     placement_label  TEXT,                   -- as displayed: "1st", "3rd (tie)", "Finalist"
     show_order       INTEGER,                -- its slot in the running order: 1 = first on stage. NULL = not known
-    set_theme        TEXT,
+    title            TEXT,                   -- the set's name or theme, if it had one: "Kahaani"
     video_url        TEXT,
     notes            TEXT,
     data_ref         TEXT,
@@ -409,6 +409,7 @@ SELECT * FROM (
         coalesce(p.placement_label, 'competed')  AS result,
         p.show_order,
         t.name               AS team,
+        p.title,
         NULL                 AS people,
         NULL                 AS song,
         p.video_url,
@@ -435,6 +436,7 @@ SELECT * FROM (
         ac.name,
         NULL,
         t.name,
+        NULL,
         CASE WHEN a.whole_team THEN '(whole team)' ELSE
         (SELECT group_concat(pe.name, ', ')
            FROM award_person ap JOIN person pe ON pe.id = ap.person_id
@@ -538,6 +540,7 @@ SELECT * FROM (
         CASE WHEN p.placement IS NULL THEN 'competed' ELSE 'placement' END  AS section,
         coalesce(p.placement_label, 'competed')  AS result,
         p.show_order,
+        p.title,
         NULL                 AS people,
         NULL                 AS song,
         p.video_url,
@@ -567,6 +570,7 @@ SELECT * FROM (
         c.type,
         'award',
         ac.name,
+        NULL,
         NULL,
         CASE WHEN a.whole_team THEN '(whole team)' ELSE
         (SELECT group_concat(pe.name, ', ')

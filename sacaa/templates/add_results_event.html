@@ -56,7 +56,7 @@
   <tr>
     <td>{{ r.result }}</td>
     <td>{{ r.show_order or "" }}</td>
-    <td>{{ r.team or "" }}</td>
+    <td>{{ r.team or "" }}{% if r.title %} <span class="ar-meta">({{ r.title }})</span>{% endif %}</td>
     <td>{{ r.people or "" }}</td>
     <td>{{ r.song or "" }}</td>
     <td>{% for v in r.videos %}{% if not loop.first %}, {% endif %}<a href="{{ v.url }}"{% if v.notes %} title="{{ v.notes }}"{% endif %}>{{ v.label }}</a>{% endfor %}</td>
@@ -118,6 +118,7 @@
     {{ field("performances", "placement", "Place", "ar-num") }}
     {{ field("performances", "show_order", "Show order", "ar-num") }}
     {{ field("performances", "team", "Team", "ar-wide", list="ar-teams", required=True) }}
+    {{ field("performances", "title", "Title or theme") }}
     {{ field("performances", "video_url", "Video URL (main)", "ar-url") }}
     <div class="ar-break"></div>
     {{ field("performances", "notes", "Notes") }}
@@ -129,7 +130,7 @@
   <p class="ar-meta">Adds a row to <code>{{ files.performances }}</code>. A team that isn't known yet can be created on
   the next page. Leave the place blank for a team that competed but
   didn't place; two teams with the same place is a tie. Show order is the team's slot in the running order (1 = first
-  on stage); leave it blank if it isn't known.</p>
+  on stage); leave it blank if it isn't known. Title or theme is the set's name, if it had one (e.g. Kahaani).</p>
 </form>
 
 <h2 id="awards">Add an award</h2>

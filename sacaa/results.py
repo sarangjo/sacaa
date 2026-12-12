@@ -10,7 +10,8 @@ create a new team.
 - performances.csv  one row per team that competed: its placement (two rows with the
                     same placement = a tie), or a blank placement if it didn't place;
                     and its show_order, its slot in the running order (1 = first on
-                    stage), blank if not known
+                    stage), blank if not known; and its title, the set's name or theme
+                    if it had one (optional)
 - awards.csv        one row per award winner: category, people (';'-separated), team, song
 - links.csv         extra videos and pages: alternates, parts, livestreams, event pages
 
@@ -239,10 +240,10 @@ def load_performances(ctx: Ctx):
             raise SystemExit(f"{where}: show_order {show_order} is already {other[0]}'s slot at this event "
                              f"({other[1]}); two teams can't perform in the same slot")
         perf_id = ctx.db.execute(
-            "INSERT INTO performance (id, event_id, team_id, placement, show_order, video_url, notes, data_ref)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (int(row["id"]), event_id, team_id, placement, show_order, one_url(row["video_url"], "video_url", where, OTHER_VIDEOS),
-             row["notes"] or None, where),
+            "INSERT INTO performance (id, event_id, team_id, placement, show_order, title, video_url, notes, data_ref)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (int(row["id"]), event_id, team_id, placement, show_order, row.get("title") or None,
+             one_url(row["video_url"], "video_url", where, OTHER_VIDEOS), row["notes"] or None, where),
         ).lastrowid
         cite(ctx, "performance", perf_id, row, where)
         if placement is not None:

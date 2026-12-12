@@ -324,7 +324,7 @@ async def team(request, datasette):
         " JOIN circuit ci ON ci.id = t.circuit_id WHERE t.id = ?", [team_id]))[0]
     summary = (await site.rows(TEAM_SUMMARY + " WHERE t.id = ?", [team_id]))[0]
     performances = await site.rows(
-        "SELECT p.id, p.placement, p.placement_label, p.notes, e.id AS event_id, e.season, e.date,"
+        "SELECT p.id, p.placement, p.placement_label, p.title, p.notes, e.id AS event_id, e.season, e.date,"
         " c.id AS comp_id, c.name AS competition, c.type FROM performance p"
         " JOIN event e ON e.id = p.event_id JOIN competition c ON c.id = e.competition_id"
         " WHERE p.team_id = ? ORDER BY e.season DESC, c.type = 'championship' DESC, e.date DESC, c.name",
@@ -469,7 +469,7 @@ async def event(request, datasette):
         "SELECT 1 FROM event WHERE season = ? AND status = 'held' LIMIT 1", [e["season"]]))
 
     performances = await site.rows(
-        "SELECT p.id, p.placement, p.placement_label, p.show_order, p.notes, t.id AS team_id, t.name AS team,"
+        "SELECT p.id, p.placement, p.placement_label, p.show_order, p.title, p.notes, t.id AS team_id, t.name AS team,"
         " t.logo, s.short_name AS school FROM performance p JOIN team t ON t.id = p.team_id"
         " LEFT JOIN school s ON s.id = t.school_id WHERE p.event_id = ?"
         " ORDER BY p.placement IS NULL, p.placement, t.name COLLATE NOCASE", [e["id"]])

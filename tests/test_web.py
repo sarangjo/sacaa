@@ -211,6 +211,15 @@ def test_a_full_running_order_replaces_also_competed(data):
     assert "The order is known" not in page
 
 
+def test_performance_titles_are_shown(data):
+    path = data / "results" / "performances.csv"
+    path.write_text(path.read_text().replace(",TAMU Swaram,,", ",TAMU Swaram,Kahaani,", 1))
+    b.build(data.parent / "t.db", data.parent)
+    ds = Datasette([str(data.parent / "t.db")], plugins_dir=str(ROOT / "plugins"))
+    assert "TAMU Swaram Kahaani" in text(pages_text(ds, "/competitions/jeena/2017-18"))
+    assert "Jeena Kahaani" in text(pages_text(ds, "/teams/tamu-swaram"))
+
+
 def test_sources_say_when_they_were_retrieved(data):
     """sources.csv's retrieved date, else the day the URL was first committed (git)."""
     sources = data / "sources.csv"

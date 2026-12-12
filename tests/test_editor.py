@@ -37,7 +37,7 @@ def test_show_order_in_the_editor(data):
     row_id = next_id(csv_path)
     editor.add_row("performances", "Jeena", "2017-18", {"placement": "", "show_order": "4", "team": "UH Dhun"},
                    db_path, report)
-    assert csv_path.read_text().endswith(f"\n{row_id},Jeena,2017-18,,4,UH Dhun,,,,\n")
+    assert csv_path.read_text().endswith(f"\n{row_id},Jeena,2017-18,,4,UH Dhun,,,,,\n")
     with sqlite3.connect(db_path) as db:
         assert db.execute("SELECT show_order FROM performance WHERE id = ?", (row_id,)).fetchone() == (4,)
     ds = Datasette([str(db_path)], plugins_dir=str(ROOT / "plugins"))
@@ -85,7 +85,7 @@ def test_add_and_undo(data):
                             {"placement": "4", "team": "Dhun A Cappella", "notes": "a, b", "ignored": "x"},
                             db_path, report)
     assert change.id == row_id
-    assert csv_path.read_text().endswith(f'\n{row_id},Jeena,2017-18,4,,Dhun A Cappella,,"a, b",,\n')
+    assert csv_path.read_text().endswith(f'\n{row_id},Jeena,2017-18,4,,Dhun A Cappella,,,"a, b",,\n')
     assert ("4th", "UH Dhun") in performances(db_path)
     with sqlite3.connect(db_path) as db:      # the database has the row's id too
         assert db.execute("SELECT data_ref FROM performance WHERE id = ?", (row_id,)).fetchone() == (
@@ -114,7 +114,7 @@ def test_create_a_team_with_its_performance(data):
     lines = teams.read_text().splitlines()
     assert lines[change.team_line - 1] == "UTD Nritya,A Cappella,UTD,Nritya,"
     assert lines[change.team_line - 2].startswith("UTD Dhunki,") and lines[change.team_line].startswith("UW Awaaz,")
-    assert perfs.read_text().endswith(f"\n{row_id},Jeena,2017-18,,,UTD Nritya,,,,\n")    # the team's name
+    assert perfs.read_text().endswith(f"\n{row_id},Jeena,2017-18,,,UTD Nritya,,,,,\n")    # the team's name
     assert ("competed", "UTD Nritya") in performances(db_path)
     with sqlite3.connect(db_path) as db:
         assert db.execute("SELECT s.short_name FROM team t JOIN school s ON s.id = t.school_id"
@@ -321,7 +321,7 @@ def test_undo_finds_the_row_by_its_id(data):
         editor.undo_row("performances", first.id, "Jeena", "2018-19", db_path, report)
     editor.undo_row("performances", first.id, "Jeena", "2017-18", db_path, report)
     assert ("4th", "UH Dhun") not in performances(db_path)
-    assert csv_path.read_text().endswith(f"\n{second.id},Jeena,2017-18,,,USC Asli Baat,,,,\n")
+    assert csv_path.read_text().endswith(f"\n{second.id},Jeena,2017-18,,,USC Asli Baat,,,,,\n")
     # The id just freed isn't the largest, so it isn't given out again.
     assert editor.add_row("performances", "Jeena", "2017-18", {"team": "UH Dhun"}, db_path, report).id == second.id + 1
 
@@ -343,7 +343,7 @@ def test_edit_row(data):
     assert editor.edit_row("performances", 2, editor.version(rec), values, "Jeena", "2017-18",
                            db_path, report).also == []
     after = csv_path.read_text().splitlines()
-    assert after[2] == '2,Jeena,2017-18,4,,TAMU Swaram,,"moved, per the results post",,asa-xlsx Jeena!C2'
+    assert after[2] == '2,Jeena,2017-18,4,,TAMU Swaram,,,"moved, per the results post",,asa-xlsx Jeena!C2'
     assert after[:2] + after[3:] == before[:2] + before[3:]      # no other line touched
     assert ("4th", "TAMU Swaram") in performances(db_path)
 
@@ -351,6 +351,25 @@ def test_edit_row(data):
     rec = editor.find_row("performances", 2, "Jeena", "2017-18")
     assert editor.edit_row("performances", 2, editor.version(rec), rec.values, "Jeena", "2017-18",
                            db_path, report) is None
+
+
+def test_performance_titles(data):
+    """A set's name or theme: typed into the add and edit forms, shown on the event's editor page."""
+    db_path, report = data.parent / "t.db", data.parent
+    csv_path = data / "results" / "performances.csv"
+    row_id = next_id(csv_path)
+    editor.add_row("performances", "Jeena", "2017-18", {"team": "UH Dhun", "title": "Kahaani"}, db_path, report)
+    assert csv_path.read_text().endswith(f"\n{row_id},Jeena,2017-18,,,UH Dhun,Kahaani,,,,\n")
+    rec = editor.find_row("performances", row_id, "Jeena", "2017-18")
+    editor.edit_row("performances", row_id, editor.version(rec), {**rec.values, "title": "Kahaani: A Story"},
+                    "Jeena", "2017-18", db_path, report)
+    with sqlite3.connect(db_path) as db:
+        assert db.execute("SELECT title FROM performance WHERE id = ?", (row_id,)).fetchone() == ("Kahaani: A Story",)
+    ds = Datasette([str(db_path)], plugins_dir=str(ROOT / "plugins"))
+    page = asyncio.run(ds.client.get("/-/add-results/event?name=Jeena+2017-18")).text
+    assert 'name="title"' in page and "UH Dhun <span class=\"ar-meta\">(Kahaani: A Story)</span>" in page
+    page = asyncio.run(ds.client.get(f"/-/add-results/edit?event=Jeena+2017-18&form=performances&id={row_id}")).text
+    assert 'name="title" class="ar-mid" value="Kahaani: A Story"' in page
 
 
 def test_rows_are_found_by_id_wherever_they_are(data):
@@ -642,7 +661,7 @@ def test_pages(data):
                   "source": "", "secondary_source": "asa-xlsx Jeena!C2", "action": "save"}
         saved = await ds.client.post("/-/add-results/edit", cookies=cookies, data=fields)
         assert saved.status_code == 302
-        assert "Jeena,2017-18,2,,TAMU Swaram,,checked,," in (data / "results" / "performances.csv").read_text()
+        assert "Jeena,2017-18,2,,TAMU Swaram,,,checked,," in (data / "results" / "performances.csv").read_text()
         # The page it came from is out of date now.
         stale = await ds.client.post("/-/add-results/edit", cookies=cookies, data={**fields, "notes": "again"})
         assert stale.status_code == 400 and "changed since this page was loaded" in stale.text

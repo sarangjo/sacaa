@@ -41,6 +41,7 @@
 
 {% macro team_cell(p, cites=None) -%}
 <div class="who">{{ m.logo(p.team, p.logo, 32) }}<div><a href="{{ team_url(p.team_id) }}">{{ p.team }}</a>{{ m.cites(cites) }}
+  {%- if p.title %}<div class="small"><i>{{ p.title }}</i></div>{% endif %}
   {%- if p.notes %}<div class="muted small">{{ p.notes }}</div>{% endif %}</div></div>
 {%- endmacro %}
 

@@ -61,7 +61,7 @@ TEMPLATES = Path(__file__).parent / "templates"
 # Every form: its CSV and the columns it fills in (competition and season come from the event).
 FORMS = {
     "performances": ("results/performances.csv",
-                   ["placement", "show_order", "team", "video_url", "notes", "source", "secondary_source"]),
+                   ["placement", "show_order", "team", "title", "video_url", "notes", "source", "secondary_source"]),
     "awards": ("results/awards.csv",
                ["category", "people", "team", "whole_team", "song",
                 "notes", "source", "secondary_source"]),
@@ -565,7 +565,7 @@ async def _event_page(datasette, request, error: tuple[str, str] | None = None,
             "missing": name, "no_results": [], "no_awards": [],
             "events": [r[0] for r in (await db.execute("SELECT name FROM event ORDER BY name")).rows]}, 404)
     results = (await db.execute(
-        "SELECT section, result, show_order, team, people, song, video_url, notes, data_ref"
+        "SELECT section, result, show_order, team, title, people, song, video_url, notes, data_ref"
         " FROM event_results WHERE event_id = ?"
         # Teams in running order where it's known, then by place, then the rest; awards last.
         " ORDER BY section = 'award', show_order IS NULL, show_order, section_order, sort_key, team",

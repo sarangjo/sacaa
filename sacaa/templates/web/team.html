@@ -60,6 +60,7 @@
       <td>{{ m.medal(p.placement, p.placement_label) }}{{ m.cites(p.cites) }}</td>
       <td><a href="{{ event_url(p.comp_id, p.season) }}">{{ p.competition }}</a>
         {% if p.type == "championship" %} <span class="chip champ">Championship</span>{% endif %}
+        {% if p.title %}<div class="small"><i>{{ p.title }}</i></div>{% endif %}
         {% if p.date %}<div class="muted small">{{ p.date|nice_date }}</div>{% endif %}
         {% if p.notes %}<div class="muted small">{{ p.notes }}</div>{% endif %}</td>
       <td>{% for a in p.awards %}{{ m.award_line(a) }}{% endfor %}</td>
