@@ -211,6 +211,25 @@ def test_a_full_running_order_replaces_also_competed(data):
     assert "The order is known" not in page
 
 
+def test_sources_say_when_they_were_retrieved(data):
+    """sources.csv's retrieved date, else the day the URL was first committed (git)."""
+    sources = data / "sources.csv"
+    sources.write_text(sources.read_text() + "jeena-post,social post,Jeena results,https://instagram.com/p/j,,,2026-11-14,\n")
+    path = data / "results" / "events.csv"
+    path.write_text(path.read_text().replace(",,asa-xlsx Jeena!A2", ",jeena-post; https://youtu.be/q,asa-xlsx Jeena!A2", 1))
+    b.build(data.parent / "t.db", data.parent)
+    db = sqlite3.connect(data.parent / "t.db")
+    db.execute("UPDATE source SET first_committed = '2026-12-03' WHERE url = 'https://youtu.be/q'")
+    db.execute("UPDATE source SET first_committed = '2026-12-01' WHERE key = 'jeena-post'")    # retrieved wins
+    db.commit()
+    db.close()
+    ds = Datasette([str(data.parent / "t.db")], plugins_dir=str(ROOT / "plugins"))
+    sources_section = text(pages_text(ds, "/competitions/jeena/2017-18")).split("Sources", 1)[1]
+    assert "Jeena results · social post · retrieved Nov 14, 2026" in sources_section
+    assert "youtu.be/q · retrieved Dec 3, 2026" in sources_section
+    assert "ASA Competition Results · spreadsheet compilation" in sources_section    # no date known
+
+
 def test_a_competition_held_somewhere_new_each_year(data):
     """No school of its own, but its events have one: the site says it travels."""
     path = data / "results" / "events.csv"

@@ -6,8 +6,10 @@ data/ doesn't break them; test_live_data_builds checks the real data/.
 
 import csv
 import datetime as dt
+import os
 import shutil
 import sqlite3
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -122,7 +124,7 @@ def test_renaming_a_competition(data):
 
 def test_citations(data):
     sources = data / "sources.csv"
-    sources.write_text(sources.read_text() + "anahat-2013-video,video,Anahat 2013 full show,https://youtu.be/anahat13,,,\n")
+    sources.write_text(sources.read_text() + "anahat-2013-video,video,Anahat 2013 full show,https://youtu.be/anahat13,,,,\n")
     awards = data / "results" / "awards.csv"
     row = "Jeena,2017-18,Outstanding Male Solo,Madhav Nandan,CWRU Dhamakapella,,,,,asa-xlsx Jeena!E2"
     assert row in awards.read_text()
@@ -139,6 +141,50 @@ def test_citations(data):
     # Every row still points back to its spreadsheet cell(s).
     assert one(db, "SELECT count(DISTINCT entity || entity_id) FROM citation WHERE role = 'secondary'") == (
         79 + 265 + 279 + 23)
+
+
+def test_retrieved_dates(data):
+    sources = data / "sources.csv"
+    sources.write_text(sources.read_text() + "anahat-2013-video,video,Anahat 2013,https://youtu.be/anahat13,,,2026-11-14,\n")
+    db = build(data)
+    assert db.execute("SELECT key, retrieved, first_committed FROM source WHERE key IS NOT NULL ORDER BY id").fetchall() == [
+        ("asa-xlsx", None, None), ("anahat-2013-video", "2026-11-14", None)]    # the fixture isn't in git
+    for bad in ("Nov 14 2026", "2026-11-31", "2026-11"):
+        sources.write_text(sources.read_text().replace(",2026-11-14,", f",{bad},"))
+        with pytest.raises(SystemExit, match=r"sources.csv line 3: retrieved .* should be a date written YYYY-MM-DD"):
+            build(data)
+        sources.write_text(sources.read_text().replace(f",{bad},", ",2026-11-14,"))
+
+
+def git(repo: Path, *args: str, day: str = "2026-01-01"):
+    env = {"GIT_AUTHOR_DATE": f"{day}T12:00:00", "GIT_COMMITTER_DATE": f"{day}T12:00:00",
+           "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
+           "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com",
+           "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1", "PATH": os.environ["PATH"]}
+    subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, env=env)
+
+
+def test_first_committed_comes_from_git(tmp_path, monkeypatch):
+    """The day each URL was first committed to data/: whole URLs only, not data/ekta/, nothing uncommitted."""
+    repo = tmp_path / "repo"
+    data = repo / "data"
+    (data / "ekta").mkdir(parents=True)
+    monkeypatch.setattr(b, "DATA", data)
+    long_url, short_url = "https://youtu.be/abcd", "https://youtu.be/ab"
+    git(repo, "init", "-q")
+    (data / "events.csv").write_text(f'id,source\n1,"{long_url} 1:02; x"\n')
+    (data / "ekta" / "clean.csv").write_text(f"website\n{short_url}\n")
+    git(repo, "add", ".")
+    git(repo, "commit", "-qm", "one", day="2026-11-02")
+    (data / "events.csv").write_text(f'id,source\n1,"{long_url} 1:02; x"\n2,{short_url};{long_url}\n')
+    git(repo, "commit", "-qam", "two", day="2026-11-20")
+    (data / "events.csv").write_text((data / "events.csv").read_text() + "3,https://youtu.be/new\n")   # not committed
+    assert b.first_committed({long_url, short_url, "https://youtu.be/new"}) == {
+        long_url: "2026-11-02", short_url: "2026-11-20"}
+    # A data folder outside git: no dates, no error.
+    monkeypatch.setattr(b, "DATA", tmp_path / "elsewhere")
+    (tmp_path / "elsewhere").mkdir()
+    assert b.first_committed({long_url}) == {}
 
 
 def test_unknown_source_key_stops_the_build(data):

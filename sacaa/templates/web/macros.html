@@ -47,6 +47,7 @@
     {%- if n.type %} · {{ n.type }}{% endif %}
     {%- if n.author %} · {{ n.author }}{% endif %}
     {%- if n.published %} · {{ n.published }}{% endif %}
+    {%- if n.retrieved %} · retrieved {{ n.retrieved|nice_date }}{% endif %}
     {%- if n.role == "secondary" %} <span class="chip">compilation</span>{% endif %}
   </li>
   {% endfor %}

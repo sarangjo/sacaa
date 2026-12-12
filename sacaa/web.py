@@ -157,7 +157,8 @@ class Notes:
                 self.items.append({
                     "n": len(self.items) + 1, "role": c["role"], "locator": locator,
                     "title": c["title"] or short_url(c["url"]) or c["key"], "url": at_time(c["url"], locator),
-                    "type": c["type"], "author": c["author"], "published": c["published"]})
+                    "type": c["type"], "author": c["author"], "published": c["published"],
+                    "retrieved": c.get("retrieved")})
                 self._numbers[key] = len(self.items)
             if self._numbers[key] not in numbers:
                 numbers.append(self._numbers[key])
@@ -205,7 +206,8 @@ class Site:
         for chunk in (ids[i:i + 500] for i in range(0, len(ids), 500)):
             for c in await self.rows(
                     "SELECT ci.entity_id, ci.role, ci.locator, s.id AS source_id, s.key, s.type, s.title,"
-                    " s.url, s.author, s.published FROM citation ci JOIN source s ON s.id = ci.source_id"
+                    " s.url, s.author, s.published, coalesce(s.retrieved, s.first_committed) AS retrieved"
+                    " FROM citation ci JOIN source s ON s.id = ci.source_id"
                     f" WHERE ci.entity = ? AND ci.entity_id IN ({', '.join('?' * len(chunk))})"
                     " ORDER BY ci.role, ci.id", [entity, *chunk]):
                 out[c["entity_id"]].append(c)

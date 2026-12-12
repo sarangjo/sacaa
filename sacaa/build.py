@@ -333,10 +333,20 @@ def seed_sources(ctx: Ctx):
         url = row["url"] or None
         if url and url in ctx.source_by_url:
             raise SystemExit(f"{where}: url is already listed for another source")
+        retrieved = (row.get("retrieved") or "").strip()
+        if retrieved:
+            try:
+                if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", retrieved):
+                    raise ValueError
+                dt.date.fromisoformat(retrieved)
+            except ValueError:
+                raise SystemExit(f"{where}: retrieved {retrieved!r} should be a date written YYYY-MM-DD, "
+                                 "e.g. 2026-11-14") from None
         source_id = ctx.db.execute(
-            "INSERT INTO source (key, type, title, url, author, published, notes) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO source (key, type, title, url, author, published, retrieved, notes)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (k, row["type"] or None, row["title"] or None, url, row["author"] or None,
-             row["published"] or None, row["notes"] or None)).lastrowid
+             row["published"] or None, retrieved or None, row["notes"] or None)).lastrowid
         ctx.source_by_key[k.casefold()] = source_id
         if url:
             ctx.source_by_url[url] = source_id
@@ -364,6 +374,62 @@ def cite(ctx: Ctx, entity: str, entity_id: int, row: dict, where: str):
             ctx.db.execute(
                 "INSERT INTO citation (entity, entity_id, role, source_id, locator, data_ref)"
                 " VALUES (?, ?, ?, ?, ?, ?)", (entity, entity_id, role, source_id, locator.strip() or None, where))
+
+
+# A URL ends at whitespace, a citation separator or a CSV quote or comma.
+URL_END = frozenset(' \t\r\n;,"\'')
+
+
+def first_committed(urls: set[str]) -> dict[str, str]:
+    """The day (YYYY-MM-DD) each URL was first committed to a data file, from git history.
+
+    A source is nearly always looked at the day it's cited, so this stands in for the day it
+    was retrieved when data/sources.csv doesn't say. It reads every line ever added to data/
+    (except data/ekta/, which only Ekta's export writes) in one `git log`. URLs that aren't
+    committed yet, or a data folder outside git, get no date."""
+    import subprocess
+
+    pending = {u for u in urls if u}
+    if not pending:
+        return {}
+    try:
+        top = subprocess.run(["git", "-C", str(DATA), "rev-parse", "--show-toplevel"],
+                             capture_output=True, text=True, check=True).stdout.strip()
+        rel = DATA.resolve().relative_to(Path(top).resolve()).as_posix() or "."
+        log = subprocess.run(
+            ["git", "-C", top, "-c", "core.quotepath=off", "log", "--reverse", "--no-merges",
+             "--format=%x00%as", "-p", "--unified=0", "--no-color", "--no-ext-diff", "--",
+             rel, f":(exclude){rel}/ekta"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", check=True).stdout
+    except (OSError, ValueError, subprocess.CalledProcessError):
+        return {}
+    found: dict[str, str] = {}
+    day = None
+    for line in log.splitlines():
+        if line.startswith("\0"):
+            day = line[1:].strip()
+        elif line.startswith("+") and not line.startswith("+++") and "http" in line and day:
+            for url in [u for u in pending if u in line]:
+                # The whole URL, not the start of a longer one ("…/watch?v=ab" in "…/watch?v=abc").
+                i = line.find(url)
+                while i != -1:
+                    after = i + len(url)
+                    if after == len(line) or line[after] in URL_END:
+                        found[url] = day
+                        pending.discard(url)
+                        break
+                    i = line.find(url, i + 1)
+            if not pending:
+                break
+    return found
+
+
+def date_sources(ctx: Ctx):
+    """Give each source with a URL the day it was first committed to a data file (see first_committed)."""
+    rows = ctx.db.execute("SELECT id, url FROM source WHERE url IS NOT NULL").fetchall()
+    days = first_committed({url for _, url in rows})
+    ctx.db.executemany("UPDATE source SET first_committed = ? WHERE id = ?",
+                       [(days[url], i) for i, url in rows if url in days])
 
 
 def csv_season(value: str, where: str) -> tuple[str | None, int | None]:
@@ -881,6 +947,7 @@ def populate(db: sqlite3.Connection):
     link_venues(ctx)
     add_result_team_seasons(ctx)
     assign_designations(ctx)
+    date_sources(ctx)
     post_checks(ctx)
     db.commit()
 

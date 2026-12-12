@@ -21,6 +21,8 @@ CREATE TABLE source (
     url        TEXT UNIQUE,
     author     TEXT,                   -- person or organization that published it
     published  TEXT,                   -- date, as precise as known
+    retrieved  TEXT,                   -- day it was looked at (data/sources.csv): what it said then is what's cited
+    first_committed TEXT,              -- day its URL was first committed to a data file (git); stands in for retrieved
     notes      TEXT,
     CHECK (key IS NOT NULL OR url IS NOT NULL)
 );

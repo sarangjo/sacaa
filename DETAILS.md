@@ -111,6 +111,10 @@ Team names go through `data/teams.csv` (names and aliases); competition names go
 A **primary source** is where a fact was originally published: the competition's video, its results post, a program, the circuit's website. A **secondary source** is a compilation built from primary sources, like the original ASA spreadsheet.
 
 - **`data/sources.csv`** registers sources so many rows can cite them by a short `key`. Columns: `type` (video, social post, website, article, program, spreadsheet, ...), `title`, `url`, `author`, `published`, `notes`. The original spreadsheet is registered as `asa-xlsx`.
+- **When a source was retrieved:** pages change and disappear, so it helps to know when a source said what it's cited for.
+  - **`retrieved` in `sources.csv`** is the day you looked at it, written `YYYY-MM-DD` (e.g. `2026-11-14`; anything else stops the build). Fill it in for a source that changes, like a live spreadsheet.
+  - **Every other source with a URL**, including a URL cited straight in a data row, gets `first_committed`: the day its URL was first committed to a data file. You nearly always look at a page the day you cite it, so this stands in for the retrieved date with no typing. The build reads it from git history in one `git log` over `data/` (leaving out `data/ekta/`, which only Ekta's export writes). It counts the URL's first appearance in any column, so a video added as a `video_url` and later cited as a source keeps its first day. A URL that isn't committed yet has no date until it is. A build from a folder that isn't in git, like the test fixtures, gives no dates.
+  - **The site** shows "retrieved" with `retrieved`, else `first_committed`.
 - **In any data file**, the `source` and `secondary_source` columns each hold one or more citations, separated by `;`. A citation is:
   - a key from `sources.csv`, or
   - a URL, which is fine for one-off sources.
