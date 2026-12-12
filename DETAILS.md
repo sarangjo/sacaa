@@ -227,7 +227,7 @@ An event's logo is that season's own (from Ekta). A season with none shows the l
 
 A page's address comes from the name: `UMD Anokha` is `/teams/umd-anokha`, `Mehfil@UCSB` is `/competitions/mehfil-ucsb`. Two teams with the same name get their circuit added (`/teams/awaaz-fusion`). Renaming a team or competition changes its address.
 
-**Sources** are footnotes: a small `[1]` after a fact, listed under Sources at the bottom of the page, numbered in order of first use on that page. A primary source cited at two timestamps is two notes (a YouTube link opens at the timestamp); a compilation like the ASA spreadsheet is one note however many of its cells are cited, marked "compilation". A source with no title shows its address, shortened.
+**Sources** are footnotes: a small `[1]` after a fact, listed under Sources at the bottom of the page, numbered in order of first use on that page. A primary source cited at two timestamps is two notes (a YouTube link opens at the timestamp); a compilation like the ASA spreadsheet is one note however many of its cells are cited, marked "compilation". A source with no title shows its address, shortened. Each note ends with the day the source was retrieved, when it's known (see [Sources](#sources)).
 
 The pages read the database and write nothing, so they're safe on the public site, which includes them (see below). They use their own templates, in `sacaa/templates/web/`, not Datasette's. Template changes show on reload; changes to `sacaa/web.py` need Datasette restarted. The map uses the Leaflet files that `datasette-cluster-map` already installs, with OpenStreetMap tiles.
 
