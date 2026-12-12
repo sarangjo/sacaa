@@ -363,9 +363,7 @@ SELECT c.id, c.name, c.type, c.host, c.logo, s.short_name AS school, s.name AS s
        (SELECT count(*) FROM event e WHERE e.competition_id = c.id
          AND EXISTS (SELECT 1 FROM performance p WHERE p.event_id = e.id)) AS events_with_results,
        (SELECT min(season) FROM event e WHERE e.competition_id = c.id) AS first_season,
-       (SELECT max(season) FROM event e WHERE e.competition_id = c.id) AS last_season,
-       -- No school of its own, but its events have one: it's held somewhere new each year.
-       (c.school_id IS NULL AND EXISTS (SELECT 1 FROM event e WHERE e.competition_id = c.id AND e.school_id IS NOT NULL)) AS travels
+       (SELECT max(season) FROM event e WHERE e.competition_id = c.id) AS last_season
 FROM competition c LEFT JOIN school s ON s.id = c.school_id
 """
 

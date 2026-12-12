@@ -255,8 +255,7 @@ def test_a_competition_held_somewhere_new_each_year(data):
     ds = Datasette([str(data.parent / "t.db")], plugins_dir=str(ROOT / "plugins"))
 
     listing = text(pages_text(ds, "/competitions"))
-    assert "Jeena A different school each year" in listing
-    assert "Anahat A different school each year" not in listing      # no school anywhere: nothing to say
+    assert "different school" not in listing                          # the row just has no subtitle
     comp = text(pages_text(ds, "/competitions/jeena"))
     assert "Hosted by a different school each year" in comp
     assert "Hosted by UH Dhun · UH" in comp and " TAMU " in comp       # each season's, in its row
