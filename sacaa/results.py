@@ -43,12 +43,10 @@ from collections import Counter
 
 from . import ids
 from .build import (
-    HAPPENED,
     Ctx,
     UnknownTeam,
     cite,
     csv_season,
-    happened_params,
     read_csv,
     school_for,
     squash,
@@ -153,11 +151,6 @@ def load_results(ctx: Ctx, after_events=None):
     load_performances(ctx)
     load_awards(ctx)
     load_links(ctx)
-    for event_id, name in ctx.db.execute(
-            f"SELECT id, name FROM event e WHERE status = 'held' AND data_ref LIKE 'data/results/%' AND {HAPPENED}"
-            " AND NOT EXISTS (SELECT 1 FROM performance p WHERE p.event_id = e.id)", happened_params()):
-        ref = ctx.db.execute("SELECT data_ref FROM event WHERE id = ?", (event_id,)).fetchone()[0]
-        ctx.issue(ref, "info", "no_results", f"{name}: no teams or awards recorded.")
 
 
 # ---------------------------------------------------------------- events

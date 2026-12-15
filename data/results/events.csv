@@ -1,10 +1,10 @@
-id,competition,season,date,venue,address,school,host,format,status,no_placings,no_awards,livestream,playlist,notes,source,secondary_source
-1,Jeena,2017-18,2017-11-11,Hogg Memorial Auditorium,"2300 Whitis Ave, Austin, TX 78705",,,,,,,https://www.youtube.com/watch?v=k7jCFx5c8BM,,,https://www.facebook.com/events/252431298617543/,asa-xlsx Jeena!A2
-2,Jeena,2018-19,2018-11-10,Hogg Memorial Auditorium,"2300 Whitis Ave, Austin, TX 78705",,,,,,,https://www.youtube.com/watch?v=nCarY-N8vWs,,,https://www.facebook.com/events/2127236187489964/,asa-xlsx Jeena!A3
-3,Jeena,2019-20,2019-11-16,Hogg Memorial Auditorium,"2300 Whitis Ave, Austin, TX 78705",,,,,,,https://www.youtube.com/watch?v=rD2GQ5mLFuI,,,https://www.facebook.com/events/472536296940967/,asa-xlsx Jeena!A4
-4,Jeena,2020-21,2021-02-27,,,,,virtual,,,,https://youtu.be/uodD5kVVFBU,,,https://www.instagram.com/p/CIerHspFZjg/,asa-xlsx Jeena!A5
-5,Jeena,2021-22,2022-02-05,WCP Auditorium,"2201 Speedway, Austin, TX 78712",,,,,,,https://www.youtube.com/watch?v=KELY2TfMZDA,,,https://www.instagram.com/p/CXZ1BakFozX/,asa-xlsx Jeena!A6
-6,Jeena,2022-23,2023-01-21,Union Theater,"2308 Whitis Ave, Austin, TX 78712",,,,,,,,,,https://liberalarts.utexas.edu/southasia/events/texas-isa-presents-jeena-2023,asa-xlsx Jeena!A7
+id,competition,season,date,venue,"address",school,host,format,status,no_placings,no_awards,livestream,playlist,notes,source,secondary_source
+63,A3,2016-17,2017-04-22,Baruch Performing Arts Center,"55 Lexington Ave, New York, NY 10010",,,,,,,https://www.youtube.com/watch?v=APzYVfk-KdM,,,,asa-xlsx A3!A2
+64,A3,2017-18,2018-04-21,Harris Theater,"205 E Randolph St, Chicago, IL 60601",,,,,,,https://www.youtube.com/watch?v=Q-QLPQd1Xc4,,,,asa-xlsx A3!A3
+65,A3,2018-19,2019-04-13,Cramton Auditorium,"2455 6th St NW, Washington, DC 20059",,,,,,,,https://www.youtube.com/playlist?list=PLYRoJKGkHl_Cfhky0Y_9Ac3iHGvpXdxPe,,,asa-xlsx A3!A4
+66,A3,2019-20,,,,,,,cancelled,,,,,Cancelled due to COVID-19 Pandemic.,,asa-xlsx A3!A5
+67,A3,2025-26,,,,,,,,,,https://youtu.be/PE-yhlpcJZ0,,"Front row is main video, back/multi-cam are alternates",,
+78,A3,2024-25,,,,,,,,,,https://www.youtube.com/live/Pn_yCSmrPzE,,,,
 7,Anahat,2005-06,,,,,,,,,,,,,,asa-xlsx Anahat!A2
 8,Anahat,2006-07,,,,,,,,,,,,,,asa-xlsx Anahat!A3
 9,Anahat,2007-08,,,,,,,,,,,,,,asa-xlsx Anahat!A4
@@ -20,19 +20,22 @@ id,competition,season,date,venue,address,school,host,format,status,no_placings,n
 19,Anahat,2017-18,2017-12-02,Hertz Hall,"101 Cross-Sproul Path, Berkeley, CA 94704",,,,,,,https://www.youtube.com/watch?v=LJ5u3Sw0dVk,,,https://www.facebook.com/events/131268857571781/,asa-xlsx Anahat!A14
 20,Anahat,2018-19,2018-12-01,Hertz Hall,"101 Cross-Sproul Path, Berkeley, CA 94704",,,,,,,https://www.facebook.com/ucbindus/videos/vb.100009311764636/2185808005072904/,https://www.youtube.com/playlist?list=PLFwsWyNjSArNuUgpav8mp7MH0SciqLSSh,,https://www.facebook.com/events/316214122318167/,asa-xlsx Anahat!A15
 21,Anahat,2019-20,2019-11-16,Hertz Hall,"101 Cross-Sproul Path, Berkeley, CA 94704",,,,,,,https://www.youtube.com/watch?v=iZwzPpB7RQk,,,https://www.facebook.com/events/2512587819025010/,asa-xlsx Anahat!A16
-22,Anahat,2020-21,2021-03-27,,,,,virtual,,,,,,,https://www.instagram.com/p/CIerHspFZjg/,asa-xlsx Anahat!A17
-23,USC Mehfil,2018-19,2019-01-26,Bovard Auditorium,"3551 Trousdale Pkwy, Los Angeles, CA 90089",,,,,,,https://www.youtube.com/watch?v=DenYMsPOmZc,,,https://www.facebook.com/events/2205767189648154,asa-xlsx USC Mehfil!A2
-24,Mehfil@UCSB,2020-21,2021-02-20,,,,,virtual,,,,https://youtu.be/lgzXgMr-TNk,,,https://www.instagram.com/p/CIerHspFZjg/,asa-xlsx Mehfil@UCSB!A2
-25,Sangeet Saagar,2014-15,2015-01-31,Talley Student Union,"2610 Cates Ave, Raleigh, NC 27607",,,,,,,https://www.youtube.com/watch?v=s7XYL_M0C5I,,,https://www.facebook.com/events/294645687411131/,asa-xlsx Sangeet Saagar!A2
-26,Sangeet Saagar,2015-16,2016-02-13,Stewart Theatre,"2610 Cates Ave, Raleigh, NC 27607",,,,,,,,,,https://www.facebook.com/events/1499798847017528/,asa-xlsx Sangeet Saagar!A3
-27,Sangeet Saagar,2016-17,2017-02-18,Memorial Hall,"114 East Cameron Ave, Chapel Hill, NC 27514",,,,,,,,,,https://www.facebook.com/events/338645463201227/,asa-xlsx Sangeet Saagar!A4
-28,Sangeet Saagar,2017-18,2018-01-20,Stewart Theatre,"2610 Cates Ave, Raleigh, NC 27607",,,,,,,https://www.youtube.com/watch?v=KS4bgO-2pYc,,,https://www.facebook.com/events/2038658626368642/,asa-xlsx Sangeet Saagar!A5
-29,Sangeet Saagar,2018-19,2019-01-19,Stewart Theatre,"2610 Cates Ave, Raleigh, NC 27607",,,,,,,,,,https://www.facebook.com/events/768312940186636/,asa-xlsx Sangeet Saagar!A6
-30,Sangeet Saagar,2019-20,2020-02-01,Stewart Theatre,"2610 Cates Ave, Raleigh, NC 27607",,,,,,,,,,https://www.facebook.com/events/623413575134813/,asa-xlsx Sangeet Saagar!A7
-31,Sangeet Saagar,2020-21,2021-03-13,,,,,virtual,,,,,,,https://www.instagram.com/p/CIerHspFZjg/,asa-xlsx Sangeet Saagar!A8
-32,Sahana,2017-18,2018-03-03,Ackerman Grand Ballroom,"308 Westwood Plaza, Los Angeles, CA 90024",,,,,,,,https://www.youtube.com/playlist?list=PLELmpCvQS5gLp6OhT3otGtQKjfD9bP-ZE,,https://sharing.gofundme.com/c/f/ucla-sahana-2018/fb/s; https://www.facebook.com/events/171802260127433/,asa-xlsx Sahana!A2
-33,Sahana,2018-19,2019-02-02,Ackerman Grand Ballroom,"308 Westwood Plaza, Los Angeles, CA 90024",,,,,,,https://www.youtube.com/watch?v=EHhsMNOJPBw,https://www.youtube.com/playlist?list=PLELmpCvQS5gKgOL1pYmPPAfkdwZsAygfl,,https://www.facebook.com/events/376886866471356/,asa-xlsx Sahana!A3
-34,Sahana,2019-20,2020-01-25,Freud Playhouse,"245 Charles E Young Dr E, Los Angeles, CA 90024",,,,,,,,https://www.youtube.com/playlist?list=PLevylFe_UwseCZEBX4zZRxBxB8lgyZxjF,,https://www.facebook.com/events/777657929413225/,asa-xlsx Sahana!A4
+22,Anahat,2020-21,2021-03-27,,,,,virtual,,,,https://youtu.be/Bq-Pt0E--G4,,,https://www.instagram.com/p/CIerHspFZjg/,asa-xlsx Anahat!A17
+91,Anahat,2021-22,,,,,,virtual,,,yes,https://youtu.be/KP7t7O4Hk3Q,,,,
+103,Anahat,2022-23,,,,,,,,,,https://www.youtube.com/live/nWa9z4eCsE4,https://www.youtube.com/playlist?list=PLFwsWyNjSArOqDhk7Vmp7WXYtasgwu79W,,,
+53,Awaazein,2014-15,2015-03-28,Edith O'Donnell Arts and Technology Building,"800 W Campbell Rd #3021, Richardson, TX 75080",,,,,,,,,,https://www.facebook.com/events/324001564466757/,asa-xlsx Awaazein!A2
+54,Awaazein,2015-16,2016-04-09,Naomi Bruton Theatre,"1309 Canton St, Dallas, TX 75202",,,,,,,,https://www.youtube.com/playlist?list=PLGU1VQnI24DBNS4SKtUxHVypjhzmOyAsb,,https://www.facebook.com/events/1105997746097201/,asa-xlsx Awaazein!A3
+55,Awaazein,2016-17,2017-02-11,Marshall Family Performing Arts Center,"4141 Spring Valley Rd, Addison, TX 75001",,,,,,,https://www.youtube.com/watch?v=-qAZs5Fky4s,,,https://www.facebook.com/events/367980270238896/,asa-xlsx Awaazein!A4
+56,Awaazein,2017-18,2018-03-24,Marshall Family Performing Arts Center,"4141 Spring Valley Rd, Addison, TX 75001",,,,,,,,,,https://www.facebook.com/events/156295791703629/,asa-xlsx Awaazein!A5
+57,Awaazein,2018-19,2019-03-09,Marshall Family Performing Arts Center,"4141 Spring Valley Rd, Addison, TX 75001",,,,,,,https://www.youtube.com/watch?v=Wv3PH84M8m0,,,https://www.facebook.com/events/358542664984641/,asa-xlsx Awaazein!A6
+58,Awaazein,2019-20,2020-03-07,Marshall Family Performing Arts Center,"4141 Spring Valley Rd, Addison, TX 75001",,,,,,,,https://www.youtube.com/playlist?list=PLGU1VQnI24DBmVt9fPQBbmtVhTw7YFDth,,https://www.facebook.com/events/590725598151482/,asa-xlsx Awaazein!A7
+73,Awaazein,2025-26,,,,,,,,,,https://www.youtube.com/live/WbEz3-J_oS0,,,,
+79,Awaazein,2024-25,,,,,,,,,,https://www.youtube.com/live/qFyHcWoL-VY,,,,
+68,Boston Bandish,2025-26,,,,,,,,,,,https://youtube.com/playlist?list=PLBOxJwMi3TlA&si=MmWa7Wd4TnP4-wyt,,,
+69,Buckeye Laya,2025-26,,,,,,,,,,,https://youtube.com/playlist?list=PLMt_qHGmLXenzNqTtH5QYhWG7TDIlraRL,As of 2026-12-03: USC Asli Baat front row is missing from playlist,,
+75,Davis Dhwani,2025-26,,,,,,,,,,https://youtu.be/DPtWPsjckRg,,,,
+82,Davis Dhwani,2024-25,,,,,,,,,,https://youtu.be/eK_Df3vOjYA,,,,
+87,Davis Dhwani,2023-24,,,,,,,,,,https://www.youtube.com/watch?v=eK_Df3vOjYA,,,,
 35,Gathe Raho,2008-09,,,,,,,,,,,,"February 14, 2009? Englert Theatre?",,asa-xlsx Gathe Raho!A2
 36,Gathe Raho,2009-10,2010-04-10,The Englert Theatre,"221 E Washington St, Iowa City, IA 52240",,,,,,,,,,https://dailyiowan.com/2010/04/08/a-capella-blend-at-the-englert/,asa-xlsx Gathe Raho!A3
 37,Gathe Raho,2010-11,2011-04-02,,,,,,,,,,,,https://www.youtube.com/watch?v=2OO3mYpsycA,asa-xlsx Gathe Raho!A4
@@ -46,51 +49,22 @@ id,competition,season,date,venue,address,school,host,format,status,no_placings,n
 45,Gathe Raho,2018-19,2019-02-23,The Englert Theatre,"221 E Washington St, Iowa City, IA 52240",,,,,,,https://www.youtube.com/watch?v=_Z0W90ha0mU,,,https://www.facebook.com/events/358757594961262/,asa-xlsx Gathe Raho!A12
 46,Gathe Raho,2019-20,2020-02-22,The Englert Theatre,"221 E Washington St, Iowa City, IA 52240",,,,,,,,,,https://www.facebook.com/events/177977586807216/,asa-xlsx Gathe Raho!A13
 47,Gathe Raho,2020-21,2021-03-06,,,,,virtual,,,,,,,https://www.instagram.com/p/CIerHspFZjg/,asa-xlsx Gathe Raho!A14
-48,Steel City Sapna,2016-17,2017-04-08,Bellefield Hall,"315 S Bellefield Ave, Pittsburgh, PA 15213",,,,,,,,,,https://www.facebook.com/events/659786987527077,asa-xlsx Steel City Sapna!A2
-49,Steel City Sapna,2017-18,2018-01-20,Soldiers & Sailors Memorial Hall,"4141 5th Ave, Pittsburgh, PA 15213",,,,,,,,,,https://www.facebook.com/events/539306963072453/,asa-xlsx Steel City Sapna!A3
-50,Steel City Sapna,2018-19,2019-02-02,Bellefield Hall,"315 S Bellefield Ave, Pittsburgh, PA 15213",,,,,,,,,,https://www.facebook.com/events/330285251153806/,asa-xlsx Steel City Sapna!A4
-51,Steel City Sapna,2019-20,2020-02-08,Carnegie Music Hall of Oakland,"4400 Forbes Ave, Pittsburgh, PA 15213",,,,,,,https://www.facebook.com/SteelCitySapna/videos/483528685671487/,,,https://www.facebook.com/events/2652391381477052/,asa-xlsx Steel City Sapna!A5
-52,Steel City Sapna,2020-21,2021-03-20,,,,,virtual,,,,,,,https://www.instagram.com/p/CIerHspFZjg/,asa-xlsx Steel City Sapna!A6
-53,Awaazein,2014-15,2015-03-28,Edith O'Donnell Arts and Technology Building,"800 W Campbell Rd #3021, Richardson, TX 75080",,,,,,,,,,https://www.facebook.com/events/324001564466757/,asa-xlsx Awaazein!A2
-54,Awaazein,2015-16,2016-04-09,Naomi Bruton Theatre,"1309 Canton St, Dallas, TX 75202",,,,,,,,https://www.youtube.com/playlist?list=PLGU1VQnI24DBNS4SKtUxHVypjhzmOyAsb,,https://www.facebook.com/events/1105997746097201/,asa-xlsx Awaazein!A3
-55,Awaazein,2016-17,2017-02-11,Marshall Family Performing Arts Center,"4141 Spring Valley Rd, Addison, TX 75001",,,,,,,https://www.youtube.com/watch?v=-qAZs5Fky4s,,,https://www.facebook.com/events/367980270238896/,asa-xlsx Awaazein!A4
-56,Awaazein,2017-18,2018-03-24,Marshall Family Performing Arts Center,"4141 Spring Valley Rd, Addison, TX 75001",,,,,,,,,,https://www.facebook.com/events/156295791703629/,asa-xlsx Awaazein!A5
-57,Awaazein,2018-19,2019-03-09,Marshall Family Performing Arts Center,"4141 Spring Valley Rd, Addison, TX 75001",,,,,,,https://www.youtube.com/watch?v=Wv3PH84M8m0,,,https://www.facebook.com/events/358542664984641/,asa-xlsx Awaazein!A6
-58,Awaazein,2019-20,2020-03-07,Marshall Family Performing Arts Center,"4141 Spring Valley Rd, Addison, TX 75001",,,,,,,,https://www.youtube.com/playlist?list=PLGU1VQnI24DBmVt9fPQBbmtVhTw7YFDth,,https://www.facebook.com/events/590725598151482/,asa-xlsx Awaazein!A7
-59,Yaadein,2014-15,2015-03-28,Morse Auditorium,"602 Commonwealth Ave, Boston, MA 02215",,,,,,,,,,https://www.facebook.com/events/822764394463531/,asa-xlsx Yaadein!A2
-60,Yaadein,2015-16,2016-04-02,Boston University Law Auditorium,"767 Commonwealth Ave, Boston, MA 02215",,,,,,,,,,https://www.facebook.com/events/991751210912355/,asa-xlsx Yaadein!A3
-61,Yaadein,2016-17,2017-03-25,Boston University Law Auditorium,"767 Commonwealth Ave, Boston, MA 02215",,,,,,,,,,https://www.facebook.com/events/1747965402185225/,asa-xlsx Yaadein!A4
-62,Yaadein,2017-18,2018-04-07,Boston University Law Auditorium,"767 Commonwealth Ave, Boston, MA 02215",,,,,,,https://www.facebook.com/desiacappella/videos/1107891012699970/,,,https://www.facebook.com/events/2052789404961915/,asa-xlsx Yaadein!A5
-63,A3,2016-17,2017-04-22,Baruch Performing Arts Center,"55 Lexington Ave, New York, NY 10010",,,,,,,https://www.youtube.com/watch?v=APzYVfk-KdM,,,,asa-xlsx A3!A2
-64,A3,2017-18,2018-04-21,Harris Theater,"205 E Randolph St, Chicago, IL 60601",,,,,,,https://www.youtube.com/watch?v=Q-QLPQd1Xc4,,,,asa-xlsx A3!A3
-65,A3,2018-19,2019-04-13,Cramton Auditorium,"2455 6th St NW, Washington, DC 20059",,,,,,,,https://www.youtube.com/playlist?list=PLYRoJKGkHl_Cfhky0Y_9Ac3iHGvpXdxPe,,,asa-xlsx A3!A4
-66,A3,2019-20,,,,,,,cancelled,,,,,Cancelled due to COVID-19 Pandemic.,,asa-xlsx A3!A5
-67,A3,2025-26,,,,,,,,,,https://youtu.be/PE-yhlpcJZ0,,"Front row is main video, back/multi-cam are alternates",,
-68,Boston Bandish,2025-26,,,,,,,,,,,https://youtube.com/playlist?list=PLBOxJwMi3TlA&si=MmWa7Wd4TnP4-wyt,,,
-69,Buckeye Laya,2025-26,,,,,,,,,,,https://youtube.com/playlist?list=PLMt_qHGmLXenzNqTtH5QYhWG7TDIlraRL,As of 2026-12-03: USC Asli Baat front row is missing from playlist,,
 70,Gathe Raho,2025-26,,,,,,,,,,https://www.youtube.com/live/SpwVnFERcC8,,,,
-71,USC Mehfil,2025-26,,,,,,,,,,https://www.youtube.com/live/DI_3ajeVctw,,,,
-72,Rang de Raaga,2025-26,,,,,,,,,,https://www.youtube.com/live/PD2or3n4KGA,,,,
-73,Awaazein,2025-26,,,,,,,,,,https://www.youtube.com/live/WbEz3-J_oS0,,,,
-74,Jeena,2025-26,,,,,,,,,,https://www.youtube.com/live/tKj-wPtRwGg,,,,
-75,Davis Dhwani,2025-26,,,,,,,,,,https://youtu.be/DPtWPsjckRg,,,,
-76,Spartan Sitara,2025-26,,,,,,,,,,,https://www.youtube.com/playlist?list=PLc20WF3ek8Ntzo4ChABgr-7q0UET42Pu3,,,
-77,Steel City Sapna,2025-26,,,,,,,,,,https://www.youtube.com/live/U3hwpA0qfAw,,,,
-78,A3,2024-25,,,,,,,,,,https://www.youtube.com/live/Pn_yCSmrPzE,,,,
-79,Awaazein,2024-25,,,,,,,,,,https://www.youtube.com/live/qFyHcWoL-VY,,,,
-80,USC Mehfil,2024-25,,,,,,,,,,https://youtu.be/LH0ohvUBzYk,,,,
-81,Rang de Raaga,2024-25,,,,,,,,,,https://www.youtube.com/live/CiJP0Fh5SfU,,,,
-82,Davis Dhwani,2024-25,,,,,,,,,,https://youtu.be/eK_Df3vOjYA,,,,
-83,Steel City Sapna,2024-25,,,,,,,,,,https://www.youtube.com/live/qMCsBA5Ovos,,,,
-84,Spartan Sitara,2024-25,,,,,,,,,,https://www.youtube.com/live/E-ogtPKUr40,,,,
 85,Gathe Raho,2021-22,2022-04-02,,,,,virtual,,,,https://youtu.be/_BJuMpboL8c,,,,
-86,USC Mehfil,2023-24,,,,,,,,,,https://www.youtube.com/live/drDIEdYlnIc,,,,
-87,Davis Dhwani,2023-24,,,,,,,,,,https://www.youtube.com/watch?v=eK_Df3vOjYA,,,,
+92,Iktara,2025-26,,,,,,,,,,https://www.youtube.com/live/zhS4eYNlgI8,https://www.youtube.com/playlist?list=PLXcTKT9cBp9_LYWe3ReNEp3YWDtmVIw4H,,,
+1,Jeena,2017-18,2017-11-11,Hogg Memorial Auditorium,"2300 Whitis Ave, Austin, TX 78705",,,,,,,https://www.youtube.com/watch?v=k7jCFx5c8BM,,,https://www.facebook.com/events/252431298617543/,asa-xlsx Jeena!A2
+2,Jeena,2018-19,2018-11-10,Hogg Memorial Auditorium,"2300 Whitis Ave, Austin, TX 78705",,,,,,,https://www.youtube.com/watch?v=nCarY-N8vWs,,,https://www.facebook.com/events/2127236187489964/,asa-xlsx Jeena!A3
+3,Jeena,2019-20,2019-11-16,Hogg Memorial Auditorium,"2300 Whitis Ave, Austin, TX 78705",,,,,,,https://www.youtube.com/watch?v=rD2GQ5mLFuI,,,https://www.facebook.com/events/472536296940967/,asa-xlsx Jeena!A4
+4,Jeena,2020-21,2021-02-27,,,,,virtual,,,,https://youtu.be/uodD5kVVFBU,,,https://www.instagram.com/p/CIerHspFZjg/,asa-xlsx Jeena!A5
+5,Jeena,2021-22,2022-02-05,WCP Auditorium,"2201 Speedway, Austin, TX 78712",,,,,,,https://www.youtube.com/watch?v=KELY2TfMZDA,,,https://www.instagram.com/p/CXZ1BakFozX/,asa-xlsx Jeena!A6
+6,Jeena,2022-23,2023-01-21,Union Theater,"2308 Whitis Ave, Austin, TX 78712",,,,,,,,,,https://liberalarts.utexas.edu/southasia/events/texas-isa-presents-jeena-2023,asa-xlsx Jeena!A7
+74,Jeena,2025-26,,,,,,,,,,https://www.youtube.com/live/tKj-wPtRwGg,,,,
 88,Jeena,2023-24,,,,,,,,,,,https://www.youtube.com/playlist?list=PL7jFp9BygddYdp99i8IXdH3KGu6Pz42js,,,
 89,Laasya,2026-27,2027-02-14,,,UW,Seattle Sitaara,,,,,,,,https://www.instagram.com/laasya.2027/,
-90,Spartan Sitara,2023-24,,,,,,,,,,https://youtu.be/Dioyn-91G98,,,,
-91,Anahat,2021-22,,,,,,virtual,,,,,,,,
-92,Iktara,2025-26,,,,,,,,,,https://www.youtube.com/live/zhS4eYNlgI8,https://www.youtube.com/playlist?list=PLXcTKT9cBp9_LYWe3ReNEp3YWDtmVIw4H,,,
+100,Laasya,2025-26,2026-02-21,Kirkland Performance Center,"350 Kirkland Ave, Kirkland, WA 98033",UW,Seattle Sitaara,,,,,,,,https://www.zeffy.com/en-US/ticketing/laasya-2026-an-evening-of-indian-classical-dance,
+101,Laasya,2024-25,2025-02-15,McKenna Theatre at SFSU,"1600 Holloway Ave, San Francisco, CA 94132",UC Berkeley,Natya at Berkeley,,,,,https://www.youtube.com/live/GzGH40q3zPw,https://www.youtube.com/playlist?list=PLPMaxQdMb8L_FhfTfF4QbyzaabIo0RL8f,,https://www.instagram.com/p/DFyZUwBSP-j/,
+102,Laasya,2023-24,2024-02-18,Ferst Center for the Arts,"349 Ferst Dr NW, Atlanta, GA 30332",GT,GT Pulse,,,,,https://www.youtube.com/watch?v=w0nnursnX28,,,https://www.instagram.com/laasya.2024/; https://www.facebook.com/anu.ganesh/posts/pfbid02dgCvaicgVFi1S3y31iNvwJmPf5BZhqfY111Kg7vK2jpjdpZSHzU9X1XpS3AMeubYl,
+24,Mehfil@UCSB,2020-21,2021-02-20,,,,,virtual,,,,https://youtu.be/lgzXgMr-TNk,,,https://www.instagram.com/p/CIerHspFZjg/,asa-xlsx Mehfil@UCSB!A2
 93,Navarasa,2018-19,2019-01-26,,,,,,,,,,,,https://www.eventbrite.com/e/navarasa-2019-official-show-tickets-54177581605,
 94,Origins,2025-26,2026-04-04,Patriots Theater at the War Memorial,"1 Memorial Dr, Trenton, NJ 08608",,,,,,,https://www.youtube.com/live/uNULFCocTS0,https://www.youtube.com/playlist?list=PLe1IQoEKuOJPTyn6MyiAf5H9YXahhfkQm,,https://originschampionship.com/competitions/origins_2026,
 95,Origins,2024-25,2025-04-12,Athenaeum Center for Thought & Culture,"2936 N Southport Ave, Chicago, IL 60657",,,,,,,https://www.youtube.com/live/XOqIcZyhOmU,https://www.youtube.com/playlist?list=PLlQRJNnACFI1E_-JAEy6weLT1G_t3hGde,,https://originschampionship.com/competitions/origins_2025,
@@ -98,7 +72,33 @@ id,competition,season,date,venue,address,school,host,format,status,no_placings,n
 97,Origins,2022-23,2023-04-22,Cullen Performance Hall,"4300 University Dr, Houston, TX 77004",,,,,,,https://www.youtube.com/live/ED6neym0WIg,https://www.youtube.com/playlist?list=PLBf85h5P85RBY-Maqr8WDsW5rGLL3wO3T,,https://originschampionship.com/competitions/origins_2023,
 98,Origins,2021-22,2022-04-16,Zilkha Hall,"800 Bagby St #300, Houston, TX 77002",,,,,,,https://www.youtube.com/live/Me_36LrcELg,,,https://www.instagram.com/p/CbLzNbDAVG6/,
 99,Origins,2020-21,2021-04-24,,,,,virtual,,,,https://www.youtube.com/live/syxxadLbVQc?si=17ms9TeHG2OWI-m7,,,https://www.facebook.com/events/3632266246896211/,
-100,Laasya,2025-26,2026-02-21,Kirkland Performance Center,"350 Kirkland Ave, Kirkland, WA 98033",UW,Seattle Sitaara,,,,,,,,https://www.zeffy.com/en-US/ticketing/laasya-2026-an-evening-of-indian-classical-dance,
-101,Laasya,2024-25,2025-02-15,McKenna Theatre at SFSU,"1600 Holloway Ave, San Francisco, CA 94132",UC Berkeley,Natya at Berkeley,,,,,https://www.youtube.com/live/GzGH40q3zPw,https://www.youtube.com/playlist?list=PLPMaxQdMb8L_FhfTfF4QbyzaabIo0RL8f,,https://www.instagram.com/p/DFyZUwBSP-j/,
-102,Laasya,2023-24,2024-02-18,Ferst Center for the Arts,"349 Ferst Dr NW, Atlanta, GA 30332",GT,GT Pulse,,,,,https://www.youtube.com/watch?v=w0nnursnX28,,,https://www.instagram.com/laasya.2024/; https://www.facebook.com/anu.ganesh/posts/pfbid02dgCvaicgVFi1S3y31iNvwJmPf5BZhqfY111Kg7vK2jpjdpZSHzU9X1XpS3AMeubYl,
-103,Anahat,2022-23,,,,,,,,,,https://www.youtube.com/live/nWa9z4eCsE4,https://www.youtube.com/playlist?list=PLFwsWyNjSArOqDhk7Vmp7WXYtasgwu79W,,,
+72,Rang de Raaga,2025-26,,,,,,,,,,https://www.youtube.com/live/PD2or3n4KGA,,,,
+81,Rang de Raaga,2024-25,,,,,,,,,,https://www.youtube.com/live/CiJP0Fh5SfU,,,,
+32,Sahana,2017-18,2018-03-03,Ackerman Grand Ballroom,"308 Westwood Plaza, Los Angeles, CA 90024",,,,,,,,https://www.youtube.com/playlist?list=PLELmpCvQS5gLp6OhT3otGtQKjfD9bP-ZE,,https://sharing.gofundme.com/c/f/ucla-sahana-2018/fb/s; https://www.facebook.com/events/171802260127433/,asa-xlsx Sahana!A2
+33,Sahana,2018-19,2019-02-02,Ackerman Grand Ballroom,"308 Westwood Plaza, Los Angeles, CA 90024",,,,,,,https://www.youtube.com/watch?v=EHhsMNOJPBw,https://www.youtube.com/playlist?list=PLELmpCvQS5gKgOL1pYmPPAfkdwZsAygfl,,https://www.facebook.com/events/376886866471356/,asa-xlsx Sahana!A3
+34,Sahana,2019-20,2020-01-25,Freud Playhouse,"245 Charles E Young Dr E, Los Angeles, CA 90024",,,,,,,,https://www.youtube.com/playlist?list=PLevylFe_UwseCZEBX4zZRxBxB8lgyZxjF,,https://www.facebook.com/events/777657929413225/,asa-xlsx Sahana!A4
+25,Sangeet Saagar,2014-15,2015-01-31,Talley Student Union,"2610 Cates Ave, Raleigh, NC 27607",,,,,,,https://www.youtube.com/watch?v=s7XYL_M0C5I,,,https://www.facebook.com/events/294645687411131/,asa-xlsx Sangeet Saagar!A2
+26,Sangeet Saagar,2015-16,2016-02-13,Stewart Theatre,"2610 Cates Ave, Raleigh, NC 27607",,,,,,,,,,https://www.facebook.com/events/1499798847017528/,asa-xlsx Sangeet Saagar!A3
+27,Sangeet Saagar,2016-17,2017-02-18,Memorial Hall,"114 East Cameron Ave, Chapel Hill, NC 27514",,,,,,,,,,https://www.facebook.com/events/338645463201227/,asa-xlsx Sangeet Saagar!A4
+28,Sangeet Saagar,2017-18,2018-01-20,Stewart Theatre,"2610 Cates Ave, Raleigh, NC 27607",,,,,,,https://www.youtube.com/watch?v=KS4bgO-2pYc,,,https://www.facebook.com/events/2038658626368642/,asa-xlsx Sangeet Saagar!A5
+29,Sangeet Saagar,2018-19,2019-01-19,Stewart Theatre,"2610 Cates Ave, Raleigh, NC 27607",,,,,,,,,,https://www.facebook.com/events/768312940186636/,asa-xlsx Sangeet Saagar!A6
+30,Sangeet Saagar,2019-20,2020-02-01,Stewart Theatre,"2610 Cates Ave, Raleigh, NC 27607",,,,,,,,,,https://www.facebook.com/events/623413575134813/,asa-xlsx Sangeet Saagar!A7
+31,Sangeet Saagar,2020-21,2021-03-13,,,,,virtual,,,,,,,https://www.instagram.com/p/CIerHspFZjg/,asa-xlsx Sangeet Saagar!A8
+76,Spartan Sitara,2025-26,,,,,,,,,,,https://www.youtube.com/playlist?list=PLc20WF3ek8Ntzo4ChABgr-7q0UET42Pu3,,,
+84,Spartan Sitara,2024-25,,,,,,,,,,https://www.youtube.com/live/E-ogtPKUr40,,,,
+90,Spartan Sitara,2023-24,,,,,,,,,,https://youtu.be/Dioyn-91G98,,,,
+48,Steel City Sapna,2016-17,2017-04-08,Bellefield Hall,"315 S Bellefield Ave, Pittsburgh, PA 15213",,,,,,,,,,https://www.facebook.com/events/659786987527077,asa-xlsx Steel City Sapna!A2
+49,Steel City Sapna,2017-18,2018-01-20,Soldiers & Sailors Memorial Hall,"4141 5th Ave, Pittsburgh, PA 15213",,,,,,,,,,https://www.facebook.com/events/539306963072453/,asa-xlsx Steel City Sapna!A3
+50,Steel City Sapna,2018-19,2019-02-02,Bellefield Hall,"315 S Bellefield Ave, Pittsburgh, PA 15213",,,,,,,,,,https://www.facebook.com/events/330285251153806/,asa-xlsx Steel City Sapna!A4
+51,Steel City Sapna,2019-20,2020-02-08,Carnegie Music Hall of Oakland,"4400 Forbes Ave, Pittsburgh, PA 15213",,,,,,,https://www.facebook.com/SteelCitySapna/videos/483528685671487/,,,https://www.facebook.com/events/2652391381477052/,asa-xlsx Steel City Sapna!A5
+52,Steel City Sapna,2020-21,2021-03-20,,,,,virtual,,,,,,,https://www.instagram.com/p/CIerHspFZjg/,asa-xlsx Steel City Sapna!A6
+77,Steel City Sapna,2025-26,,,,,,,,,,https://www.youtube.com/live/U3hwpA0qfAw,,,,
+83,Steel City Sapna,2024-25,,,,,,,,,,https://www.youtube.com/live/qMCsBA5Ovos,,,,
+23,USC Mehfil,2018-19,2019-01-26,Bovard Auditorium,"3551 Trousdale Pkwy, Los Angeles, CA 90089",,,,,,,https://www.youtube.com/watch?v=DenYMsPOmZc,,,https://www.facebook.com/events/2205767189648154,asa-xlsx USC Mehfil!A2
+71,USC Mehfil,2025-26,,,,,,,,,,https://www.youtube.com/live/DI_3ajeVctw,,,,
+80,USC Mehfil,2024-25,,,,,,,,,,https://youtu.be/LH0ohvUBzYk,,,,
+86,USC Mehfil,2023-24,,,,,,,,,,https://www.youtube.com/live/drDIEdYlnIc,,,,
+59,Yaadein,2014-15,2015-03-28,Morse Auditorium,"602 Commonwealth Ave, Boston, MA 02215",,,,,,,,,,https://www.facebook.com/events/822764394463531/,asa-xlsx Yaadein!A2
+60,Yaadein,2015-16,2016-04-02,Boston University Law Auditorium,"767 Commonwealth Ave, Boston, MA 02215",,,,,,,,,,https://www.facebook.com/events/991751210912355/,asa-xlsx Yaadein!A3
+61,Yaadein,2016-17,2017-03-25,Boston University Law Auditorium,"767 Commonwealth Ave, Boston, MA 02215",,,,,,,,,,https://www.facebook.com/events/1747965402185225/,asa-xlsx Yaadein!A4
+62,Yaadein,2017-18,2018-04-07,Boston University Law Auditorium,"767 Commonwealth Ave, Boston, MA 02215",,,,,,,https://www.facebook.com/desiacappella/videos/1107891012699970/,,,https://www.facebook.com/events/2052789404961915/,asa-xlsx Yaadein!A5

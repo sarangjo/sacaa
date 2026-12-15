@@ -762,6 +762,11 @@ def award_teams(ctx: Ctx):
                       "moved or sang with more than one team; otherwise check the team on each award.")
 
 
+def where_defined(ref: str) -> str:
+    """Where a record in a report's list is defined: " — `data/results/events.csv id 3`", or " — Ekta only"."""
+    return f" — `{ref}`" if ref.startswith("data/") else " — Ekta only" if ref.startswith("ekta") else ""
+
+
 def write_reports(db: sqlite3.Connection, folder: Path):
     """info.md: what the archive holds. issues.md: what to check or fix."""
     folder.mkdir(parents=True, exist_ok=True)
@@ -834,17 +839,16 @@ def issues_report(db: sqlite3.Connection) -> list[str]:
     out += ["## Events with no results", "",
             ("Events that have already happened (dated before today, or undated in an earlier season); "
              "events still to come aren't listed."), ""]
-    out += [f"- {n}" for n, in db.execute(
-        f"SELECT name FROM event e WHERE status = 'held' AND {HAPPENED} AND NOT EXISTS"
+    out += [f"- {n}{where_defined(ref)}" for n, ref in db.execute(
+        f"SELECT name, coalesce(data_ref, '') FROM event e WHERE status = 'held' AND {HAPPENED} AND NOT EXISTS"
         " (SELECT 1 FROM performance p WHERE p.event_id = e.id) ORDER BY name", happened_params())] or ["- (none)"]
     out += ["", "## Events with no date", "",
             ("After combining data/results/events.csv and Ekta. Add the date to events.csv (a new row if "
              "the event only comes from Ekta), or correct it in Ekta or data/ekta/fixes.csv. "
              "Cancelled events aren't listed."), ""]
-    out += [f"- {n}"
-            + (f" — `{ref}`" if ref.startswith("data/") else " — Ekta only" if ref.startswith("ekta") else "")
-            for n, ref in q("SELECT name, coalesce(data_ref, '') FROM event WHERE date IS NULL"
-                            " AND status != 'cancelled' ORDER BY name")] or ["- (none)"]
+    out += [f"- {n}{where_defined(ref)}" for n, ref in q(
+        "SELECT name, coalesce(data_ref, '') FROM event WHERE date IS NULL AND status != 'cancelled' ORDER BY name")
+    ] or ["- (none)"]
     out += ["", "## Events with performances but no awards", "",
             ("Events with placings or other teams listed, but no awards. (Events with neither are listed above; "
              "events marked no_awards in data/results/events.csv aren't listed.)"), ""]

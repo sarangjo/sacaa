@@ -528,9 +528,13 @@ def test_report_lists_events_with_no_results_once_they_have_happened(data, monke
         db = build(data)
         section = (data.parent / "issues.md").read_text().split("## Events with no results", 1)[1].split("\n## ", 1)[0]
         listed = [line[2:] for line in section.splitlines() if line.startswith("- ")]
-        noted = [m.split(":")[0] for m, in db.execute("SELECT message FROM import_issue WHERE kind = 'no_results'")]
-        assert sorted(noted) == listed
-        return listed
+        # Each says where to add its results: its events.csv row (or "Ekta only").
+        for line in listed:
+            name, _, ref = line.partition(" — ")
+            data_ref = db.execute("SELECT data_ref FROM event WHERE name = ?", (name,)).fetchone()[0]
+            assert ref == f"`{data_ref}`"
+        assert not one(db, "SELECT count(*) FROM import_issue WHERE kind = 'no_results'")    # listed once, here
+        return [line.partition(" — ")[0] for line in listed]
 
     already = ["Yaadein 2014-15", "Yaadein 2015-16"]       # in the fixture, undated
     assert no_results(dt.date(2026, 12, 4)) == ["Jeena 2023-24", "Jeena 2024-25", "Jeena 2025-26", *already]

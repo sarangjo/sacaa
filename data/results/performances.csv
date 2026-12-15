@@ -68,13 +68,13 @@ id,competition,season,placement,show_order,team,title,video_url,timestamp,notes,
 67,Anahat,2019-20,2,,TAMU Swaram,,https://www.youtube.com/watch?v=FNCabuwlZWg,,,,asa-xlsx Anahat!C16
 68,Anahat,2019-20,3,,CMU Saans,,https://www.youtube.com/watch?v=RH5zj8TblP8,,,,asa-xlsx Anahat!D16
 69,Anahat,2019-20,,,USC Asli Baat,,,,,,asa-xlsx Anahat!M16
-70,Anahat,2020-21,1,,UT Hum,,,,,,asa-xlsx Anahat!B17
-71,Anahat,2020-21,2,,Rutgers RAAG,,,,,,asa-xlsx Anahat!C17
-72,Anahat,2020-21,3,,UCB Dil Se,,,,,,asa-xlsx Anahat!D17
-73,Anahat,2020-21,,,UCLA Naya Zamaana,,,,,,asa-xlsx Anahat!Q17
-74,Anahat,2021-22,1,,Iowa Agni,,,,,,asa-xlsx Anahat!B18
-75,Anahat,2021-22,2,,RPI Raaga,,,,,,asa-xlsx Anahat!C18
-76,Anahat,2021-22,3,,JHU Kranti,,,,,,asa-xlsx Anahat!D18
+70,Anahat,2020-21,1,5,UT Hum,,,16:46,,,asa-xlsx Anahat!B17
+71,Anahat,2020-21,2,3,Rutgers RAAG,,,9:49,,,asa-xlsx Anahat!C17
+72,Anahat,2020-21,3,7,UCB Dil Se,,,23:41,,,asa-xlsx Anahat!D17
+73,Anahat,2020-21,,6,UCLA Naya Zamaana,,,19:42,,,asa-xlsx Anahat!Q17
+74,Anahat,2021-22,1,3,Iowa Agni,,,16:24,,,asa-xlsx Anahat!B18
+75,Anahat,2021-22,2,1,RPI Raaga,,,1:10,,,asa-xlsx Anahat!C18
+76,Anahat,2021-22,3,5,JHU Kranti,,,35:56,,,asa-xlsx Anahat!D18
 77,Anahat,2022-23,1,,UTD Dhunki,,https://youtu.be/M-j9lW4A5TQ,,,,asa-xlsx Anahat!B19
 78,Anahat,2022-23,2,,UCLA Naya Zamaana,,https://youtu.be/3GgyuO0S1G8,,,,asa-xlsx Anahat!C19
 79,Anahat,2022-23,3,6,UCSB Ravaani,,https://youtu.be/bljwunznGIs,,,https://www.youtube.com/live/nWa9z4eCsE4,asa-xlsx Anahat!D19
@@ -604,4 +604,12 @@ id,competition,season,placement,show_order,team,title,video_url,timestamp,notes,
 607,Anahat,2022-23,,,JHU Kranti,,https://youtu.be/KKtpzcxIbJE,,,,
 608,Anahat,2022-23,,4,UC Davis Jhankaar,,https://youtu.be/OL91Q-Q0HHs,,,https://www.youtube.com/live/nWa9z4eCsE4,
 609,Anahat,2022-23,,5,USC Asli Baat,,https://youtu.be/L8l2_G7Dmd0,,,https://www.youtube.com/live/nWa9z4eCsE4,
-610,Anahat,2020-21,,1,UMD Anokha,,,,,,
+610,Anahat,2020-21,,1,UMD Anokha,,,1:57,,,
+611,Anahat,2020-21,,2,UW Awaaz,,,5:47,,,
+612,Anahat,2020-21,,4,UCI Andaaz,,,13:28,,,
+613,Anahat,2020-21,,8,CWRU Dhamakapella,,,27:23,,,
+614,Anahat,2020-21,,9,Dhunki A Cappella,,,30:52,,,
+615,Anahat,2020-21,,10,Basmati Beats,,,34:37,,,
+616,Anahat,2020-21,,11,Asli Baat,,,38:09,,,
+617,Anahat,2021-22,,2,UC Junoon,,,8:45,,,
+618,Anahat,2021-22,,4,Illini Awaaz,,,26:21,,,
