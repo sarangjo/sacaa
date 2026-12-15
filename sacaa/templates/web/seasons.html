@@ -33,9 +33,10 @@
     <td><div class="who">{{ m.logo(e.competition, e.logo, 32) }}<div>
       <a href="{{ event_url(e.comp_id, e.season) }}">{{ e.competition }} {{ e.season }}</a>
       {% if e.date %}<div class="muted small">{{ e.date|nice_date }}</div>{% endif %}</div></div></td>
-    {% for place in [1, 2, 3] %}
+    {% if e.no_placings %}<td colspan="3"><span class="muted small">No placings</span></td>
+    {% else %}{% for place in [1, 2, 3] %}
     <td>{% for p in e.by_place[place] %}<div><a href="{{ team_url(p.team_id) }}">{{ p.team }}</a></div>{% else %}<span class="muted">–</span>{% endfor %}</td>
-    {% endfor %}
+    {% endfor %}{% endif %}
     <td>{% if e.links %}<span class="videos">{% for l in e.links %}{% if not loop.first %} · {% endif %}<a href="{{ l.url }}" target="_blank" rel="noopener">{{ l.label }}</a>{% endfor %}</span>{% endif %}</td>
   </tr>
   {% endfor %}

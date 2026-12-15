@@ -525,7 +525,7 @@ SELECT e.name FROM event e WHERE e.status = 'held' AND {b.HAPPENED}
    AND NOT EXISTS (SELECT 1 FROM performance p WHERE p.event_id = e.id)
  ORDER BY e.name"""
 NO_AWARDS = """
-SELECT e.name FROM event e WHERE e.status = 'held'
+SELECT e.name FROM event e WHERE e.status = 'held' AND NOT e.no_awards
    AND EXISTS (SELECT 1 FROM performance p WHERE p.event_id = e.id)
    AND NOT EXISTS (SELECT 1 FROM award a JOIN performance p ON p.id = a.performance_id
                     WHERE p.event_id = e.id)
@@ -545,7 +545,7 @@ async def index(datasette, request):
 async def _event(db: Database, name: str):
     res = await db.execute(
         "SELECT e.id, e.name, c.name AS competition, e.season, e.date, e.venue, e.address, e.format, e.status,"
-        " e.livestream, e.playlist,"
+        " e.livestream, e.playlist, e.no_placings, e.no_awards,"
         " coalesce(e.data_ref, '') AS data_ref FROM event e JOIN competition c ON c.id = e.competition_id"
         " WHERE e.name = ?", [name])
     return res.first()

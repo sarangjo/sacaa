@@ -390,6 +390,26 @@ def test_timestamps_in_the_editor(data):
     assert csv_path.read_text() == before
 
 
+def test_events_that_gave_no_placings_or_awards_in_the_editor(data):
+    db_path, report = data.parent / "t.db", data.parent
+    ids.rewrite(data / "results" / "events.csv", {28: {"no_placings": "yes", "no_awards": "yes"}})    # Sangeet Saagar 2014-15
+    ids.rewrite(data / "results" / "performances.csv", {91: {"placement": ""}, 92: {"placement": ""}})
+    b.build(db_path, report)
+    ds = Datasette([str(db_path)], plugins_dir=str(ROOT / "plugins"))
+    index = asyncio.run(ds.client.get("/-/add-results")).text
+    no_awards = index.split("Teams but no awards", 1)[1].split("</section>", 1)[0]
+    assert "Sangeet Saagar 2015-16" in no_awards and "Sangeet Saagar 2014-15" not in no_awards
+    page = asyncio.run(ds.client.get("/-/add-results/event?name=Sangeet+Saagar+2014-15")).text
+    assert "<strong>Gave no placings or awards</strong>" in page
+    assert "this event gave no placings, so every team's place is blank" in page
+    assert "<strong>This event gave no awards</strong>" in page
+    csv_path = data / "results" / "performances.csv"
+    before = csv_path.read_text()
+    with pytest.raises(editor.EditError, match="Sangeet Saagar 2014-15 gave no placings"):
+        editor.add_row("performances", "Sangeet Saagar", "2014-15", {"team": "UH Dhun", "placement": "3"}, db_path, report)
+    assert csv_path.read_text() == before
+
+
 def test_rows_are_found_by_id_wherever_they_are(data):
     """Sorting the file (or adding rows above) doesn't change which row an id is."""
     db_path, report = data.parent / "t.db", data.parent

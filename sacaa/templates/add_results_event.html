@@ -41,6 +41,10 @@
   · {% if e.playlist %}<a href="{{ e.playlist }}">Playlist</a>{% else %}no playlist{% endif %}
   (the <code>livestream</code> and <code>playlist</code> columns of <code>data/results/events.csv</code>)
 </p>
+{% if e.no_placings or e.no_awards %}
+<p class="ar-meta"><strong>Gave no {{ "placings or awards" if e.no_placings and e.no_awards else "placings" if e.no_placings else "awards" }}</strong>
+  (the <code>no_placings</code> and <code>no_awards</code> columns of <code>data/results/events.csv</code>)</p>
+{% endif %}
 
 {% if undo %}
 <form class="ar-undo" action="{{ base }}/undo" method="post">
@@ -136,7 +140,7 @@
   <input type="submit" value="Add team">
   <p class="ar-meta">Adds a row to <code>{{ files.performances }}</code>. A team that isn't known yet can be created on
   the next page. Leave the place blank for a team that competed but
-  didn't place; two teams with the same place is a tie. Show order is the team's slot in the running order (1 = first
+  didn't place{% if e.no_placings %} (this event gave no placings, so every team's place is blank){% endif %}; two teams with the same place is a tie. Show order is the team's slot in the running order (1 = first
   on stage); leave it blank if it isn't known. Title or theme is the set's name, if it had one (e.g. Kahaani). Livestream time is where the set
   starts in the event's livestream (e.g. 1:02:15){% if not e.livestream %}; this event has no livestream yet, so add
   it to <code>data/results/events.csv</code> first{% endif %}.</p>
@@ -170,6 +174,8 @@
     {{ field("awards", "secondary_source", "Secondary source", "ar-src") }}
     <input type="submit" value="Add award">
   </div>
+  {% if e.no_awards %}<p class="ar-meta"><strong>This event gave no awards</strong>; clear <code>no_awards</code> in
+  <code>data/results/events.csv</code> before adding one.</p>{% endif %}
   <p class="ar-meta">Adds a row to <code>{{ files.awards }}</code>. A shared award is one row per winning team.
   The team list is the teams added above; add a team there first (place blank if it didn't place).
   The team's video goes on its row above, not on the award.</p>

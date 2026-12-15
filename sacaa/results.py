@@ -6,7 +6,8 @@ names go through data/teams.csv (names and aliases) and Ekta's names, if a
 snapshot is loaded; an unknown name stops the build so a typo can't quietly
 create a new team.
 
-- events.csv        one row per event: where/when it was, status, full-show video
+- events.csv        one row per event: where/when it was, status, its videos, and
+                    no_placings / no_awards ('yes' if it gave none, so a blank isn't a gap)
 - performances.csv  one row per team that competed: its placement (two rows with the
                     same placement = a tie), or a blank placement if it didn't place;
                     and its show_order, its slot in the running order (1 = first on
@@ -162,6 +163,14 @@ def load_results(ctx: Ctx, after_events=None):
 # ---------------------------------------------------------------- events
 
 
+def flag(row: dict, column: str, where: str) -> bool:
+    """A yes-or-blank column: whole_team, no_placings, no_awards."""
+    value = (row.get(column) or "").strip().lower()
+    if value not in ("", "yes"):
+        raise SystemExit(f"{where}: {column} should be 'yes' or blank")
+    return value == "yes"
+
+
 def load_events(ctx: Ctx) -> dict:
     """Returns {(competition, season): (event_id, competition circuits)}."""
     events = {}
@@ -199,12 +208,16 @@ def load_events(ctx: Ctx) -> dict:
                       "competition's own already; leave it blank in events.csv (it's only for a season "
                       "held somewhere else, or by someone else).")
         livestream, playlist = event_videos(row, where)
+        no_placings, no_awards = (flag(row, column, where) for column in ("no_placings", "no_awards"))
+        if status == "cancelled" and (no_placings or no_awards):
+            raise SystemExit(f"{where}: {name} was cancelled, so it has no results anyway; "
+                             "leave no_placings and no_awards blank")
         event_id = ctx.db.execute(
             "INSERT INTO event (name, competition_id, season, date, venue, address, school_id, host,"
-            " format, status, livestream, playlist, notes, data_ref)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " format, status, no_placings, no_awards, livestream, playlist, notes, data_ref)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (name, comp_id, season, date, venue, address, school_id, host,
-             fmt, status, livestream, playlist, row["notes"] or None, where),
+             fmt, status, int(no_placings), int(no_awards), livestream, playlist, row["notes"] or None, where),
         ).lastrowid
         cite(ctx, "event", event_id, row, where)
         events[k] = (event_id, circuits)
@@ -274,6 +287,10 @@ def load_performances(ctx: Ctx):
                 raise SystemExit(f"{where}: placement should be a whole number (1, 2, 3, ...), "
                                  "or blank for a team that competed but didn't place")
             placement = int(row["placement"])
+            name, none = ctx.db.execute("SELECT name, no_placings FROM event WHERE id = ?", (event_id,)).fetchone()
+            if none:
+                raise SystemExit(f"{where}: {name} gave no placings (no_placings in data/results/events.csv), "
+                                 "so leave placement blank; or clear no_placings if it did")
         show_order = None
         if value := (row.get("show_order") or "").strip():
             if not value.isdigit() or int(value) < 1:
@@ -325,10 +342,7 @@ def load_awards(ctx: Ctx):
             raise SystemExit(f"{where}: team is blank; an award goes to a team's performance")
         team_id = team_for(ctx, row["team"], circuits, where)
         # whole_team: the award went to the whole team, even if its category usually goes to a person.
-        whole_team = (row.get("whole_team") or "").strip().lower()
-        if whole_team not in ("", "yes"):
-            raise SystemExit(f"{where}: whole_team should be 'yes' or blank")
-        whole_team = whole_team == "yes"
+        whole_team = flag(row, "whole_team", where)
         if whole_team and people:
             raise SystemExit(f"{where}: a whole_team award has no people")
         if whole_team and ctx.category_kind[category] == "team":
@@ -338,6 +352,10 @@ def load_awards(ctx: Ctx):
             raise SystemExit(f"{where}: awards.csv has no video_url column; a team's video goes on its "
                              "performances.csv row (more videos in links.csv)")
         perf_id = performance_for(ctx, event_id, team_id, "award", where)
+        name, none = ctx.db.execute("SELECT name, no_awards FROM event WHERE id = ?", (event_id,)).fetchone()
+        if none:
+            raise SystemExit(f"{where}: {name} gave no awards (no_awards in data/results/events.csv); "
+                             "clear no_awards if it did")
         award_id = ctx.db.execute(
             "INSERT INTO award (id, performance_id, category_id, whole_team, song_title, notes, data_ref)"
             " VALUES (?, ?, ?, ?, ?, ?, ?)",

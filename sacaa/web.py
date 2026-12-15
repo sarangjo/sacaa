@@ -517,7 +517,9 @@ async def seasons(request, datasette):
     if season not in all_seasons:
         return await _not_found(site, "season")
     events = await site.rows(
-        "SELECT e.id, e.season, e.date, e.livestream, e.playlist, c.id AS comp_id, c.name AS competition, c.type,"
+        "SELECT e.id, e.season, e.date, e.livestream, e.playlist, e.no_placings, c.id AS comp_id,"
+        " c.name AS competition, c.type,"
+        " EXISTS (SELECT 1 FROM performance p WHERE p.event_id = e.id) AS has_teams,"
         " el.logo FROM event e JOIN competition c ON c.id = e.competition_id"
         " JOIN event_logo el ON el.event_id = e.id WHERE e.status = 'held' AND e.season = ?"
         " ORDER BY c.type = 'championship' DESC, e.date DESC, c.name COLLATE NOCASE", [season])
@@ -537,7 +539,9 @@ async def seasons(request, datasette):
            "next": all_seasons[i + 1] if i + 1 < len(all_seasons) else None}
     return await _render(site, "seasons.html", {
         "season": season, "seasons": all_seasons, "nav": nav, "events": events,
-        "with_results": sum(1 for e in events if any(e["by_place"].values()))})
+        # An event that gave no placings has its results once its teams are in.
+        "with_results": sum(1 for e in events
+                            if any(e["by_place"].values()) or (e["no_placings"] and e["has_teams"]))})
 
 
 async def map_page(request, datasette):

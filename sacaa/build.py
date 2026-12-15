@@ -846,9 +846,10 @@ def issues_report(db: sqlite3.Connection) -> list[str]:
             for n, ref in q("SELECT name, coalesce(data_ref, '') FROM event WHERE date IS NULL"
                             " AND status != 'cancelled' ORDER BY name")] or ["- (none)"]
     out += ["", "## Events with performances but no awards", "",
-            "Events with placings or other teams listed, but no awards. (Events with neither are listed above.)", ""]
+            ("Events with placings or other teams listed, but no awards. (Events with neither are listed above; "
+             "events marked no_awards in data/results/events.csv aren't listed.)"), ""]
     out += [f"- {n}" for n, in q(
-        "SELECT name FROM event e WHERE status = 'held'"
+        "SELECT name FROM event e WHERE status = 'held' AND NOT no_awards"
         " AND EXISTS (SELECT 1 FROM performance p WHERE p.event_id = e.id)"
         " AND NOT EXISTS (SELECT 1 FROM award a JOIN performance p ON p.id = a.performance_id"
         " WHERE p.event_id = e.id) ORDER BY name")] or ["- (none)"]

@@ -37,7 +37,10 @@
 </div>
 
 {% if not placed and not competed and not awards %}
-<p class="muted">{% if e.status == "cancelled" %}This event was cancelled.{% else %}No results recorded for this event yet.{% endif %}</p>
+<p class="muted">{% if e.status == "cancelled" %}This event was cancelled.{% elif e.no_placings and e.no_awards %}No teams recorded for this event yet.{% else %}No results recorded for this event yet.{% endif %}</p>
+{% endif %}
+{% if e.no_placings or e.no_awards %}
+<p class="muted">This event gave no {{ "placings or awards" if e.no_placings and e.no_awards else "placings" if e.no_placings else "awards" }}.</p>
 {% endif %}
 
 {% macro team_cell(p, cites=None) -%}

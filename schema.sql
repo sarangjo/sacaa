@@ -200,6 +200,9 @@ CREATE TABLE event (
     host               TEXT,
     format             TEXT CHECK (format IN ('in-person', 'virtual', 'hybrid')),  -- NULL = unknown
     status             TEXT NOT NULL DEFAULT 'held' CHECK (status IN ('held', 'cancelled')),
+    -- 1 if the event gave none (a showcase, or awards only): known to be none, not missing.
+    no_placings        INTEGER NOT NULL DEFAULT 0,
+    no_awards          INTEGER NOT NULL DEFAULT 0,
     theme              TEXT,
     livestream         TEXT,                   -- the whole show, live or recorded; performances' timestamps point into it
     playlist           TEXT,                   -- a playlist of the teams' sets

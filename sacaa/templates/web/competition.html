@@ -64,9 +64,9 @@
       {#- A season held somewhere other than the competition's usual place. #}
       {% if e.host or e.own_school %}<div class="muted">{{ "Hosted by " ~ e.host if e.host }}{{ " · " if e.host and e.own_school }}{{ e.own_school_name or e.own_school or "" }}</div>{% endif %}{% endif %}</td>
     <td class="num">{{ e.teams or "" }}</td>
-    <td><div class="podium">{% for p in e.podium if p.placement <= (1 if champ else 3) %}
+    <td>{% if e.no_placings %}<span class="muted small">No placings</span>{% else %}<div class="podium">{% for p in e.podium if p.placement <= (1 if champ else 3) %}
       <div class="who">{{ m.medal(p.placement, p.placement_label) }} <a href="{{ team_url(p.team_id) }}">{{ p.team }}</a></div>
-      {% endfor %}</div></td>
+      {% endfor %}</div>{% endif %}</td>
     <td>{% if e.livestream or e.playlist %}<span class="videos">
       {%- if e.livestream %}<a href="{{ e.livestream }}" target="_blank" rel="noopener">Livestream</a>{% endif %}
       {%- if e.playlist %}{% if e.livestream %} · {% endif %}<a href="{{ e.playlist }}" target="_blank" rel="noopener">Playlist</a>{% endif %}

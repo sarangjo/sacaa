@@ -1203,8 +1203,39 @@ def test_an_events_first_livestream_goes_in_events_csv(data):
                                          "livestream column"):
         build(data)
     # Once it has one, another (a second day's) is a link.
-    events.write_text(events.read_text().replace("2017-18,,,,,,,held,,", "2017-18,,,,,,,held,https://youtu.be/k7jCFx5c8BM,", 1))
+    events.write_text(events.read_text().replace("2017-18,,,,,,,held,,,,", "2017-18,,,,,,,held,,,https://youtu.be/k7jCFx5c8BM,", 1))
     build(data)
+
+
+def test_events_that_gave_no_placings_or_awards(data):
+    events, perfs = data / "results" / "events.csv", data / "results" / "performances.csv"
+    # Sangeet Saagar 2014-15 (events.csv id 28): MIT Ohms 1st, CWRU Dhamakapella 2nd, no awards.
+    ids.rewrite(events, {28: {"no_placings": "yes", "no_awards": "yes"}})
+    ids.rewrite(perfs, {91: {"placement": ""}, 92: {"placement": ""}})
+    db = build(data)
+    assert db.execute("SELECT no_placings, no_awards FROM event WHERE id = 28").fetchone() == (1, 1)
+    assert db.execute("SELECT no_placings, no_awards FROM event WHERE id = 29").fetchone() == (0, 0)
+    # It gave none, so it isn't a gap to fill.
+    gaps = (data.parent / "issues.md").read_text().split("## Events with performances but no awards", 1)[1]
+    gaps = gaps.split("\n## ", 1)[0]
+    assert "Sangeet Saagar 2015-16" in gaps and "Sangeet Saagar 2014-15" not in gaps
+    # A placement or award at such an event is a mistake in one or the other.
+    ids.rewrite(perfs, {91: {"placement": "1"}})
+    with pytest.raises(SystemExit, match="performances.csv id 91: Sangeet Saagar 2014-15 gave no placings "
+                                         r"\(no_placings in data/results/events.csv\), so leave placement blank"):
+        build(data)
+    ids.rewrite(events, {28: {"no_placings": ""}, 1: {"no_awards": "yes"}})
+    awards = data / "results" / "awards.csv"
+    jeena_award = next(r.id for r in ids.raw_records(awards)[2]
+                       if (r.values["competition"], r.values["season"]) == ("Jeena", "2017-18"))
+    with pytest.raises(SystemExit, match=f"awards.csv id {jeena_award}: Jeena 2017-18 gave no awards"):
+        build(data)
+    ids.rewrite(events, {1: {"no_awards": "y"}})
+    with pytest.raises(SystemExit, match="events.csv id 1: no_awards should be 'yes' or blank"):
+        build(data)
+    ids.rewrite(events, {1: {"no_awards": "yes", "status": "cancelled"}})
+    with pytest.raises(SystemExit, match="events.csv id 1: Jeena 2017-18 was cancelled, so it has no results anyway"):
+        build(data)
 
 
 def test_a_link_holds_one_url(data):

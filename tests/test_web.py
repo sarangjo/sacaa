@@ -237,6 +237,21 @@ def test_livestreams_playlists_and_timestamps(data):
     assert ">Livestream</a> · <a href=\"https://www.youtube.com/playlist?list=PL1\"" in comp
 
 
+def test_events_that_gave_no_placings_or_awards(data):
+    ids.rewrite(data / "results" / "events.csv", {28: {"no_placings": "yes", "no_awards": "yes"}})    # Sangeet Saagar 2014-15
+    ids.rewrite(data / "results" / "performances.csv", {91: {"placement": ""}, 92: {"placement": ""}})
+    b.build(data.parent / "t.db", data.parent)
+    ds = Datasette([str(data.parent / "t.db")], plugins_dir=str(ROOT / "plugins"))
+    event = text(pages_text(ds, "/competitions/sangeet-saagar/2014-15"))
+    assert "This event gave no placings or awards." in event and "No results recorded" not in event
+    assert "Teams Team Videos" in event and "MIT Ohms" in event and "Also competed" not in event
+    row = text(pages_text(ds, "/competitions/sangeet-saagar")).split("2014-15", 1)[1].split("2013-14", 1)[0]
+    assert "No placings" in row
+    assert '<td colspan="3"><span class="muted small">No placings</span></td>' in pages_text(ds, "/seasons/2014-15")
+    # Its teams are its results.
+    assert "with results recorded" not in text(pages_text(ds, "/seasons/2014-15")).split("Seasons", 1)[0]
+
+
 def test_sources_say_when_they_were_retrieved(data):
     """sources.csv's retrieved date, else the day the URL was first committed (git)."""
     sources = data / "sources.csv"
