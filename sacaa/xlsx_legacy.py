@@ -297,7 +297,7 @@ def import_sheet(ctx: Ctx, ws, comp_name: str):
         name = f"{comp_name} {season.season}"
         event_id = db.execute(
             "INSERT INTO event (name, competition_id, season, season_inferred,"
-            " address, video_url, notes, data_ref)"
+            " address, livestream, notes, data_ref)"
             " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (name, comp_id, season.season, int(season.inferred),
              location, event_video, season.label, ref(season_cell)),

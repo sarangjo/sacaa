@@ -40,7 +40,7 @@ databases:
       link:
         description: Extra videos and pages for an event or a team's set (alternates, parts, livestreams, event pages). A team's link belongs to its performance, whose main video is its video_url. Curated in data/results/links.csv (a team's links can also be added in the editor).
       performance_videos:
-        description: "Every video of every performance: the main video (data/results/performances.csv), then the extra ones from data/results/links.csv, in file order."
+        description: "Every video of every performance: the main video (data/results/performances.csv), then its set in the event's livestream (kind livestream, at its timestamp), then the extra ones from data/results/links.csv, in file order."
       citations:
         description: Every citation of a source, with the fact it backs. role 'primary' = original source; 'secondary' = a compilation such as the original ASA spreadsheet.
       source:

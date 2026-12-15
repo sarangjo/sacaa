@@ -51,7 +51,7 @@
 <h2>Every {{ "edition" if champ else "event" }}</h2>
 <table class="list">
   <thead><tr><th>Season</th><th class="wide">Date</th><th class="wide">Venue</th><th class="num">Teams</th>
-    <th>{{ "Podium" if not champ else "Champion" }}</th><th>Full show</th></tr></thead>
+    <th>{{ "Podium" if not champ else "Champion" }}</th><th>Videos</th></tr></thead>
   <tbody>
   {% for e in events %}
   <tr{% if e.status == "cancelled" %} class="cancelled"{% endif %}>
@@ -67,7 +67,10 @@
     <td><div class="podium">{% for p in e.podium if p.placement <= (1 if champ else 3) %}
       <div class="who">{{ m.medal(p.placement, p.placement_label) }} <a href="{{ team_url(p.team_id) }}">{{ p.team }}</a></div>
       {% endfor %}</div></td>
-    <td>{% if e.video_url %}<span class="videos"><a href="{{ e.video_url }}" target="_blank" rel="noopener">Watch</a></span>{% endif %}</td>
+    <td>{% if e.livestream or e.playlist %}<span class="videos">
+      {%- if e.livestream %}<a href="{{ e.livestream }}" target="_blank" rel="noopener">Livestream</a>{% endif %}
+      {%- if e.playlist %}{% if e.livestream %} · {% endif %}<a href="{{ e.playlist }}" target="_blank" rel="noopener">Playlist</a>{% endif %}
+      </span>{% endif %}</td>
   </tr>
   {% endfor %}
   </tbody>

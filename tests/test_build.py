@@ -64,7 +64,7 @@ def test_results_import(data):
     db = build(data)
     assert one(db, "SELECT count(*) FROM event") == 79
     assert one(db, "SELECT count(*) FROM award") == 279
-    assert one(db, "SELECT count(*) FROM link") == 23
+    assert one(db, "SELECT count(*) FROM link") == 21
     # Every award belongs to a performance listed in performances.csv.
     assert one(db, "SELECT count(*) FROM award a JOIN performance p ON p.id = a.performance_id"
                    " WHERE p.data_ref LIKE 'data/results/performances.csv id %'") == 279
@@ -140,7 +140,7 @@ def test_citations(data):
                    " AND category = 'Outstanding Male Solo'") == "anahat-2013-video 1:02:03; https://instagram.com/p/xyz"
     # Every row still points back to its spreadsheet cell(s).
     assert one(db, "SELECT count(DISTINCT entity || entity_id) FROM citation WHERE role = 'secondary'") == (
-        79 + 265 + 279 + 23)
+        79 + 265 + 279 + 21)
 
 
 def test_retrieved_dates(data):
@@ -562,9 +562,9 @@ def test_placeholder_values(data):
     ekta_data(data)
     edit_ekta(data, {"org_hum": {"twitter": "NA"}})
     performances = data / "results" / "performances.csv"
-    row = "Jeena,2017-18,1,,CWRU Dhamakapella,,,,"
+    row = "Jeena,2017-18,1,,CWRU Dhamakapella,,,,,"
     assert row in performances.read_text()
-    performances.write_text(performances.read_text().replace(row, "Jeena,2017-18,1,,CWRU Dhamakapella,,,n/a,", 1))
+    performances.write_text(performances.read_text().replace(row, "Jeena,2017-18,1,,CWRU Dhamakapella,,,,n/a,", 1))
     teams = data / "teams.csv"       # ekta_org_id = none is meant, not a placeholder
     assert "CWRU Dhamakapella,A Cappella,CWRU,Dhamakapella,\n" in teams.read_text()
     teams.write_text(teams.read_text().replace("CWRU Dhamakapella,A Cappella,CWRU,Dhamakapella,\n",
@@ -1151,8 +1151,60 @@ def test_a_performance_has_one_main_video(data, video, error):
 def test_an_event_has_one_main_video(data):
     events = data / "results" / "events.csv"
     events.write_text(events.read_text().replace("watch?v=k7jCFx5c8BM,", "watch?v=k7jCFx5c8BM; https://youtu.be/b,", 1))
-    with pytest.raises(SystemExit, match="events.csv id 1: video_url holds 2 links; it takes one, the full show"):
+    with pytest.raises(SystemExit, match="events.csv id 1: livestream holds 2 links; it takes one, the whole show"):
         build(data)
+
+
+def test_an_events_livestream_and_playlist(data):
+    events = data / "results" / "events.csv"
+    original = events.read_text()
+    events.write_text(original.replace("watch?v=k7jCFx5c8BM,,", "watch?v=k7jCFx5c8BM,https://www.youtube.com/playlist?list=PL1,", 1))
+    db = build(data)
+    assert db.execute("SELECT livestream, playlist FROM event WHERE name = 'Jeena 2017-18'").fetchone() == (
+        "https://www.youtube.com/watch?v=k7jCFx5c8BM", "https://www.youtube.com/playlist?list=PL1")
+    # Each in its own column.
+    for old, new, error in (
+            ("watch?v=k7jCFx5c8BM,,", "watch?v=k7jCFx5c8BM,https://youtu.be/abcdefghijk,", "playlist is a single YouTube video"),
+            ("https://www.youtube.com/watch?v=k7jCFx5c8BM,", "https://www.youtube.com/playlist?list=PL1,", "livestream is a YouTube playlist")):
+        events.write_text(original.replace(old, new, 1))
+        with pytest.raises(SystemExit, match=f"events.csv id 1: {error}"):
+            build(data)
+    # The old column is gone, not ignored.
+    events.write_text(original.replace(",livestream,playlist,", ",video_url,playlist,", 1))
+    with pytest.raises(SystemExit, match="events.csv id 1: events.csv has no video_url column now"):
+        build(data)
+
+
+def test_a_sets_timestamp_in_the_livestream(data):
+    perfs = data / "results" / "performances.csv"
+    ids.rewrite(perfs, {1: {"timestamp": "1:02:15"}, 2: {"timestamp": "12:05"}})      # Jeena 2017-18
+    db = build(data)
+    assert db.execute("SELECT timestamp, livestream_url FROM performance WHERE id = 1").fetchone() == (
+        "1:02:15", "https://www.youtube.com/watch?v=k7jCFx5c8BM&t=3735")
+    assert db.execute("SELECT kind, url, notes FROM performance_videos WHERE performance_id = 2").fetchall() == [
+        ("livestream", "https://www.youtube.com/watch?v=k7jCFx5c8BM&t=725", "at 12:05")]
+    ids.rewrite(perfs, {1: {"timestamp": "62m15s"}})
+    with pytest.raises(SystemExit, match="performances.csv id 1: timestamp '62m15s' should be a time in the "
+                                         "event's livestream, like 1:02:15"):
+        build(data)
+    ids.rewrite(perfs, {1: {"timestamp": "1:02:15"}})
+    events = data / "results" / "events.csv"
+    events.write_text(events.read_text().replace("https://www.youtube.com/watch?v=k7jCFx5c8BM,", ",", 1))
+    with pytest.raises(SystemExit, match="performances.csv id 1: timestamp 1:02:15 is a time in Jeena 2017-18's "
+                                         "livestream, and it has none"):
+        build(data)
+
+
+def test_an_events_first_livestream_goes_in_events_csv(data):
+    events = data / "results" / "events.csv"
+    events.write_text(events.read_text().replace("https://www.youtube.com/watch?v=k7jCFx5c8BM,", ",", 1))
+    line = add_rows(data / "results" / "links.csv", "Jeena,2017-18,,livestream,https://youtu.be/day1day1day,,")
+    with pytest.raises(SystemExit, match=f"links.csv id {line}: this event has no livestream yet; put it in the "
+                                         "livestream column"):
+        build(data)
+    # Once it has one, another (a second day's) is a link.
+    events.write_text(events.read_text().replace("2017-18,,,,,,,held,,", "2017-18,,,,,,,held,https://youtu.be/k7jCFx5c8BM,", 1))
+    build(data)
 
 
 def test_a_link_holds_one_url(data):
@@ -1184,7 +1236,7 @@ def test_a_video_is_listed_once(data, link):
 def test_a_video_on_the_event_is_listed_once(data):
     line = add_rows(data / "results" / "links.csv", "Jeena,2017-18,,livestream,https://youtu.be/k7jCFx5c8BM,,")
     with pytest.raises(SystemExit, match=rf"links.csv id {line}: this video is already listed for this event "
-                                         r"\(the video_url in data/results/events.csv id 1\)"):
+                                         r"\(the livestream in data/results/events.csv id 1\)"):
         build(data)
 
 

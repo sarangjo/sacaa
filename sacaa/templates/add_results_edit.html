@@ -10,6 +10,7 @@
   .ar-fields label[hidden] { display: none; }
   .ar-fields input[type=text], .ar-fields select { font-size: 1rem; padding: 0.25em 0.4em; }
   .ar-fields .ar-num { width: 4em; }
+  .ar-fields .ar-time { width: 6em; }
   .ar-fields .ar-wide { width: 16em; }
   .ar-fields .ar-mid { width: 11em; }
   .ar-fields .ar-url { width: 34em; }
@@ -79,6 +80,7 @@
     {{ field("team", "Team", "ar-wide", list="ar-teams", required=True) }}
     {{ field("title", "Title or theme") }}
     {{ field("video_url", "Video URL (main)", "ar-url") }}
+    {{ field("timestamp", "Livestream time", "ar-time") }}
     <div class="ar-break"></div>
     {{ field("notes", "Notes") }}
     {{ field("source", "Source (primary)", "ar-src") }}

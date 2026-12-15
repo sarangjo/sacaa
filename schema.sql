@@ -201,7 +201,8 @@ CREATE TABLE event (
     format             TEXT CHECK (format IN ('in-person', 'virtual', 'hybrid')),  -- NULL = unknown
     status             TEXT NOT NULL DEFAULT 'held' CHECK (status IN ('held', 'cancelled')),
     theme              TEXT,
-    video_url          TEXT,                   -- full show / playlist
+    livestream         TEXT,                   -- the whole show, live or recorded; performances' timestamps point into it
+    playlist           TEXT,                   -- a playlist of the teams' sets
     logo               TEXT,                   -- this season's logo (image URL), from Ekta
     notes              TEXT,
     data_ref           TEXT,
@@ -231,7 +232,9 @@ CREATE TABLE performance (
     placement_label  TEXT,                   -- as displayed: "1st", "3rd (tie)", "Finalist"
     show_order       INTEGER,                -- its slot in the running order: 1 = first on stage. NULL = not known
     title            TEXT,                   -- the set's name or theme, if it had one: "Kahaani"
-    video_url        TEXT,
+    video_url        TEXT,                   -- its main video
+    timestamp        TEXT,                   -- where the set starts in the event's livestream: "1:02:15"
+    livestream_url   TEXT,                   -- the event's livestream at that time (a YouTube link starts there)
     notes            TEXT,
     data_ref         TEXT,
     UNIQUE (event_id, team_id)
@@ -395,7 +398,8 @@ JOIN award_category ac ON ac.id = a.category_id
 ORDER BY e.season DESC, c.name, ac.name;
 
 -- Everything that happened at one event: placings first, then the other teams
--- that competed, then awards. more_videos counts a performance's extra videos
+-- that competed, then awards. more_videos counts a performance's extra videos, its set in the
+-- event's livestream included
 -- (see performance_videos).
 -- Pick a competition and season with the facets (or ?event=...) in Datasette.
 CREATE VIEW event_results AS
@@ -413,7 +417,8 @@ SELECT * FROM (
         NULL                 AS people,
         NULL                 AS song,
         p.video_url,
-        nullif((SELECT count(*) FROM link l WHERE l.performance_id = p.id AND l.kind != 'event page'), 0)  AS more_videos,
+        nullif((SELECT count(*) FROM link l WHERE l.performance_id = p.id AND l.kind != 'event page')
+               + (p.livestream_url IS NOT NULL), 0)  AS more_videos,
         (SELECT group_concat(coalesce(s.key, s.url) || coalesce(' ' || ci.locator, ''), '; ')
            FROM citation ci JOIN source s ON s.id = ci.source_id
           WHERE ci.entity = 'performance' AND ci.entity_id = p.id AND ci.role = 'primary')  AS primary_sources,
@@ -544,7 +549,8 @@ SELECT * FROM (
         NULL                 AS people,
         NULL                 AS song,
         p.video_url,
-        nullif((SELECT count(*) FROM link l WHERE l.performance_id = p.id AND l.kind != 'event page'), 0)  AS more_videos,
+        nullif((SELECT count(*) FROM link l WHERE l.performance_id = p.id AND l.kind != 'event page')
+               + (p.livestream_url IS NOT NULL), 0)  AS more_videos,
         (SELECT group_concat(coalesce(s.key, s.url) || coalesce(' ' || ci.locator, ''), '; ')
            FROM citation ci JOIN source s ON s.id = ci.source_id
           WHERE ci.entity = 'performance' AND ci.entity_id = p.id AND ci.role = 'primary')  AS primary_sources,
@@ -639,8 +645,9 @@ ORDER BY championship_1st DESC, championship_2nd DESC, championship_3rd DESC,
          competition_1st DESC, competition_2nd DESC, competition_3rd DESC,
          championship_awards + competition_awards DESC;
 
--- Every video of every performance: its main video_url first, then the links
--- for that team at that event (alternates, parts, ...), in data file order.
+-- Every video of every performance: its main video_url first, then the event's livestream
+-- at the set's timestamp (kind 'livestream', notes 'at 1:02:15'), then the links for that
+-- team at that event (alternates, parts, ...), in data file order.
 CREATE VIEW performance_videos AS
 SELECT * FROM (
     SELECT e.name AS event, c.name AS competition, e.season, t.name AS team,
@@ -653,6 +660,17 @@ SELECT * FROM (
     JOIN team t        ON t.id = p.team_id
     WHERE p.video_url IS NOT NULL
     UNION ALL
+    -- The set in the event's livestream, at its timestamp.
+    SELECT e.name, c.name, e.season, t.name,
+           coalesce(p.placement_label, 'competed'),
+           'livestream', p.livestream_url, 'at ' || p.timestamp, p.data_ref,
+           0, p.id, e.id, t.id
+    FROM performance p
+    JOIN event e       ON e.id = p.event_id
+    JOIN competition c ON c.id = e.competition_id
+    JOIN team t        ON t.id = p.team_id
+    WHERE p.livestream_url IS NOT NULL
+    UNION ALL
     SELECT e.name, c.name, e.season, t.name,
            coalesce(p.placement_label, 'competed'),
            l.kind, l.url, l.notes, l.data_ref,
@@ -664,7 +682,7 @@ SELECT * FROM (
     JOIN team t        ON t.id = p.team_id
     WHERE l.kind != 'event page'
 )
-ORDER BY season DESC, competition, team, link_order;
+ORDER BY season DESC, competition, team, link_order, kind = 'livestream';
 
 -- One row per team and per competition that has a school with coordinates,
 -- placed at its school. A competition with no school of its own (one that travels)

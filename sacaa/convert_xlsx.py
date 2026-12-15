@@ -62,7 +62,7 @@ def convert(xlsx: Path, out: Path, force: bool = False) -> sqlite3.Connection:
 
     events = [[c, s, v(d), v(loc), "", st, v(url), v(notes), *origin(ref)]
               for c, s, d, loc, st, url, notes, ref in db.execute(
-                  f"SELECT {key_cols}, e.date, e.address, e.status, e.video_url, e.notes, e.data_ref"
+                  f"SELECT {key_cols}, e.date, e.address, e.status, e.livestream, e.notes, e.data_ref"
                   f" FROM event e JOIN competition c ON c.id = e.competition_id ORDER BY {EVENT_ORDER}")]
     placements = [[c, s, p, t, v(url), v(notes), *origin(ref)]
                   for c, s, p, t, url, notes, ref in db.execute(

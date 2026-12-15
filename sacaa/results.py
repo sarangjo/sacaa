@@ -18,10 +18,13 @@ create a new team.
 An award or a team's link belongs to that team's performance, so the team needs a
 row in performances.csv for the event first.
 
-A video_url (events.csv, performances.csv) holds one video, the main one; every other
-video goes in links.csv. A video is listed once per performance (or event), and an
-alternate needs the main video it's an alternate of. A video in parts has no main
-video: every part is a links.csv row (Part 1, Part 2, ...) and video_url is blank.
+An event has two video columns in events.csv: livestream, the whole show (live or
+recorded), and playlist, a playlist of the teams' sets. A performance's video_url holds
+one video, its main one, and its timestamp is where its set starts in the event's
+livestream. Every other video goes in links.csv. A video is listed once per performance
+(or event), and an alternate needs the main video (an event's: its livestream) it's an
+alternate of. A video in parts has no main video: every part is a links.csv row
+(Part 1, Part 2, ...) and the video_url (or livestream) is blank.
 
 Every file has a `secondary_source` column (a compilation the row was taken from)
 and, except links.csv, a `source` column (the primary source); a link's URL is its
@@ -58,6 +61,37 @@ LINK_KINDS = ("alternate", "part", "video", "livestream", "event page")
 # A URL in a field ends at whitespace, ';' or ',' (YouTube links never contain them).
 URL = re.compile(r"https?://[^\s;,]+")
 YOUTUBE_ID = re.compile(r"(?:youtu\.be/|youtube\.com/(?:watch\?(?:[^#]*&)?v=|shorts/|embed/|live/))([\w-]{11})")
+YOUTUBE = re.compile(r"(youtu\.be/|youtube\.com/)")
+YOUTUBE_PLAYLIST = re.compile(r"youtube\.com/playlist\?")
+# A time in a video: 1:02:15 or 2:15.
+TIMESTAMP = re.compile(r"^(?:(\d+):)?(\d{1,2}):(\d{2})$")
+
+
+def at_time(url: str | None, timestamp: str | None) -> str | None:
+    """A YouTube link that starts at the timestamp (1:02:15), when there is one; any other link as it is.
+    The same as web.at_time, which can't import this: the public site ships sacaa/web.py on its own."""
+    m = TIMESTAMP.match(timestamp or "")
+    if not url or not m or not YOUTUBE.search(url):
+        return url
+    seconds = int(m.group(1) or 0) * 3600 + int(m.group(2)) * 60 + int(m.group(3))
+    url = re.sub(r"([?&])t=[^&#]*&?", r"\1", url).rstrip("?&")     # a start time it already has
+    return f"{url}{'&' if '?' in url else '?'}t={seconds}"
+
+
+def event_videos(row: dict, where: str) -> tuple[str | None, str | None]:
+    """events.csv's livestream (the whole show) and playlist (the teams' sets), each one link."""
+    if "video_url" in row:
+        raise SystemExit(f"{where}: events.csv has no video_url column now; put the whole show (a "
+                         "livestream or a recording) in livestream, and a playlist of the teams' sets in playlist")
+    livestream = one_url(row.get("livestream") or "", "livestream", where, OTHER_EVENT_VIDEOS)
+    playlist = one_url(row.get("playlist") or "", "playlist", where,
+                       "a playlist of the teams' sets; add any others to data/results/links.csv with the team left blank")
+    if livestream and YOUTUBE_PLAYLIST.search(livestream):
+        raise SystemExit(f"{where}: livestream is a YouTube playlist; put it in playlist")
+    if playlist and YOUTUBE_ID.search(playlist) and "list=" not in playlist:
+        raise SystemExit(f"{where}: playlist is a single YouTube video; put it in livestream if it's the whole "
+                         "show, or on the team's row in performances.csv if it's one set")
+    return livestream, playlist
 
 
 def one_url(value: str, column: str, where: str, others: str) -> str | None:
@@ -164,12 +198,13 @@ def load_events(ctx: Ctx) -> dict:
                       f"{name}: the {' and '.join(same)} given here {'are' if len(same) > 1 else 'is'} the "
                       "competition's own already; leave it blank in events.csv (it's only for a season "
                       "held somewhere else, or by someone else).")
+        livestream, playlist = event_videos(row, where)
         event_id = ctx.db.execute(
             "INSERT INTO event (name, competition_id, season, date, venue, address, school_id, host,"
-            " format, status, video_url, notes, data_ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " format, status, livestream, playlist, notes, data_ref)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (name, comp_id, season, date, venue, address, school_id, host,
-             fmt, status, one_url(row["video_url"], "video_url", where, OTHER_EVENT_VIDEOS),
-             row["notes"] or None, where),
+             fmt, status, livestream, playlist, row["notes"] or None, where),
         ).lastrowid
         cite(ctx, "event", event_id, row, where)
         events[k] = (event_id, circuits)
@@ -214,6 +249,21 @@ def performance_for(ctx: Ctx, event_id: int, team_id: int, what: str, where: str
 # ---------------------------------------------------------------- performances, awards, links
 
 
+def performance_timestamp(ctx: Ctx, event_id: int, value: str, where: str) -> tuple[str | None, str | None]:
+    """A set's timestamp in its event's livestream, and the livestream link that starts there."""
+    value = value.strip()
+    if not value:
+        return None, None
+    if not TIMESTAMP.match(value):
+        raise SystemExit(f"{where}: timestamp {value!r} should be a time in the event's livestream, "
+                         "like 1:02:15 or 12:05")
+    name, livestream = ctx.db.execute("SELECT name, livestream FROM event WHERE id = ?", (event_id,)).fetchone()
+    if not livestream:
+        raise SystemExit(f"{where}: timestamp {value} is a time in {name}'s livestream, and it has none; "
+                         "add it to the livestream column of data/results/events.csv")
+    return value, at_time(livestream, value)
+
+
 def load_performances(ctx: Ctx):
     placed = []
     for where, row in rows("performances.csv"):
@@ -239,11 +289,13 @@ def load_performances(ctx: Ctx):
                 " WHERE p.event_id = ? AND p.show_order = ?", (event_id, show_order)).fetchone()):
             raise SystemExit(f"{where}: show_order {show_order} is already {other[0]}'s slot at this event "
                              f"({other[1]}); two teams can't perform in the same slot")
+        timestamp, livestream_url = performance_timestamp(ctx, event_id, row.get("timestamp") or "", where)
         perf_id = ctx.db.execute(
-            "INSERT INTO performance (id, event_id, team_id, placement, show_order, title, video_url, notes, data_ref)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO performance (id, event_id, team_id, placement, show_order, title, video_url,"
+            " timestamp, livestream_url, notes, data_ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (int(row["id"]), event_id, team_id, placement, show_order, row.get("title") or None,
-             one_url(row["video_url"], "video_url", where, OTHER_VIDEOS), row["notes"] or None, where),
+             one_url(row["video_url"], "video_url", where, OTHER_VIDEOS), timestamp, livestream_url,
+             row["notes"] or None, where),
         ).lastrowid
         cite(ctx, "performance", perf_id, row, where)
         if placement is not None:
@@ -302,7 +354,8 @@ def load_awards(ctx: Ctx):
 
 OTHER_VIDEOS = ("the main video; add each of the others to data/results/links.csv for this team as an "
                 "alternate (a video in parts lists every part there and leaves video_url blank)")
-OTHER_EVENT_VIDEOS = "the full show; add any others to data/results/links.csv with the team left blank"
+OTHER_EVENT_VIDEOS = ("the whole show; add any others to data/results/links.csv with the team left blank "
+                      "(another day's livestream as a livestream, another recording as an alternate)")
 
 
 def load_links(ctx: Ctx):
@@ -323,13 +376,18 @@ def load_links(ctx: Ctx):
         team_id = team_for(ctx, row["team"], circuits, where) if row["team"] else None
         perf_id = performance_for(ctx, event_id, team_id, "link", where) if team_id else None
 
-        # A video is listed once per performance (or event), main video included.
+        # A video is listed once per performance (or event), main video included. An event's main
+        # video is its livestream; its playlist counts as listed too.
         owner = ("performance", perf_id) if perf_id else ("event", event_id)
+        column = "video_url" if perf_id else "livestream"
         if owner not in seen:
-            main_url, data_ref = ctx.db.execute(f"SELECT video_url, data_ref FROM {owner[0]} WHERE id = ?",
-                                                (owner[1],)).fetchone()
-            main[owner] = f"the video_url in {data_ref or 'Ekta'}" if main_url else None
+            main_url, playlist, data_ref = ctx.db.execute(
+                f"SELECT {column}, {'NULL' if perf_id else 'playlist'}, data_ref FROM {owner[0]} WHERE id = ?",
+                (owner[1],)).fetchone()
+            main[owner] = f"the {column} in {data_ref or 'Ekta'}" if main_url else None
             seen[owner] = {video_key(main_url): main[owner]} if main_url else {}
+            if playlist:
+                seen[owner][video_key(playlist)] = f"the playlist in {data_ref}"
         whose = f"{ctx.team_names[team_id]} at this event" if team_id else "this event"
         if (k := video_key(url)) in seen[owner]:
             raise SystemExit(f"{where}: this video is already listed for {whose} ({seen[owner][k]}); "
@@ -337,10 +395,13 @@ def load_links(ctx: Ctx):
         main_file = "data/results/performances.csv" if team_id else "data/results/events.csv"
         if row["kind"] == "alternate" and not main[owner]:
             raise SystemExit(f"{where}: an alternate needs a main video, and {whose} has none; put the main "
-                             f"video in video_url in {main_file}")
+                             f"video in {column} in {main_file}")
         if row["kind"] == "part" and main[owner]:
             raise SystemExit(f"{where}: a video in parts has no main video, but {whose} has one ({main[owner]}); "
-                             f"list every part here (Part 1, Part 2, ...) and leave video_url blank in {main_file}")
+                             f"list every part here (Part 1, Part 2, ...) and leave {column} blank in {main_file}")
+        if row["kind"] == "livestream" and not team_id and not main[owner]:
+            raise SystemExit(f"{where}: this event has no livestream yet; put it in the livestream column of "
+                             f"{main_file} (a link here is for another one, like a second day's)")
         seen[owner][k] = where
 
         link_id = ctx.db.execute(

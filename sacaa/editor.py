@@ -61,7 +61,7 @@ TEMPLATES = Path(__file__).parent / "templates"
 # Every form: its CSV and the columns it fills in (competition and season come from the event).
 FORMS = {
     "performances": ("results/performances.csv",
-                   ["placement", "show_order", "team", "title", "video_url", "notes", "source", "secondary_source"]),
+                   ["placement", "show_order", "team", "title", "video_url", "timestamp", "notes", "source", "secondary_source"]),
     "awards": ("results/awards.csv",
                ["category", "people", "team", "whole_team", "song",
                 "notes", "source", "secondary_source"]),
@@ -545,6 +545,7 @@ async def index(datasette, request):
 async def _event(db: Database, name: str):
     res = await db.execute(
         "SELECT e.id, e.name, c.name AS competition, e.season, e.date, e.venue, e.address, e.format, e.status,"
+        " e.livestream, e.playlist,"
         " coalesce(e.data_ref, '') AS data_ref FROM event e JOIN competition c ON c.id = e.competition_id"
         " WHERE e.name = ?", [name])
     return res.first()
@@ -572,8 +573,9 @@ async def _event_page(datasette, request, error: tuple[str, str] | None = None,
         [event["id"]])).rows
     videos: dict[str, list[dict]] = {}       # team -> its main video, then its links
     for v in (await db.execute("SELECT team, kind, url, notes FROM performance_videos WHERE event_id = ?"
-                               " ORDER BY performance_id, link_order", [event["id"]])).rows:
-        label = "video" if v["kind"] == "main" else (v["notes"] if v["kind"] == "part" and v["notes"] else v["kind"])
+                               " ORDER BY performance_id, link_order, kind = 'livestream'", [event["id"]])).rows:
+        label = ("video" if v["kind"] == "main" else v["notes"] if v["kind"] == "part" and v["notes"] else
+                 f"livestream {v['notes']}" if v["kind"] == "livestream" and v["notes"] else v["kind"])
         videos.setdefault(v["team"], []).append({"url": v["url"], "label": label, "notes": v["notes"]})
     next_place, next_slot = (await db.execute(
         "SELECT coalesce(max(placement), 0) + 1, max(show_order) + 1 FROM performance WHERE event_id = ?",

@@ -66,7 +66,7 @@ def test_fill_leaves_a_file_open_in_libreoffice_alone(data):
 
 def test_gaps(data, monkeypatch, capsys):
     monkeypatch.setattr(b, "DATA", data)
-    assert ids.main(["gaps"]) == 0
+    assert ids.main(["gaps"]) == 1                      # links.csv: 12 and 14 moved into events.csv
     assert "data/results/awards.csv: no gaps" in capsys.readouterr().out
     path = awards_csv(data)
     for old, new in (("3", ""), ("7", ""), ("8", ""), ("9", ""), ("279", "")):

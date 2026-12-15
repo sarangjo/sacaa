@@ -10,9 +10,7 @@ id,competition,season,team,kind,url,notes,secondary_source
 9,Anahat,2015-16,UTD Dhunki,alternate,https://www.youtube.com/watch?v=_IZKjc06ce4,,asa-xlsx Anahat!G12
 10,Anahat,2016-17,,event page,https://www.eventbrite.com/e/uc-berkeley-indus-presents-anahat-2016-tickets-29063797601?fbclid=IwAR2cYswA2blDYsWZ0G7g8k7zPA_A8OSD6xJ-JweK3qArz8yKPXe9IVmohIY#,,asa-xlsx Anahat!A13
 11,Anahat,2016-17,USC Asli Baat,alternate,https://www.youtube.com/watch?v=erEZ1nLmvbI,,asa-xlsx Anahat!Q13
-12,Anahat,2018-19,,livestream,https://www.facebook.com/ucbindus/videos/vb.100009311764636/2185808005072904/,,asa-xlsx Anahat!A15
 13,Mehfil@UCSB,2020-21,UC Davis Jhankaar,video,https://www.youtube.com/watch?v=qAosLbg84Cc,Outstanding South-Asian Solo,asa-xlsx Mehfil@UCSB!E2
-14,Sahana,2018-19,,livestream,https://www.youtube.com/watch?v=EHhsMNOJPBw,,asa-xlsx Sahana!A3
 15,Gathe Raho,2008-09,UMich Maize Mirchi,video,https://www.youtube.com/watch?v=ge_1nRvmF3A,,asa-xlsx Gathe Raho!C2
 16,Gathe Raho,2008-09,UMich Maize Mirchi,video,https://www.youtube.com/watch?v=Q4q0HOf7ASw,,asa-xlsx Gathe Raho!C2
 17,Gathe Raho,2009-10,Northwestern Brown Sugar,part,https://www.youtube.com/watch?v=BLZcAhyWUvY,Part 1,asa-xlsx Gathe Raho!B3
@@ -93,8 +91,6 @@ id,competition,season,team,kind,url,notes,secondary_source
 92,Steel City Sapna,2024-25,UC Junoon,alternate,https://youtu.be/Ze8Lym2OTo8,Back row,
 93,Steel City Sapna,2024-25,Swara,alternate,https://youtu.be/76gEfjBAlBA,Back row,
 94,Steel City Sapna,2024-25,JHU Kranti,alternate,https://youtu.be/jlpuTKWkZOw,Back row,
-95,Iktara,2025-26,,livestream,https://www.youtube.com/live/zhS4eYNlgI8,,
-96,Origins,2025-26,,livestream,https://www.youtube.com/live/uNULFCocTS0,,
 97,Origins,2025-26,JHU Shakti,alternate,https://youtu.be/2_O48oPJAd0,Back row,
 98,Origins,2025-26,UMD Moksha,alternate,https://youtu.be/3JQUHlqlU0A,Back row,
 99,Origins,2025-26,Natya at UW,alternate,https://youtu.be/vADFnpODAcw,Back row,
@@ -104,12 +100,10 @@ id,competition,season,team,kind,url,notes,secondary_source
 103,Origins,2025-26,Rice Rasikas,alternate,https://youtu.be/-PDTQIHjNCM,Back row,
 104,Origins,2025-26,NCSU Thandav,alternate,https://youtu.be/UGF9HX1WUa8,Back row,
 105,Origins,2025-26,UTD Rangam,alternate,https://youtu.be/V7aiDplIS4w,Back row,
-106,Origins,2024-25,,livestream,https://www.youtube.com/live/XOqIcZyhOmU,,
 107,Origins,2024-25,JHU Shakti,alternate,https://youtu.be/mB_EkUpAEIc,Back row,
 108,Origins,2024-25,Pitt Nrityamala,alternate,https://youtu.be/zKqqa1nehdE,Back row,
 109,Origins,2024-25,Natya at UW,alternate,https://youtu.be/A2xP94dur2U,Back row,
 110,Origins,2024-25,Natya at Berkeley,alternate,https://youtu.be/GzqUgkLfRGI,Back row,
-111,Origins,2023-24,,livestream,https://www.youtube.com/live/mbBoqWc0QZ4,,
 112,Origins,2023-24,UT Nritya Sangam,alternate,https://youtu.be/06cnl5HsCRo,Back row,
 113,Origins,2023-24,GT Pulse,alternate,https://youtu.be/m4g8nAddwRY,Back row,
 114,Origins,2023-24,TAMU Sahithya,alternate,https://youtu.be/lNLGL7rOKZs,Back row,
@@ -118,7 +112,6 @@ id,competition,season,team,kind,url,notes,secondary_source
 117,Origins,2023-24,UNC Ek Taal,alternate,https://youtu.be/GRCl6na5aEk,Back row,
 118,Origins,2023-24,Natya at UW,alternate,https://youtu.be/WFLDJ2fhY1g,Back row,
 119,Origins,2023-24,JHU Shakti,alternate,https://youtu.be/rHJJnHrVq4M,Back row,
-120,Origins,2022-23,,livestream,https://www.youtube.com/live/ED6neym0WIg,,
 121,Origins,2022-23,Natya at UW,alternate,https://youtu.be/a2o1kvCs_V0,Back row,
 122,Origins,2022-23,UTD Rangam,alternate,https://youtu.be/-eZ8TrxdQ7Y,Back row,
 123,Origins,2022-23,UMD Moksha,alternate,https://youtu.be/aIrB_EfMq1U,Back row,
@@ -128,7 +121,6 @@ id,competition,season,team,kind,url,notes,secondary_source
 127,Origins,2022-23,UT Nritya Sangam,alternate,https://youtu.be/-uKhTeEQcnU,Back row,
 128,Origins,2022-23,GT Pulse,alternate,https://youtu.be/cgIIly7ZyiU,Back row,
 129,Origins,2020-21,Penn State Natya,video,https://youtu.be/vqr_vu6f0-w,,
-130,Laasya,2024-25,,livestream,https://www.youtube.com/live/GzGH40q3zPw,,
 131,Laasya,2024-25,GT Pulse,alternate,https://youtu.be/U_szWEslTUM,Back row,
 132,Laasya,2024-25,RU Natya,alternate,https://youtu.be/iwTYioCxT3s,Back row,
 133,Laasya,2024-25,JHU Shakti,alternate,https://youtu.be/y_q4mu6Owqg,Back row,

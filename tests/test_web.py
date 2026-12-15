@@ -164,14 +164,16 @@ def test_seasons_page(pages, data):
 
 def test_seasons_page_links(pages, data):
     db = sqlite3.connect(data.parent / "t.db")
-    db.execute("UPDATE event SET video_url = 'https://youtu.be/show' WHERE name = 'Jeena 2017-18'")
+    db.execute("UPDATE event SET livestream = 'https://youtu.be/show', playlist = 'https://www.youtube.com/playlist?list=PL1'"
+               " WHERE name = 'Jeena 2017-18'")
     event_id = db.execute("SELECT id FROM event WHERE name = 'Jeena 2017-18'").fetchone()[0]
     db.execute("INSERT INTO link (event_id, kind, url, notes) VALUES (?, 'page', 'https://example.org/r', 'Results')",
                [event_id])
     db.commit()
     jeena = next(r for r in re.findall(r"<tr[^>]*>.*?</tr>", pages("/seasons/2017-18").text, re.DOTALL)
                  if 'href="/competitions/jeena/2017-18"' in r)
-    assert '<a href="https://youtu.be/show" target="_blank" rel="noopener">Full show</a>' in jeena
+    assert '<a href="https://youtu.be/show" target="_blank" rel="noopener">Livestream</a>' in jeena
+    assert '<a href="https://www.youtube.com/playlist?list=PL1" target="_blank" rel="noopener">Playlist</a>' in jeena
     assert '<a href="https://example.org/r" target="_blank" rel="noopener">Results</a>' in jeena
 
 
@@ -218,6 +220,21 @@ def test_performance_titles_are_shown(data):
     ds = Datasette([str(data.parent / "t.db")], plugins_dir=str(ROOT / "plugins"))
     assert "TAMU Swaram Kahaani" in text(pages_text(ds, "/competitions/jeena/2017-18"))
     assert "Jeena Kahaani" in text(pages_text(ds, "/teams/tamu-swaram"))
+
+
+def test_livestreams_playlists_and_timestamps(data):
+    events = data / "results" / "events.csv"
+    events.write_text(events.read_text().replace("watch?v=k7jCFx5c8BM,,", "watch?v=k7jCFx5c8BM,https://www.youtube.com/playlist?list=PL1,", 1))
+    ids.rewrite(data / "results" / "performances.csv", {2: {"timestamp": "12:05"}})       # TAMU Swaram
+    b.build(data.parent / "t.db", data.parent)
+    ds = Datasette([str(data.parent / "t.db")], plugins_dir=str(ROOT / "plugins"))
+    page = pages_text(ds, "/competitions/jeena/2017-18")
+    assert '<a href="https://www.youtube.com/watch?v=k7jCFx5c8BM" target="_blank" rel="noopener">Livestream</a>' in page
+    assert '<a href="https://www.youtube.com/playlist?list=PL1" target="_blank" rel="noopener">Playlist</a>' in page
+    assert 'href="https://www.youtube.com/watch?v=k7jCFx5c8BM&amp;t=725"' in page and "Livestream at 12:05" in page
+    assert "Livestream at 12:05" in pages_text(ds, "/teams/tamu-swaram")
+    comp = pages_text(ds, "/competitions/jeena")
+    assert ">Livestream</a> · <a href=\"https://www.youtube.com/playlist?list=PL1\"" in comp
 
 
 def test_sources_say_when_they_were_retrieved(data):

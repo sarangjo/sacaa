@@ -10,6 +10,7 @@
   .ar-fields label[hidden] { display: none; }
   .ar-fields input[type=text], .ar-fields select { font-size: 1rem; padding: 0.25em 0.4em; }
   .ar-fields .ar-num { width: 4em; }
+  .ar-fields .ar-time { width: 6em; }
   .ar-fields .ar-wide { width: 16em; }
   .ar-fields .ar-mid { width: 11em; }
   .ar-fields .ar-url { width: 34em; }
@@ -34,6 +35,11 @@
   {% if e.status != "held" %} · <strong>{{ e.status }}</strong>{% endif %}
   · from {% if from_ekta %}Ekta{% else %}<code>{{ e.data_ref }}</code>{% endif %}
   · <a href="{{ event_results_url }}">event_results</a>
+</p>
+<p class="ar-meta">
+  {% if e.livestream %}<a href="{{ e.livestream }}">Livestream</a>{% else %}No livestream{% endif %}
+  · {% if e.playlist %}<a href="{{ e.playlist }}">Playlist</a>{% else %}no playlist{% endif %}
+  (the <code>livestream</code> and <code>playlist</code> columns of <code>data/results/events.csv</code>)
 </p>
 
 {% if undo %}
@@ -120,6 +126,7 @@
     {{ field("performances", "team", "Team", "ar-wide", list="ar-teams", required=True) }}
     {{ field("performances", "title", "Title or theme") }}
     {{ field("performances", "video_url", "Video URL (main)", "ar-url") }}
+    {{ field("performances", "timestamp", "Livestream time", "ar-time") }}
     <div class="ar-break"></div>
     {{ field("performances", "notes", "Notes") }}
     {{ field("performances", "source", "Source (primary)", "ar-src") }}
@@ -130,7 +137,9 @@
   <p class="ar-meta">Adds a row to <code>{{ files.performances }}</code>. A team that isn't known yet can be created on
   the next page. Leave the place blank for a team that competed but
   didn't place; two teams with the same place is a tie. Show order is the team's slot in the running order (1 = first
-  on stage); leave it blank if it isn't known. Title or theme is the set's name, if it had one (e.g. Kahaani).</p>
+  on stage); leave it blank if it isn't known. Title or theme is the set's name, if it had one (e.g. Kahaani). Livestream time is where the set
+  starts in the event's livestream (e.g. 1:02:15){% if not e.livestream %}; this event has no livestream yet, so add
+  it to <code>data/results/events.csv</code> first{% endif %}.</p>
 </form>
 
 <h2 id="awards">Add an award</h2>

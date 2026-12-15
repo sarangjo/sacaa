@@ -23,10 +23,11 @@
   {% if e.status == "cancelled" %}<span class="chip cancelled">Cancelled</span>{% endif %}
   {% for d in designations %}<span class="chip desig">{{ d }}</span>{% endfor %}
 </div>
-{% if e.video_url or event_links %}
+{% if e.livestream or e.playlist or event_links %}
 <p class="videos">
-  {% if e.video_url %}<a href="{{ e.video_url }}" target="_blank" rel="noopener">Full show</a>{% endif %}
-  {% for l in event_links %}{% if e.video_url or not loop.first %} · {% endif %}<a href="{{ l.url }}" target="_blank" rel="noopener">{{ l.notes or l.kind|capitalize }}</a>{{ m.cites(l.cites) }}{% endfor %}
+  {% if e.livestream %}<a href="{{ e.livestream }}" target="_blank" rel="noopener">Livestream</a>{% endif %}
+  {%- if e.playlist %}{% if e.livestream %} · {% endif %}<a href="{{ e.playlist }}" target="_blank" rel="noopener">Playlist</a>{% endif %}
+  {% for l in event_links %}{% if e.livestream or e.playlist or not loop.first %} · {% endif %}<a href="{{ l.url }}" target="_blank" rel="noopener">{{ l.notes or l.kind|capitalize }}</a>{{ m.cites(l.cites) }}{% endfor %}
 </p>
 {% endif %}
 {% if e.notes %}<p>{{ e.notes }}</p>{% endif %}

@@ -221,7 +221,7 @@ class Site:
             return out
         for v in await self.rows(
                 "SELECT performance_id, kind, url, notes FROM performance_videos"
-                f" WHERE performance_id IN ({', '.join('?' * len(ids))}) ORDER BY performance_id, link_order", ids):
+                f" WHERE performance_id IN ({', '.join('?' * len(ids))}) ORDER BY performance_id, link_order, kind = 'livestream'", ids):
             out[v["performance_id"]].append({"url": v["url"], "label": _video_label(v), "notes": v["notes"]})
         return out
 
@@ -254,6 +254,8 @@ def _video_label(v) -> str:
         return "Video"
     if v["kind"] == "part":
         return v["notes"] or "Part"
+    if v["kind"] == "livestream" and v["notes"]:
+        return f"Livestream {v['notes']}"        # the set in the event's livestream: "Livestream at 1:02:15"
     return v["kind"].capitalize()
 
 
@@ -515,7 +517,7 @@ async def seasons(request, datasette):
     if season not in all_seasons:
         return await _not_found(site, "season")
     events = await site.rows(
-        "SELECT e.id, e.season, e.date, e.video_url, c.id AS comp_id, c.name AS competition, c.type,"
+        "SELECT e.id, e.season, e.date, e.livestream, e.playlist, c.id AS comp_id, c.name AS competition, c.type,"
         " el.logo FROM event e JOIN competition c ON c.id = e.competition_id"
         " JOIN event_logo el ON el.event_id = e.id WHERE e.status = 'held' AND e.season = ?"
         " ORDER BY c.type = 'championship' DESC, e.date DESC, c.name COLLATE NOCASE", [season])
@@ -529,7 +531,7 @@ async def seasons(request, datasette):
             links[lk["event_id"]].append({"url": lk["url"], "label": lk["notes"] or lk["kind"].capitalize()})
     for e in events:
         e["by_place"] = {n: [p for p in podiums[e["id"]] if p["placement"] == n] for n in (1, 2, 3)}
-        e["links"] = ([{"url": e["video_url"], "label": "Full show"}] if e["video_url"] else []) + links[e["id"]]
+        e["links"] = [{"url": e[k], "label": k.capitalize()} for k in ("livestream", "playlist") if e[k]] + links[e["id"]]
     i = all_seasons.index(season)
     nav = {"prev": all_seasons[i - 1] if i > 0 else None,
            "next": all_seasons[i + 1] if i + 1 < len(all_seasons) else None}
