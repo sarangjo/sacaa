@@ -69,6 +69,13 @@
     {% endfor %}
     </tbody>
   </table>
+  {% for st in season.sets %}
+  <div class="set">
+    <h4>{{ "Set" if not st.label else st.label ~ " set" }}{{ m.cites(st.cites) }}
+      <span class="muted small" style="font-weight: 400">· performed at {{ m.performed_at(st.performed_at) }}</span></h4>
+    {{ m.set_list(st) }}
+  </div>
+  {% endfor %}
 </div>
 {% endfor %}
 {{ m.footnotes(notes) }}

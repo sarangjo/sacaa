@@ -22,14 +22,49 @@
 <span class="videos">{% for v in list %}{% if not loop.first %} · {% endif %}<a href="{{ v.url }}" target="_blank" rel="noopener"{% if v.notes %} title="{{ v.notes }}"{% endif %}>{{ v.label }}</a>{% endfor %}</span>
 {%- endmacro %}
 
+{# An award's song, each of its songs linked to the song's page when the award is linked to a set piece. #}
+{% macro award_song(a) -%}
+<i>{% for p in a.songs %}{% if p.id %}<a href="{{ song_url(p.id) }}">{{ p.text }}</a>{% else %}{{ p.text }}{% endif %}{% endfor %}</i>
+{%- endmacro %}
+
 {% macro award_line(a, team_link=False) -%}
 <div class="award">
   <span class="cat">{{ a.category }}</span>
   {%- if a.winners %} · {{ a.winners }}{% endif %}
   {%- if team_link %} · <a href="{{ team_url(a.team_id) }}">{{ a.team }}</a>{% endif %}
-  {%- if a.song_title %} · <i>{{ a.song_title }}</i>{% endif %}
+  {%- if a.song_title %} · {{ award_song(a) }}{% endif %}
   {{- cites(a.cites) }}
 </div>
+{%- endmacro %}
+
+{# A set's pieces in order: each one's title, its songs (linked) with who they're by, and its arrangers. #}
+{% macro set_piece(it, here) -%}
+    {%- if it.title %}<b>{{ it.title }}</b>{% if it.songs %}: {% endif %}{% endif %}
+    {%- for sg in it.songs %}{% if not loop.first %} / {% endif %}
+      {%- if sg.id == here %}<b>{{ sg.title }}</b>{% else %}<a href="{{ song_url(sg.id) }}">{{ sg.title }}</a>{% endif %}
+      {%- if sg.by %} <span class="muted small">({{ sg.by }})</span>{% endif %}{% endfor %}
+    {%- if it.arrangers %} <span class="muted small">· arr. {{ it.arrangers }}</span>{% endif %}
+    {%- for a in it.awards or [] %}<div class="award small"><span class="cat">{{ a.category }}</span>
+      {%- if a.people %} · {{ a.people }}{% endif %} · <a href="{{ event_url(a.comp_id, a.season) }}">{{ a.competition }}</a></div>{% endfor %}
+    {%- if it.notes %}<div class="muted small">{{ it.notes }}</div>{% endif %}
+{%- endmacro %}
+{# Pieces whose place in the set isn't known come after the others, unnumbered. #}
+{% macro set_list(st, here=None) -%}
+{% set placed = st["items"]|selectattr("position")|list %}
+{% set unplaced = st["items"]|rejectattr("position")|list %}
+{% if placed %}<ol class="setlist">
+  {% for it in placed %}<li value="{{ it.position }}">{{ set_piece(it, here) }}</li>
+  {% endfor %}
+</ol>{% endif %}
+{% if unplaced %}<ul class="setlist"{% if placed %} title="Place in the set not known"{% endif %}>
+  {% for it in unplaced %}<li>{{ set_piece(it, here) }}</li>
+  {% endfor %}
+</ul>{% if placed %}<div class="muted small">Order not known for the last {{ unplaced|length }}.</div>{% endif %}{% endif %}
+{%- endmacro %}
+
+{# Where a set was performed: competition links. #}
+{% macro performed_at(list) -%}
+{% for x in list %}{% if not loop.first %}, {% endif %}<a href="{{ event_url(x.comp_id, x.season) }}">{{ x.competition }}</a>{% endfor %}
 {%- endmacro %}
 
 {% macro links_row(links) -%}

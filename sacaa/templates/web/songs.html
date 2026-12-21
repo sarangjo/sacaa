@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% set section = "songs" %}
+{% block title %}Songs{% endblock %}
+{% block content %}
+<h1>Songs</h1>
+{% if songs %}
+<p class="muted">{{ songs|length }} song{{ "s" if songs|length != 1 }} in the teams' sets. Click a heading to sort.</p>
+<input class="filter" type="search" placeholder="Filter by song, artist, film…" data-rows="#songs tbody tr" autofocus>
+<table class="list" id="songs">
+  <thead><tr>
+    <th data-sort="text">Song</th><th data-sort="text">By</th><th data-sort="text" class="wide">From</th>
+    <th data-sort="num" class="num">Arrangements</th><th data-sort="num" class="num wide">Teams</th>
+  </tr></thead>
+  <tbody>
+  {% for s in songs %}
+  <tr>
+    <td data-value="{{ s.title }}"><a href="{{ song_url(s.id) }}">{{ s.title }}</a></td>
+    <td>{{ s.by or "" }}</td>
+    <td class="wide">{{ s.from_title or "" }}{% if s.year %} <span class="muted">{{ "(%s)"|format(s.year) if s.from_title else s.year }}</span>{% endif %}</td>
+    <td class="num">{{ s.arrangements or "" }}</td>
+    <td class="num wide">{{ s.teams or "" }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="muted">No set lists recorded yet.</p>
+{% endif %}
+{% endblock %}
+{% block scripts %}{{ m.table_script() }}{% endblock %}

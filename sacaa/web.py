@@ -7,6 +7,7 @@ Served by Datasette next to its tables (plugins/sacaa_web.py loads it), at
     /competitions, /competitions/<c>    every competition; one competition's events
     /competitions/<c>/<season>          one event: placings, the other teams, awards
     /seasons, /seasons/<season>         every event of a season with its top three (the latest by default)
+    /songs, /songs/<song>               every song in a set; one song with every arrangement of it
     /map                                teams and competitions on a map
 
 Display only: it reads the database and writes nothing, so it's safe on the public site.
@@ -102,6 +103,14 @@ def profile_links(row) -> list[dict]:
 
 
 YOUTUBE = re.compile(r"(youtu\.be/|youtube\.com/)")
+# Between the songs of a mashup, as awards write it ("Alive x Maahi Ve"); as in sacaa/sets.py,
+# which the public site doesn't have.
+MASHUP = re.compile(r"(\s+x\s+|\s*/\s*)", re.IGNORECASE)
+
+
+def name_key(s: str) -> str:
+    """Matching key for names, as the build has it: case, punctuation and spacing don't count."""
+    return " ".join(re.sub(r"[^\w&+]+", " ", s.casefold()).split())
 TIMESTAMP = re.compile(r"^(?:(\d+):)?(\d{1,2}):(\d{2})$")
 
 
@@ -183,8 +192,14 @@ class Site:
             "SELECT t.id, t.name, c.slug AS extra FROM team t JOIN circuit c ON c.id = t.circuit_id ORDER BY t.id"))
         self.comp_slug = _unique_slugs(await self.rows(
             "SELECT id, name, type AS extra FROM competition ORDER BY id"))
+        # A song's clash gets who it's by: kabira-pritam.
+        self.song_slug = _unique_slugs(await self.rows(
+            "SELECT s.id, s.title AS name, (SELECT a.name FROM song_artist sa JOIN artist a ON a.id = sa.artist_id"
+            "   WHERE sa.song_id = s.id ORDER BY sa.role = 'composer', sa.position LIMIT 1) AS extra"
+            " FROM song s ORDER BY s.id"))
         self.team_by_slug = {s: i for i, s in self.team_slug.items()}
         self.comp_by_slug = {s: i for i, s in self.comp_slug.items()}
+        self.song_by_slug = {s: i for i, s in self.song_slug.items()}
 
     # page addresses
     def path(self, p: str) -> str:
@@ -198,6 +213,9 @@ class Site:
 
     def event_url(self, comp_id: int, season: str) -> str:
         return self.path(f"/competitions/{self.comp_slug[comp_id]}/{season}")
+
+    def song_url(self, song_id: int) -> str:
+        return self.path(f"/songs/{self.song_slug[song_id]}")
 
     async def citations(self, entity: str, ids) -> dict[int, list[dict]]:
         """Each record's citations, primary sources first."""
@@ -225,15 +243,85 @@ class Site:
             out[v["performance_id"]].append({"url": v["url"], "label": _video_label(v), "notes": v["notes"]})
         return out
 
+    async def sets(self, set_ids, notes: Notes) -> dict[int, dict]:
+        """Each set with its pieces in order (their songs and arrangers), the events it was
+        performed at, and its sources (footnote numbers)."""
+        ids = list(dict.fromkeys(i for i in set_ids if i))
+        out: dict[int, dict] = {}
+        if not ids:
+            return out
+        marks = ", ".join("?" * len(ids))
+        for st in await self.rows(f"SELECT id, team_id, season, label FROM team_set WHERE id IN ({marks})", ids):
+            out[st["id"]] = {**st, "items": [], "performed_at": [], "cites": []}
+        items = {}
+        for it in await self.rows(
+                "SELECT si.id, si.set_id, si.position, si.title, si.notes,"
+                " (SELECT group_concat(pe.name, ', ') FROM set_item_arranger sa JOIN person pe ON pe.id = sa.person_id"
+                "   WHERE sa.set_item_id = si.id) AS arrangers"
+                f" FROM set_item si WHERE si.set_id IN ({marks})"
+                " ORDER BY si.set_id, si.position IS NULL, si.position, si.id", ids):
+            items[it["id"]] = {**it, "songs": []}
+            out[it["set_id"]]["items"].append(items[it["id"]])
+        for sg in await self.rows(
+                f"SELECT sis.set_item_id, s.id, s.title, {SONG_BY} AS by FROM set_item_song sis"
+                " JOIN song s ON s.id = sis.song_id JOIN set_item si ON si.id = sis.set_item_id"
+                f" WHERE si.set_id IN ({marks}) ORDER BY sis.set_item_id, sis.position", ids):
+            items[sg["set_item_id"]]["songs"].append(sg)
+        for p in await self.rows(
+                "SELECT p.set_id, p.event_id, e.season, c.id AS comp_id, c.name AS competition"
+                " FROM performance p JOIN event e ON e.id = p.event_id JOIN competition c ON c.id = e.competition_id"
+                f" WHERE p.set_id IN ({marks}) ORDER BY e.date, c.name", ids):
+            out[p["set_id"]]["performed_at"].append(p)
+        for a in [] if not items else await self.rows(
+                "SELECT a.set_item_id, ac.name AS category, c.id AS comp_id, c.name AS competition, e.season,"
+                " CASE WHEN a.whole_team THEN NULL ELSE (SELECT group_concat(pe.name, ', ') FROM award_person ap"
+                "   JOIN person pe ON pe.id = ap.person_id WHERE ap.award_id = a.id) END AS people"
+                " FROM award a JOIN award_category ac ON ac.id = a.category_id"
+                " JOIN performance p ON p.id = a.performance_id JOIN event e ON e.id = p.event_id"
+                f" JOIN competition c ON c.id = e.competition_id WHERE a.set_item_id IN ({', '.join('?' * len(items))})"
+                " ORDER BY e.date, c.name, ac.id", list(items)):
+            items[a["set_item_id"]].setdefault("awards", []).append(a)
+        cites = await self.citations("set_item", list(items))
+        for it in items.values():
+            st = out[it["set_id"]]
+            st["cites"] += [n for n in notes.cite(cites[it["id"]]) if n not in st["cites"]]
+        return out
+
     async def awards(self, where: str, params) -> list[dict]:
+        """Awards, each with its song in parts, linked to the songs' pages where it's in a set piece:
+        a["songs"] = [{"text": "Alive", "id": 12}, {"text": " x "}, {"text": "Maahi Ve", "id": 40}]."""
+        awards = await self._awards(where, params)
+        pieces = [a["set_item_id"] for a in awards if a["set_item_id"]]
+        known: dict[int, dict[str, int]] = defaultdict(dict)     # piece -> title/alias key -> song
+        if pieces:
+            for r in await self.rows(
+                    "SELECT sis.set_item_id, s.id, s.title AS name FROM set_item_song sis JOIN song s ON s.id = sis.song_id"
+                    f" WHERE sis.set_item_id IN ({', '.join('?' * len(pieces))}) UNION"
+                    " SELECT sis.set_item_id, sa.song_id, sa.alias FROM set_item_song sis JOIN song_alias sa"
+                    f" ON sa.song_id = sis.song_id WHERE sis.set_item_id IN ({', '.join('?' * len(pieces))})",
+                    pieces + pieces):
+                known[r["set_item_id"]][name_key(r["name"])] = r["id"]
+        for a in awards:
+            parts = MASHUP.split(a["song_title"] or "")
+            a["songs"] = [{"text": p, "id": None if i % 2 else known[a["set_item_id"]].get(name_key(p))}
+                          for i, p in enumerate(parts) if p] if a["song_title"] else []
+        return awards
+
+    async def _awards(self, where: str, params) -> list[dict]:
         return await self.rows(
             "SELECT a.id, a.performance_id, ac.name AS category, ac.kind,"
-            " a.whole_team, a.song_title, a.notes, p.team_id, t.name AS team, t.logo,"
+            " a.whole_team, a.song_title, a.set_item_id, a.notes, p.team_id, t.name AS team, t.logo,"
             " (SELECT group_concat(pe.name, ', ') FROM award_person ap JOIN person pe ON pe.id = ap.person_id"
             "   WHERE ap.award_id = a.id) AS people"
             " FROM award a JOIN award_category ac ON ac.id = a.category_id"
             " JOIN performance p ON p.id = a.performance_id JOIN team t ON t.id = p.team_id"
             f" WHERE {where} ORDER BY ac.id, a.id", params)
+
+
+# Who a song is by, for a list: its artists, else its composers ("Arijit Singh", "Pritam").
+SONG_BY = ("(SELECT group_concat(name, ', ') FROM (SELECT a.name FROM song_artist sa JOIN artist a ON a.id = sa.artist_id"
+           " WHERE sa.song_id = s.id AND sa.role = (SELECT min(role) FROM song_artist WHERE song_id = s.id)"
+           " ORDER BY sa.position))")
 
 
 def _unique_slugs(rows) -> dict[int, str]:
@@ -269,6 +357,7 @@ def _people(award) -> str:
 async def _render(site: Site, template: str, context: dict, status: int = 200) -> Response:
     html = env.get_template(template).render(
         path=site.path, team_url=site.team_url, comp_url=site.comp_url, event_url=site.event_url,
+        song_url=site.song_url,
         data_url=site.path(f"/{site.db.name}"), **context)
     return Response.html(html, status=status)
 
@@ -326,7 +415,7 @@ async def team(request, datasette):
         " JOIN circuit ci ON ci.id = t.circuit_id WHERE t.id = ?", [team_id]))[0]
     summary = (await site.rows(TEAM_SUMMARY + " WHERE t.id = ?", [team_id]))[0]
     performances = await site.rows(
-        "SELECT p.id, p.placement, p.placement_label, p.title, p.notes, e.id AS event_id, e.season, e.date,"
+        "SELECT p.id, p.placement, p.placement_label, p.title, p.notes, p.set_id, e.id AS event_id, e.season, e.date,"
         " c.id AS comp_id, c.name AS competition, c.type FROM performance p"
         " JOIN event e ON e.id = p.event_id JOIN competition c ON c.id = e.competition_id"
         " WHERE p.team_id = ? ORDER BY e.season DESC, c.type = 'championship' DESC, e.date DESC, c.name",
@@ -350,8 +439,12 @@ async def team(request, datasette):
             a["winners"] = _people(a)
             a["cites"] = notes.cite(award_cites[a["id"]])
         if not seasons or seasons[-1]["season"] != p["season"]:
-            seasons.append({"season": p["season"], "rows": []})
+            seasons.append({"season": p["season"], "rows": [], "sets": []})
         seasons[-1]["rows"].append(p)
+    sets = await site.sets([p["set_id"] for p in performances], notes)
+    for season in seasons:
+        season["sets"] = sorted((st for st in sets.values() if st["season"] == season["season"]),
+                                key=lambda st: (st["label"] != "", st["label"]))
     return await _render(site, "team.html", {
         "t": t, "summary": summary, "seasons": seasons, "links": profile_links(t),
         "award_count": len(awards), "notes": notes.items})
@@ -469,7 +562,7 @@ async def event(request, datasette):
         "SELECT 1 FROM event WHERE season = ? AND status = 'held' LIMIT 1", [e["season"]]))
 
     performances = await site.rows(
-        "SELECT p.id, p.placement, p.placement_label, p.show_order, p.title, p.notes, t.id AS team_id, t.name AS team,"
+        "SELECT p.id, p.placement, p.placement_label, p.show_order, p.title, p.notes, p.set_id, t.id AS team_id, t.name AS team,"
         " t.logo, s.short_name AS school FROM performance p JOIN team t ON t.id = p.team_id"
         " LEFT JOIN school s ON s.id = t.school_id WHERE p.event_id = ?"
         " ORDER BY p.placement IS NULL, p.placement, t.name COLLATE NOCASE", [e["id"]])
@@ -492,6 +585,10 @@ async def event(request, datasette):
         a["winners"] = _people(a)
         a["videos"] = videos[a["performance_id"]]
         a["cites"] = notes.cite(award_cites[a["id"]])
+    sets = await site.sets([p["set_id"] for p in performances], notes)
+    team_sets = [{"p": p, "set": sets[p["set_id"]],
+                  "elsewhere": [x for x in sets[p["set_id"]]["performed_at"] if x["event_id"] != e["id"]]}
+                 for p in performances if p["set_id"]]
     return await _render(site, "event.html", {
         "e": e, "nav": nav, "season_page": season_page, "designations": (await _designations(site, [e["id"]]))[e["id"]],
         "placed": [p for p in performances if p["placement"] is not None],
@@ -500,7 +597,7 @@ async def event(request, datasette):
                                 key=lambda p: p["show_order"]),
         # Every team has a slot: the running order lists them all, so it stands in for "Also competed".
         "order_complete": bool(performances) and all(p["show_order"] is not None for p in performances),
-        "awards": awards, "event_links": event_links, "notes": notes.items})
+        "awards": awards, "event_links": event_links, "team_sets": team_sets, "notes": notes.items})
 
 
 async def seasons(request, datasette):
@@ -544,6 +641,44 @@ async def seasons(request, datasette):
                             if any(e["by_place"].values()) or (e["no_placings"] and e["has_teams"]))})
 
 
+async def songs(request, datasette):
+    site = await _site(datasette)
+    rows = await site.rows(
+        f"SELECT s.id, s.title, s.from_title, s.year, {SONG_BY} AS by,"
+        " (SELECT count(*) FROM set_item_song sis WHERE sis.song_id = s.id) AS arrangements,"
+        " (SELECT count(DISTINCT ts.team_id) FROM set_item_song sis JOIN set_item si ON si.id = sis.set_item_id"
+        "   JOIN team_set ts ON ts.id = si.set_id WHERE sis.song_id = s.id) AS teams"
+        " FROM song s ORDER BY s.title COLLATE NOCASE")
+    return await _render(site, "songs.html", {"songs": rows})
+
+
+async def song(request, datasette):
+    site = await _site(datasette)
+    song_id = site.song_by_slug.get(request.url_vars["slug"])
+    if song_id is None:
+        return await _not_found(site, "song")
+    s = (await site.rows("SELECT * FROM song WHERE id = ?", [song_id]))[0]
+    credits = await site.rows(
+        "SELECT a.name, sa.role FROM song_artist sa JOIN artist a ON a.id = sa.artist_id"
+        " WHERE sa.song_id = ? ORDER BY sa.role, sa.position", [song_id])
+    aliases = [r["alias"] for r in await site.rows(
+        "SELECT alias FROM song_alias WHERE song_id = ? ORDER BY alias", [song_id])]
+    uses = await site.rows(
+        "SELECT DISTINCT ts.id AS set_id, si.id AS item_id, ts.season, t.id AS team_id, t.name AS team, t.logo"
+        " FROM set_item_song sis JOIN set_item si ON si.id = sis.set_item_id JOIN team_set ts ON ts.id = si.set_id"
+        " JOIN team t ON t.id = ts.team_id WHERE sis.song_id = ? ORDER BY ts.season DESC, t.name COLLATE NOCASE",
+        [song_id])
+    notes = Notes()
+    sets = await site.sets([u["set_id"] for u in uses], notes)
+    for u in uses:
+        u["set"] = sets[u["set_id"]]
+        u["item"] = next(it for it in u["set"]["items"] if it["id"] == u["item_id"])
+    return await _render(site, "song.html", {
+        "s": s, "aliases": aliases, "uses": uses, "notes": notes.items,
+        "artists": [c["name"] for c in credits if c["role"] == "artist"],
+        "composers": [c["name"] for c in credits if c["role"] == "composer"]})
+
+
 async def map_page(request, datasette):
     site = await _site(datasette)
     points = []
@@ -578,5 +713,7 @@ def register_routes():
         (r"^/competitions/(?P<slug>[^/]+)/(?P<season>[^/]+)/?$", event),
         (r"^/seasons/?$", seasons),
         (r"^/seasons/(?P<season>[^/]+)/?$", seasons),
+        (r"^/songs/?$", songs),
+        (r"^/songs/(?P<slug>[^/]+)/?$", song),
         (r"^/map/?$", map_page),
     ]

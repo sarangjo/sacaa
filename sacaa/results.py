@@ -15,6 +15,8 @@ create a new team.
                     if it had one (optional)
 - awards.csv        one row per award winner: category, people (';'-separated), team, song
 - links.csv         extra videos and pages: alternates, parts, livestreams, event pages
+- set_items.csv     the teams' sets, with data/songs.csv: see sacaa/sets.py. A performance's
+                    set column picks one when its team had more than one that season
 
 An award or a team's link belongs to that team's performance, so the team needs a
 row in performances.csv for the event first.
@@ -51,6 +53,7 @@ from .build import (
     school_for,
     squash,
 )
+from .sets import link_awards, load_sets, load_songs
 
 ORDINALS = {1: "1st", 2: "2nd", 3: "3rd"}
 STATUSES = ("held", "cancelled")
@@ -148,9 +151,11 @@ def load_results(ctx: Ctx, after_events=None):
     load_events(ctx)
     if after_events:
         after_events()
-    load_performances(ctx)
+    chosen = load_performances(ctx)
     load_awards(ctx)
     load_links(ctx)
+    load_sets(ctx, load_songs(ctx), chosen)
+    link_awards(ctx)
 
 
 # ---------------------------------------------------------------- events
@@ -270,8 +275,10 @@ def performance_timestamp(ctx: Ctx, event_id: int, value: str, where: str) -> tu
     return value, at_time(livestream, value)
 
 
-def load_performances(ctx: Ctx):
+def load_performances(ctx: Ctx) -> dict[int, tuple[str, str]]:
+    """Returns each performance's set column, for sets.load_sets: id -> (set, data_ref)."""
     placed = []
+    chosen = {}
     for where, row in rows("performances.csv"):
         event_id, circuits = event_for(ctx, row, where)
         placement = None
@@ -308,6 +315,7 @@ def load_performances(ctx: Ctx):
              row["notes"] or None, where),
         ).lastrowid
         cite(ctx, "performance", perf_id, row, where)
+        chosen[perf_id] = (squash(row.get("set") or ""), where)
         if placement is not None:
             placed.append((perf_id, event_id, placement))
     # A running order that's only partly recorded is worth finishing.
@@ -322,6 +330,7 @@ def load_performances(ctx: Ctx):
     for perf_id, event_id, p in placed:
         ctx.db.execute("UPDATE performance SET placement_label = ? WHERE id = ?",
                        (ordinal(p) + (" (tie)" if ties[(event_id, p)] > 1 else ""), perf_id))
+    return chosen
 
 
 def load_awards(ctx: Ctx):

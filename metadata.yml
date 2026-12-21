@@ -41,6 +41,12 @@ databases:
         description: Extra videos and pages for an event or a team's set (alternates, parts, livestreams, event pages). A team's link belongs to its performance, whose main video is its video_url. Curated in data/results/links.csv (a team's links can also be added in the editor).
       performance_videos:
         description: "Every video of every performance: the main video (data/results/performances.csv), then its set in the event's livestream (kind livestream, at its timestamp), then the extra ones from data/results/links.csv, in file order."
+      set_lists:
+        description: Every piece of every team's set, in order, with its songs and arrangers and the events where the set was performed. A team's set belongs to its season (curated in data/results/set_items.csv); a team that changed its set has more than one, each with a label.
+      song_arrangements:
+        description: "One row per song in a set: every arrangement of every song, with who it's by (data/songs.csv). songs_in_item > 1 is a mashup."
+      song:
+        description: Original songs, from data/songs.csv, with the film or album each is from and a link to the original. Artists and composers are in song_artist.
       citations:
         description: Every citation of a source, with the fact it backs. role 'primary' = original source; 'secondary' = a compilation such as the original ASA spreadsheet.
       source:

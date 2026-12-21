@@ -1,0 +1,209 @@
+"""Look songs up in MusicBrainz, to fill in who they're by.
+
+MusicBrainz (https://musicbrainz.org) is an open music encyclopedia. A song in
+data/songs.csv is matched to one MusicBrainz recording (its original recording) by the
+recording's id, in songs.csv's `musicbrainz` column. Matching is done by hand, since a
+title alone is often ambiguous; filling in from the match is automatic:
+
+    uv run python -m sacaa.musicbrainz search          # candidates for songs with no match yet
+    uv run python -m sacaa.musicbrainz fill            # show what the matches would fill in
+    uv run python -m sacaa.musicbrainz fill --write    # write it to data/songs.csv
+
+- `search` looks up each song with no `musicbrainz` id by its title (and its artists, if
+  any), and writes the best candidates to reports/musicbrainz.md: each one's id, title,
+  artists, first release and year, and a link. Copy the right id into the song's
+  `musicbrainz` column. --song 12 searches for one song (by its songs.csv id), even one
+  that's matched already; --limit 20 stops after 20 songs.
+- `fill` reads each matched recording and fills in the song's blank `artists` (the
+  recording's artist credit), `composers` (the composers of the work it's a recording of),
+  `from` (the release it first came out on) and `year` (when it first came out). It never
+  changes a column that's already filled in, and only rewrites the rows it changes.
+
+MusicBrainz asks for at most one request a second and a User-Agent naming the program
+and a way to reach whoever runs it: set MUSICBRAINZ_CONTACT (an email address or a URL)
+to add yours. Song titles and artists are sent to musicbrainz.org; nothing else is.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import time
+import urllib.parse
+import urllib.request
+from collections.abc import Callable
+from pathlib import Path
+
+from . import build as b
+from . import ids
+from .sets import MBID, names
+
+API = "https://musicbrainz.org/ws/2"
+SONGS = "songs.csv"
+LUCENE_SPECIAL = re.compile(r'([+\-&|!(){}\[\]^"~*?:\\/])')
+
+Get = Callable[[str, dict[str, str]], dict]
+
+
+def user_agent() -> str:
+    contact = os.environ.get("MUSICBRAINZ_CONTACT", "").strip()
+    return f"SACAA-archive/0.1 ( {contact} )" if contact else "SACAA-archive/0.1"
+
+
+class Client:
+    """GET requests to the MusicBrainz API, at most one a second."""
+
+    def __init__(self, pause: float = 1.1):
+        self.pause, self.last = pause, 0.0
+
+    def __call__(self, path: str, params: dict[str, str]) -> dict:
+        wait = self.last + self.pause - time.monotonic()
+        if wait > 0:
+            time.sleep(wait)
+        url = f"{API}/{path}?" + urllib.parse.urlencode({**params, "fmt": "json"})
+        request = urllib.request.Request(url, headers={"User-Agent": user_agent(), "Accept": "application/json"})
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                return json.load(response)
+        finally:
+            self.last = time.monotonic()
+
+
+def quote(text: str) -> str:
+    """A phrase for a MusicBrainz search, with its special characters escaped."""
+    return '"' + LUCENE_SPECIAL.sub(r"\\\1", text) + '"'
+
+
+def credit(artist_credit: list[dict]) -> str:
+    """A recording's artist credit as written: "Vishal-Shekhar feat. Arijit Singh"."""
+    return "".join(c.get("name", "") + c.get("joinphrase", "") for c in artist_credit or [])
+
+
+def credited_artists(artist_credit: list[dict]) -> list[str]:
+    return [c.get("name") or c.get("artist", {}).get("name", "") for c in artist_credit or []]
+
+
+def first_release(recording: dict) -> dict:
+    """The release a recording first came out on (the earliest dated one)."""
+    releases = [r for r in recording.get("releases") or [] if r.get("date")]
+    return min(releases, key=lambda r: r["date"]) if releases else {}
+
+
+# ---------------------------------------------------------------- search
+
+
+def search(get: Get, song: dict[str, str], limit: int = 5) -> list[dict]:
+    """The best few recordings for a song: id, title, artists, release, year, score."""
+    query = f"recording:{quote(song['title'])}"
+    if artists := names(song.get("artists", "")):
+        query += " AND (" + " OR ".join(f"artist:{quote(a)}" for a in artists) + ")"
+    found = get("recording", {"query": query, "limit": str(limit)})
+    out = []
+    for r in found.get("recordings") or []:
+        release = first_release(r)
+        out.append({"id": r["id"], "title": r.get("title", ""), "artists": credit(r.get("artist-credit")),
+                    "release": release.get("title", ""),
+                    "year": (r.get("first-release-date") or release.get("date") or "")[:4],
+                    "score": r.get("score", ""), "url": f"https://musicbrainz.org/recording/{r['id']}"})
+    return out
+
+
+def search_report(get: Get, songs: list[tuple[int, dict[str, str]]]) -> list[str]:
+    out = ["# MusicBrainz candidates", "",
+           ("Generated by `python -m sacaa.musicbrainz search`. For each song, copy the right recording's id into "
+           "its `musicbrainz` column in data/songs.csv, then run `python -m sacaa.musicbrainz fill`."), ""]
+    for song_id, song in songs:
+        by = f" ({song['artists']})" if song.get("artists") else ""
+        out += [f"## {song['title']}{by} — `data/songs.csv id {song_id}`", ""]
+        candidates = search(get, song)
+        if not candidates:
+            out += ["No recordings found.", ""]
+            continue
+        out += ["| Recording id | Title | Artists | First release | Year | Score |", "|---|---|---|---|---|---|"]
+        out += [f"| [`{c['id']}`]({c['url']}) | {c['title']} | {c['artists']} | {c['release']} | {c['year']} "
+                f"| {c['score']} |" for c in candidates]
+        out.append("")
+    return out
+
+
+# ---------------------------------------------------------------- fill
+
+
+def details(get: Get, mbid: str) -> dict[str, str]:
+    """What a recording says about its song: artists, composers, from, year (each '' if unknown)."""
+    rec = get(f"recording/{mbid}", {"inc": "artist-credits+releases+work-rels"})
+    composers: list[str] = []
+    for rel in rec.get("relations") or []:
+        if rel.get("target-type") == "work" and rel.get("type") == "performance" and rel.get("work"):
+            work = get(f"work/{rel['work']['id']}", {"inc": "artist-rels"})
+            composers += [r["artist"]["name"] for r in work.get("relations") or []
+                          if r.get("type") == "composer" and r.get("artist") and r["artist"]["name"] not in composers]
+    release = first_release(rec)
+    return {"artists": "; ".join(credited_artists(rec.get("artist-credit"))), "composers": "; ".join(composers),
+            "from": release.get("title", ""), "year": (rec.get("first-release-date") or release.get("date") or "")[:4]}
+
+
+def fill(get: Get, records: list[ids.Record]) -> dict[int, dict[str, str]]:
+    """The blank columns each matched song would get: {songs.csv id: {column: value}}."""
+    changes = {}
+    for rec in records:
+        mbid = rec.values.get("musicbrainz", "").strip()
+        if not mbid:
+            continue
+        found = details(get, mbid)
+        new = {c: v for c, v in found.items() if v and not rec.values.get(c, "").strip()}
+        if new:
+            changes[rec.id] = new
+    return changes
+
+
+# ---------------------------------------------------------------- main
+
+
+def main(argv=None, get: Get | None = None, data: Path | None = None, reports: Path | None = None):
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = ap.add_subparsers(dest="command", required=True)
+    s = sub.add_parser("search", help="write candidate recordings for unmatched songs to reports/musicbrainz.md")
+    s.add_argument("--song", type=int, help="one song, by its songs.csv id")
+    s.add_argument("--limit", type=int, help="at most this many songs")
+    f = sub.add_parser("fill", help="fill in matched songs' blank columns")
+    f.add_argument("--write", action="store_true", help="write the changes to data/songs.csv")
+    args = ap.parse_args(argv)
+    get = get or Client()
+    path = (data or b.DATA) / SONGS
+    _, _, records = ids.raw_records(path)
+    for rec in records:
+        mbid = rec.values.get("musicbrainz", "").strip()
+        if mbid and not MBID.match(mbid):
+            raise SystemExit(f"data/{SONGS} id {rec.id}: musicbrainz {mbid!r} isn't a MusicBrainz id")
+
+    if args.command == "search":
+        chosen = [(r.id, r.values) for r in records
+                  if (r.id == args.song if args.song else not r.values.get("musicbrainz", "").strip())]
+        if args.song and not chosen:
+            raise SystemExit(f"data/{SONGS} has no row with id {args.song}")
+        chosen = chosen[:args.limit] if args.limit else chosen
+        out = (reports or b.DEFAULT_REPORTS) / "musicbrainz.md"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text("\n".join(search_report(get, chosen)) + "\n", encoding="utf-8")
+        print(f"Searched {len(chosen)} song{'s' if len(chosen) != 1 else ''}; wrote {out}")
+        return
+
+    changes = fill(get, records)
+    for song_id, new in changes.items():
+        print(f"data/{SONGS} id {song_id}: " + "; ".join(f"{c} = {v!r}" for c, v in new.items()))
+    if not changes:
+        print("Nothing to fill in.")
+    elif not args.write:
+        print("Nothing written; run again with --write to fill these in.")
+    else:
+        if (path.parent / f".~lock.{path.name}#").exists():
+            raise SystemExit(f"data/{SONGS} is open in LibreOffice; close it there and try again")
+        ids.rewrite(path, changes)
+        print(f"Filled in {len(changes)} song{'s' if len(changes) != 1 else ''} in data/{SONGS}; rebuild to see them.")
+
+
+if __name__ == "__main__":
+    main()

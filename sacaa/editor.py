@@ -61,7 +61,8 @@ TEMPLATES = Path(__file__).parent / "templates"
 # Every form: its CSV and the columns it fills in (competition and season come from the event).
 FORMS = {
     "performances": ("results/performances.csv",
-                   ["placement", "show_order", "team", "title", "video_url", "timestamp", "notes", "source", "secondary_source"]),
+                   ["placement", "show_order", "team", "title", "set", "video_url", "timestamp", "notes",
+                    "source", "secondary_source"]),
     "awards": ("results/awards.csv",
                ["category", "people", "team", "whole_team", "song",
                 "notes", "source", "secondary_source"]),
@@ -612,6 +613,9 @@ async def _event_page(datasette, request, error: tuple[str, str] | None = None,
         "event_results_url": datasette.urls.path(
             f"/{db.route}/event_results?" + urllib.parse.urlencode({"event": event["name"]})),
         "results": [{**dict(r), "edit_url": _edit_url(datasette, event["name"], r["data_ref"]),
+                     "set_url": datasette.urls.path(f"{BASE}/set?" + urllib.parse.urlencode(
+                         {"team": r["team"], "season": event["season"], "event": event["name"]}))
+                     if r["section"] != "award" and r["team"] else None,
                      # An award row shows only the team's main video.
                      "videos": videos.get(r["team"], []) if r["section"] != "award" else
                      [{"url": r["video_url"], "label": "video"}] if r["video_url"] else []}
@@ -907,6 +911,8 @@ async def edit(datasette, request):
 
 @hookimpl
 def register_routes():
+    from . import editor_sets  # it builds on this module
+
     return [
         (rf"^{BASE}$", index),
         (rf"^{BASE}/event$", event_page),
@@ -914,6 +920,7 @@ def register_routes():
         (rf"^{BASE}/undo$", undo),
         (rf"^{BASE}/new-team$", new_team),
         (rf"^{BASE}/edit$", edit),
+        *editor_sets.ROUTES,
     ]
 
 

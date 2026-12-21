@@ -97,6 +97,21 @@
 {% endif %}
 {% endif %}
 
+{% if team_sets %}
+<h2>Sets</h2>
+<div class="grid2">
+  {% for ts in team_sets %}
+  <div class="card">
+    <div class="who">{{ m.logo(ts.p.team, ts.p.logo, 28) }}<a href="{{ team_url(ts.p.team_id) }}">{{ ts.p.team }}</a>
+      {%- if ts.set.label %} <span class="chip">{{ ts.set.label }} set</span>{% endif %}{{ m.cites(ts.set.cites) }}</div>
+    {{ m.set_list(ts.set) }}
+    {% if ts.elsewhere %}<div class="muted small">The team's {{ e.season }} set{% if ts.set.label %} ({{ ts.set.label }}){% endif %},
+      also performed at {{ m.performed_at(ts.elsewhere) }}.</div>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
 {% if awards %}
 <h2>Awards</h2>
 <table class="list">
@@ -107,7 +122,7 @@
     <td><b>{{ a.category }}</b>{{ m.cites(a.cites) }}</td>
     <td>{{ a.winners }}</td>
     <td><div class="who">{{ m.logo(a.team, a.logo, 24) }}<a href="{{ team_url(a.team_id) }}">{{ a.team }}</a></div></td>
-    <td class="wide">{% if a.song_title %}<i>{{ a.song_title }}</i>{% endif %}</td>
+    <td class="wide">{% if a.song_title %}{{ m.award_song(a) }}{% endif %}</td>
     <td>{{ m.videos(a.videos) }}</td>
   </tr>
   {% endfor %}

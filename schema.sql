@@ -238,19 +238,79 @@ CREATE TABLE performance (
     video_url        TEXT,                   -- its main video
     timestamp        TEXT,                   -- where the set starts in the event's livestream: "1:02:15"
     livestream_url   TEXT,                   -- the event's livestream at that time (a YouTube link starts there)
+    set_id           INTEGER REFERENCES team_set(id),  -- what it performed: the team's set that season, if recorded
     notes            TEXT,
     data_ref         TEXT,
     UNIQUE (event_id, team_id)
 );
 
-CREATE TABLE set_song (
-    id               INTEGER PRIMARY KEY,
-    performance_id   INTEGER NOT NULL REFERENCES performance(id),
-    position         INTEGER,
-    title            TEXT NOT NULL,
-    original_artist  TEXT,
-    language         TEXT,
-    notes            TEXT
+-- Songs, from data/songs.csv: one row per original song, however many teams arrange it.
+CREATE TABLE song (
+    id          INTEGER PRIMARY KEY,        -- its data/songs.csv id
+    title       TEXT NOT NULL,
+    from_title  TEXT,                       -- the film or album it's from
+    language    TEXT,
+    year        INTEGER,
+    url         TEXT,                       -- the original, to listen to
+    musicbrainz TEXT UNIQUE,                -- its original recording's MusicBrainz id
+    notes       TEXT,
+    data_ref    TEXT
+);
+
+-- Other spellings of a song's title ("Tujhe Dekha Toh" for "Tujhe Dekha To").
+CREATE TABLE song_alias (
+    song_id  INTEGER NOT NULL REFERENCES song(id),
+    alias    TEXT NOT NULL,
+    PRIMARY KEY (song_id, alias)
+);
+
+-- Singers, bands and composers.
+CREATE TABLE artist (
+    id    INTEGER PRIMARY KEY,
+    name  TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE song_artist (
+    song_id    INTEGER NOT NULL REFERENCES song(id),
+    artist_id  INTEGER NOT NULL REFERENCES artist(id),
+    role       TEXT NOT NULL CHECK (role IN ('artist', 'composer')),  -- who performed it, who wrote the music
+    position   INTEGER NOT NULL,                                     -- order credited in songs.csv
+    PRIMARY KEY (song_id, artist_id, role)
+);
+
+-- A team's set in a season: usually one, performed at every competition that season.
+-- A team that changed its set has more than one, each with a label.
+CREATE TABLE team_set (
+    id       INTEGER PRIMARY KEY,
+    team_id  INTEGER NOT NULL REFERENCES team(id),
+    season   TEXT NOT NULL,
+    label    TEXT NOT NULL DEFAULT '',      -- '' for an unlabelled set; else "Spring"
+    UNIQUE (team_id, season, label)
+);
+
+-- The pieces of a set in order: an arrangement (of one or more songs), or an intro or
+-- skit with a title and no songs. From data/results/set_items.csv.
+CREATE TABLE set_item (
+    id        INTEGER PRIMARY KEY,          -- its set_items.csv id
+    set_id    INTEGER NOT NULL REFERENCES team_set(id),
+    position  INTEGER,                      -- 1 = first in the set; NULL = not known
+    title     TEXT,                         -- a name of its own: a mashup's title, "Intro"
+    notes     TEXT,
+    data_ref  TEXT,
+    UNIQUE (set_id, position)
+);
+
+CREATE TABLE set_item_song (
+    set_item_id  INTEGER NOT NULL REFERENCES set_item(id),
+    position     INTEGER NOT NULL,          -- order in the arrangement
+    song_id      INTEGER NOT NULL REFERENCES song(id),
+    PRIMARY KEY (set_item_id, position)
+);
+
+CREATE TABLE set_item_arranger (
+    set_item_id  INTEGER NOT NULL REFERENCES set_item(id),
+    person_id    INTEGER NOT NULL REFERENCES person(id),
+    PRIMARY KEY (set_item_id, person_id)
 );
 
 CREATE TABLE person (
@@ -290,6 +350,7 @@ CREATE TABLE award (
     category_id     INTEGER NOT NULL REFERENCES award_category(id),
     whole_team      INTEGER NOT NULL DEFAULT 0 CHECK (whole_team IN (0, 1)),  -- 1 = given to the whole team, even if the category is usually individual
     song_title      TEXT,
+    set_item_id     INTEGER REFERENCES set_item(id),  -- the piece of the team's set its song is in
     notes           TEXT,
     data_ref        TEXT
 );
@@ -315,7 +376,7 @@ CREATE TABLE link (
 -- a spreadsheet cell.
 CREATE TABLE citation (
     id         INTEGER PRIMARY KEY,
-    entity     TEXT NOT NULL CHECK (entity IN ('event', 'performance', 'award', 'link', 'event_designation')),
+    entity     TEXT NOT NULL CHECK (entity IN ('event', 'performance', 'award', 'link', 'event_designation', 'set_item')),
     entity_id  INTEGER NOT NULL,
     role       TEXT NOT NULL CHECK (role IN ('primary', 'secondary')),
     source_id  INTEGER NOT NULL REFERENCES source(id),
@@ -391,7 +452,8 @@ SELECT
     a.notes,
     a.data_ref,
     a.id                 AS award_id,
-    a.performance_id
+    a.performance_id,
+    a.set_item_id                              -- the piece its song is in (see set_lists)
 FROM award a
 JOIN performance p     ON p.id = a.performance_id
 JOIN event e           ON e.id = p.event_id
@@ -844,3 +906,52 @@ LEFT JOIN event_designation ed ON ci.entity = 'event_designation' AND ed.id = ci
 LEFT JOIN event de           ON de.id = ed.event_id
 LEFT JOIN designation d      ON d.id = ed.designation_id
 ORDER BY ci.entity, ci.entity_id, ci.role;
+
+-- Every set item with its songs and arrangers, and where the set was performed.
+CREATE VIEW set_lists AS
+SELECT
+    t.name               AS team,
+    ts.season,
+    ts.label             AS "set",
+    si.position,
+    si.title,
+    (SELECT group_concat(title, '; ') FROM (SELECT s.title FROM set_item_song sis JOIN song s ON s.id = sis.song_id
+        WHERE sis.set_item_id = si.id ORDER BY sis.position)) AS songs,
+    (SELECT group_concat(pe.name, '; ') FROM set_item_arranger sa JOIN person pe ON pe.id = sa.person_id
+        WHERE sa.set_item_id = si.id) AS arrangers,
+    (SELECT group_concat(name, '; ') FROM (SELECT e.name FROM performance p JOIN event e ON e.id = p.event_id
+        WHERE p.set_id = ts.id ORDER BY e.date, e.name)) AS performed_at,
+    (SELECT group_concat(award, '; ') FROM (SELECT ac.name || ' at ' || e.name AS award FROM award a
+        JOIN award_category ac ON ac.id = a.category_id JOIN performance p ON p.id = a.performance_id
+        JOIN event e ON e.id = p.event_id WHERE a.set_item_id = si.id ORDER BY e.date, e.name, ac.id)) AS awards,
+    si.notes,
+    si.id                AS set_item_id,
+    ts.id                AS set_id,
+    t.id                 AS team_id
+FROM set_item si
+JOIN team_set ts ON ts.id = si.set_id
+JOIN team t      ON t.id = ts.team_id
+ORDER BY ts.season DESC, t.name, ts.label, si.position IS NULL, si.position, si.id;
+
+-- One row per song in a set item: every arrangement of every song.
+CREATE VIEW song_arrangements AS
+SELECT
+    s.title              AS song,
+    (SELECT group_concat(name, '; ') FROM (SELECT a.name FROM song_artist sa JOIN artist a ON a.id = sa.artist_id
+        WHERE sa.song_id = s.id AND sa.role = 'artist' ORDER BY sa.position)) AS artists,
+    (SELECT group_concat(name, '; ') FROM (SELECT a.name FROM song_artist sa JOIN artist a ON a.id = sa.artist_id
+        WHERE sa.song_id = s.id AND sa.role = 'composer' ORDER BY sa.position)) AS composers,
+    s.from_title,
+    t.name               AS team,
+    ts.season,
+    si.title             AS set_item,
+    (SELECT count(*) FROM set_item_song o WHERE o.set_item_id = si.id) AS songs_in_item,
+    s.id                 AS song_id,
+    si.id                AS set_item_id,
+    t.id                 AS team_id
+FROM set_item_song sis
+JOIN song s      ON s.id = sis.song_id
+JOIN set_item si ON si.id = sis.set_item_id
+JOIN team_set ts ON ts.id = si.set_id
+JOIN team t      ON t.id = ts.team_id
+ORDER BY s.title, ts.season, t.name;

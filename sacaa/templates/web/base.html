@@ -87,6 +87,10 @@
             border: 1px solid rgba(0,0,0,0.15); }
   .podium { display: flex; flex-direction: column; gap: 0.2em; }
   .pager { display: flex; justify-content: space-between; margin: 0.5em 0 1.2em; font-size: 0.9em; }
+  .setlist { margin: 0.4em 0 0; padding-left: 1.8em; }
+  .setlist li { margin: 0.15em 0; }
+  .set { margin-top: 0.8em; }
+  .set h4 { font-size: 0.9em; margin: 0; }
   .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1em; }
   @media (max-width: 700px) {
     h1 { font-size: 1.5em; }
@@ -103,6 +107,7 @@
     <a href="{{ path('/teams') }}"{% if section == "teams" %} class="here"{% endif %}>Teams</a>
     <a href="{{ path('/competitions') }}"{% if section == "competitions" %} class="here"{% endif %}>Competitions</a>
     <a href="{{ path('/seasons') }}"{% if section == "seasons" %} class="here"{% endif %}>Seasons</a>
+    <a href="{{ path('/songs') }}"{% if section == "songs" %} class="here"{% endif %}>Songs</a>
     <a href="{{ path('/map') }}"{% if section == "map" %} class="here"{% endif %}>Map</a>
     <a href="{{ data_url }}">Data</a>
   </nav>

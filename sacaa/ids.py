@@ -3,7 +3,7 @@
 Every row of these files has an `id`: a whole number, unique within its file. Other
 records point at a row by its id ("data/results/awards.csv id 41"), so the pointer
 stays right when rows are added, deleted or sorted. In the database, a performance,
-award or link has its row's id as its own.
+award, link, set item or song has its row's id as its own.
 
 A new row gets one more than the largest id in its file. Rows can be in any order,
 and a deleted row leaves a gap, which is fine: an id in the middle is never given to
@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 FILES = ("results/events.csv", "results/performances.csv", "results/awards.csv", "results/links.csv",
-         "event_designations.csv")
+         "results/set_items.csv", "event_designations.csv", "songs.csv")
 FILL = "uv run python -m sacaa.ids fill"
 
 

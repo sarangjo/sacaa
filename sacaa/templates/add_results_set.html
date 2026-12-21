@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% block title %}Set list: {{ team }} {{ season }}{% endblock %}
+{% block extra_head %}
+<style>
+  .ar-form { margin: 1em 0 2em; }
+  .ar-fields { display: flex; flex-wrap: wrap; gap: 0.6em 0.8em; align-items: flex-end; }
+  .ar-fields label { display: flex; flex-direction: column; font-size: 0.85em; color: #555; gap: 0.2em;
+                    width: auto; }   /* Datasette sets form label { width: 15% } */
+  .ar-fields input[type=text] { font-size: 1rem; padding: 0.25em 0.4em; }
+  .ar-fields .ar-num { width: 4em; }
+  .ar-fields .ar-time { width: 6em; }
+  .ar-fields .ar-wide { width: 16em; }
+  .ar-fields .ar-mid { width: 11em; }
+  .ar-fields .ar-url { width: 30em; }
+  .ar-fields .ar-src { width: 20em; }
+  .ar-break { flex-basis: 100%; height: 0; }
+  .ar-error { color: #b00020; margin: 0.5em 0; }
+  .ar-meta { color: #555; }
+  .ar-box { border: 1px solid #ddd; border-radius: 4px; margin: 0.8em 0; padding: 0.4em 0.8em 0.8em; }
+  .ar-box legend { font-size: 0.9em; color: #555; padding: 0 0.3em; }
+  .ar-box .ar-fields + .ar-fields { margin-top: 0.4em; }
+  .ar-box.ar-new { border-color: #e0b4a6; background: #fdf6f3; }
+  form.ar-inline { display: inline; }
+  table.ar-items td { white-space: normal; }   /* Datasette's pre-wrap would show the form's line breaks */
+</style>
+{% endblock %}
+{% block crumbs %}<p class="crumbs"><a href="{{ urls.instance() }}">home</a> / <a href="{{ base }}">add results</a>
+  {%- if event_url %} / <a href="{{ event_url }}">{{ event }}</a>{% endif %}</p>{% endblock %}
+{% block content %}
+<h1>{{ team }}: {{ season }} set list</h1>
+<p class="ar-meta">A team's set belongs to its season: it's entered once here, and every performance by the team that
+  season performs it. A team that changed its set has another one with a label (e.g. Spring); a performance's Set field
+  on its event's page says which it performed, when it isn't the main (unlabelled) one.</p>
+
+<h2>This season</h2>
+{% if performances %}
+<ul>
+  {% for p in performances %}
+  <li>{{ p.event }}: {% if p.set_id is none %}<span class="ar-meta">no set recorded</span>{% elif p.label %}{{ p.label }} set{% else %}main set{% endif %}</li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="ar-error">{{ team }} has no performances in {{ season }} yet; add the team to an event first.</p>
+{% endif %}
+
+{% for st in sets %}
+<h2>{{ "Main set" if not st.label else st.label ~ " set" }}</h2>
+<table class="rows-and-columns ar-items">
+  <thead><tr><th>#</th><th>Title</th><th>Songs</th><th>Arrangers</th><th>Notes</th><th>Source</th><th>Row</th><th></th></tr></thead>
+  <tbody>
+  {% for it in st["items"] %}
+  <tr{% if editing == it.id %} style="background: #fff8e1"{% endif %}>
+    <td>{{ it.position or "?" }}</td>
+    <td>{{ it.title or "" }}</td>
+    <td>{{ it.songs or "" }}</td>
+    <td>{{ it.arrangers or "" }}</td>
+    <td>{{ it.notes or "" }}</td>
+    <td class="ar-meta">{{ it.source }}</td>
+    <td class="ar-meta">{{ it.data_ref }}</td>
+    <td><a href="{{ it.edit_url }}#piece">Edit</a>
+      <form class="ar-inline" action="{{ base }}/set/save" method="post"
+            onsubmit="return confirm('Delete piece {{ it.position }}?')">
+        <input type="hidden" name="csrftoken" value="{{ csrftoken() }}">
+        <input type="hidden" name="team" value="{{ team }}">
+        <input type="hidden" name="season" value="{{ season }}">
+        <input type="hidden" name="event" value="{{ event }}">
+        <input type="hidden" name="action" value="delete">
+        <input type="hidden" name="id" value="{{ it.id }}">
+        <input type="hidden" name="version" value="{{ it.version }}">
+        <button type="submit">Delete</button>
+      </form></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% if st.performed_at %}<p class="ar-meta">Performed at {{ st.performed_at|join(", ") }}.</p>{% endif %}
+{% endfor %}
+
+{% macro field(name, label, cls="ar-mid", list=None, autofocus=False) -%}
+  <label>{{ label }}
+    <input type="text" name="{{ name }}" class="{{ cls }}" value="{{ values.get(name, '') }}"
+           {%- if list %} list="{{ list }}"{% endif %}{% if autofocus %} autofocus{% endif %}>
+  </label>
+{%- endmacro %}
+
+<datalist id="ar-songs">{% for s in song_options %}<option value="{{ s }}">{% endfor %}</datalist>
+<datalist id="ar-labels">{% for l in labels %}<option value="{{ l }}">{% endfor %}</datalist>
+
+{% if performances or editing %}
+<h2 id="piece">{{ "Edit piece" if editing else "Add a piece" }}</h2>
+<form class="ar-form" action="{{ base }}/set/save" method="post">
+  <input type="hidden" name="csrftoken" value="{{ csrftoken() }}">
+  <input type="hidden" name="team" value="{{ team }}">
+  <input type="hidden" name="season" value="{{ season }}">
+  <input type="hidden" name="event" value="{{ event }}">
+  <input type="hidden" name="action" value="{{ 'edit' if editing else 'add' }}">
+  {% if editing %}
+  <input type="hidden" name="id" value="{{ editing }}">
+  <input type="hidden" name="version" value="{{ values.get('version', '') }}">
+  {% endif %}
+  {% if error %}<p class="ar-error">{{ error }}</p>{% endif %}
+  <div class="ar-fields">
+    {{ field("set", "Set (blank: main)", "ar-time", list="ar-labels") }}
+    {{ field("position", "Position", "ar-num") }}
+    {{ field("title", "Title (optional)", autofocus=not new_songs) }}
+  </div>
+  <fieldset class="ar-box ar-songs" data-next="{{ song_values|length + 1 }}">
+    <legend>Songs, in the order they're sung</legend>
+    <div class="ar-fields">
+    {% for v in song_values %}
+      <label>Song {{ loop.index }} <input type="text" name="song-{{ loop.index }}" class="ar-wide" list="ar-songs" value="{{ v }}"></label>
+    {% endfor %}
+      <button type="button" class="ar-add-song">Add another song</button>
+    </div>
+    <p class="ar-meta">Pick from <code>{{ files.songs }}</code> by title or another spelling of it. Two songs with the
+      same title are told apart by who it's by: <i>Kabira (Pritam)</i>. A song that isn't there yet is added with the
+      piece, once you've filled in what you know about it.</p>
+  </fieldset>
+  {% if new_songs %}
+  <fieldset class="ar-box ar-new">
+    <legend>New songs for <code>{{ files.songs }}</code></legend>
+    <input type="hidden" name="add_songs" value="1">
+    {% for title in new_songs %}
+    {% set n = new_song_values.get(title, {}) %}
+    <div class="ar-fields">
+      <label>Title <input type="text" name="new_song-{{ loop.index }}-title" class="ar-wide" value="{{ title }}" readonly></label>
+      <label>Artists (; between) <input type="text" name="new_song-{{ loop.index }}-artists" class="ar-wide" value="{{ n.artists or '' }}"{% if loop.first %} autofocus{% endif %}></label>
+      <label>Composers <input type="text" name="new_song-{{ loop.index }}-composers" class="ar-mid" value="{{ n.composers or '' }}"></label>
+      <label>From (film or album) <input type="text" name="new_song-{{ loop.index }}-from" class="ar-mid" value="{{ n.from or '' }}"></label>
+      <label>Language <input type="text" name="new_song-{{ loop.index }}-language" class="ar-time" value="{{ n.language or '' }}"></label>
+      <label>Year <input type="text" name="new_song-{{ loop.index }}-year" class="ar-num" value="{{ n.year or '' }}"></label>
+      <label>Link to the original <input type="text" name="new_song-{{ loop.index }}-url" class="ar-url" value="{{ n.url or '' }}"></label>
+    </div>
+    {% endfor %}
+    <p class="ar-meta">Only the title is needed; anything left blank can be filled in later in <code>{{ files.songs }}</code>.</p>
+  </fieldset>
+  {% endif %}
+  <div class="ar-fields">
+    {{ field("arrangers", "Arrangers (; between names)", "ar-wide") }}
+    {{ field("notes", "Notes") }}
+    {{ field("source", "Source (primary)", "ar-src") }}
+    {{ field("secondary_source", "Secondary source", "ar-src") }}
+    <input type="submit" value="{{ ('Save' if editing else 'Add piece') ~ (' and the new songs' if new_songs else '') }}">
+    {% if editing %}<a href="{{ base }}/set?team={{ team|urlencode }}&season={{ season|urlencode }}&event={{ event|urlencode }}">Cancel</a>{% endif %}
+  </div>
+  <p class="ar-meta">{{ "Changes" if editing else "Adds" }} a row in <code>{{ files.set_items }}</code>. A piece is an
+    arrangement of one or more songs, or an intro or skit with a title and no songs. The position starts as the one after the
+    set's last piece; clear it if the piece's place in the set isn't known. The source is usually the performance's video.</p>
+</form>
+{% endif %}
+
+<script>
+// "Add another song": one more box, numbered after the others.
+document.querySelectorAll(".ar-add-song").forEach(button => button.addEventListener("click", () => {
+  const box = button.closest(".ar-songs");
+  const n = Number(box.dataset.next);
+  box.dataset.next = n + 1;
+  button.insertAdjacentHTML("beforebegin",
+    `<label>Song ${n} <input type="text" name="song-${n}" class="ar-wide" list="ar-songs"></label>`);
+  box.querySelector(`[name="song-${n}"]`).focus();
+}));
+</script>
+{% endblock %}

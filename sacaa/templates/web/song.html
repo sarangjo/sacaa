@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% set section = "songs" %}
+{% block title %}{{ s.title }}{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="{{ path('/songs') }}">Songs</a></div>
+<h1>{{ s.title }}</h1>
+<div class="facts">
+  {% if artists %}<span>{{ artists|join(", ") }}</span>{% endif %}
+  {% if composers %}<span>Music by {{ composers|join(", ") }}</span>{% endif %}
+  {% if s.from_title %}<span>From <i>{{ s.from_title }}</i>{% if s.year %} ({{ s.year }}){% endif %}</span>
+  {% elif s.year %}<span>{{ s.year }}</span>{% endif %}
+  {% if s.language %}<span>{{ s.language }}</span>{% endif %}
+</div>
+{% if aliases %}<p class="muted small">Also written {{ aliases|join(", ") }}</p>{% endif %}
+{% if s.url or s.musicbrainz %}<div class="chips">
+  {%- if s.url %}<a class="chip" href="{{ s.url }}" target="_blank" rel="noopener">Listen to the original</a>{% endif %}
+  {%- if s.musicbrainz %} <a class="chip" href="https://musicbrainz.org/recording/{{ s.musicbrainz }}" target="_blank" rel="noopener">MusicBrainz</a>{% endif -%}
+</div>{% endif %}
+{% if s.notes %}<p>{{ s.notes }}</p>{% endif %}
+
+<h2>Arrangements</h2>
+{% if not uses %}<p class="muted">No team's set has it yet.</p>{% endif %}
+{% for u in uses %}
+<div class="season">
+  <h3>{{ u.season }}</h3>
+  <div class="card">
+    <div class="who">{{ m.logo(u.team, u.logo, 28) }}<a href="{{ team_url(u.team_id) }}">{{ u.team }}</a>
+      {%- if u.set.label %} <span class="chip">{{ u.set.label }} set</span>{% endif %}{{ m.cites(u.set.cites) }}</div>
+    {{ m.set_list({"items": [u.item]}, here=s.id) }}
+    {% if u.set.performed_at %}<div class="muted small">Performed at {{ m.performed_at(u.set.performed_at) }}.</div>{% endif %}
+  </div>
+</div>
+{% endfor %}
+{{ m.footnotes(notes) }}
+{% endblock %}

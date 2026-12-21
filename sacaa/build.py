@@ -691,8 +691,9 @@ def teams_without_school(ctx: Ctx):
 # would otherwise show as real values (a link to x.com/NA).
 PLACEHOLDERS = {"na", "n/a", "n.a.", "none", "null", "nil", "-", "--", "—", "tbd", "tba", "?", "??",
                 "unknown", "x"}
-# Columns where one of those words is meant: ekta_org_id = none marks a team or competition not in Ekta.
-PLACEHOLDER_OK = {("teams.csv", "ekta_org_id"), ("competitions.csv", "ekta_org_id")}
+# Columns where one of those words is meant: ekta_org_id = none marks a team or competition not in Ekta,
+# and set = none a performance with none of its team's recorded sets.
+PLACEHOLDER_OK = {("teams.csv", "ekta_org_id"), ("competitions.csv", "ekta_org_id"), ("performances.csv", "set")}
 # Ekta's cleaned files, and the column that names what a row is (a fix's target).
 EKTA_CLEAN = {"teams.csv": "organization_id", "competitions.csv": "organization_id",
               "events.csv": "oiid"}
@@ -796,7 +797,7 @@ def issue_sections(db: sqlite3.Connection, kinds) -> list[str]:
 def info_report(db: sqlite3.Connection) -> list[str]:
     q = lambda sql: db.execute(sql).fetchall()
     counts = {t: q(f"SELECT count(*) FROM {t}")[0][0] for t in
-              ("competition", "event", "team", "performance", "award", "person")}
+              ("competition", "event", "team", "performance", "award", "person", "song", "set_item")}
     out = [
         "# Data report: information", "", REPORT_SOURCE,
         "What the archive holds. What to check or fix is in issues.md.", "",
@@ -812,7 +813,7 @@ def info_report(db: sqlite3.Connection) -> list[str]:
             "How many records cite a primary source (the `source` column of the data files).", "",
             "| Records | Total | With a primary source |", "|---|---|---|"]
     for entity, label, table in (("event", "Events", "event"), ("performance", "Performances", "performance"),
-                                 ("award", "Awards", "award"),
+                                 ("award", "Awards", "award"), ("set_item", "Set items", "set_item"),
                                  ("event_designation", "Designations", "event_designation")):
         total = q(f"SELECT count(*) FROM {table}")[0][0]
         cited = q(f"SELECT count(DISTINCT entity_id) FROM citation WHERE entity = '{entity}' AND role = 'primary'")[0][0]
@@ -880,6 +881,12 @@ def issues_report(db: sqlite3.Connection) -> list[str]:
         "SELECT e.name, e.venue, e.venue_id FROM event e JOIN competition c ON c.id = e.competition_id"
         " LEFT JOIN venue v ON v.id = e.venue_id WHERE c.type = 'championship' AND e.status = 'held'"
         " AND coalesce(e.format, '') != 'virtual' AND v.latitude IS NULL ORDER BY e.name")] or ["- (none)"]
+    out += ["", "## Songs with no artist", "",
+            ("Songs in data/songs.csv with neither artists nor composers. Only a title is needed to use a song "
+             "in a set, but who it's by makes it findable."), ""]
+    out += [f"- {t} — `{ref}`" for t, ref in q(
+        "SELECT title, data_ref FROM song s WHERE NOT EXISTS (SELECT 1 FROM song_artist sa WHERE sa.song_id = s.id)"
+        " ORDER BY title COLLATE NOCASE")] or ["- (none)"]
     out += ["", "## Full line-ups without a complete show order", "",
             ("Events that list every team that competed (not just the placings), where at least one team "
              "has no `show_order` in data/results/performances.csv."), ""]
@@ -964,7 +971,7 @@ def main():
     args = ap.parse_args()
     build(args.db, args.reports)
     db = sqlite3.connect(args.db)
-    for t in ("competition", "event", "team", "performance", "award", "person", "import_issue"):
+    for t in ("competition", "event", "team", "performance", "award", "person", "song", "set_item", "import_issue"):
         print(f"{t:>14}: {db.execute(f'SELECT count(*) FROM {t}').fetchone()[0]}")
     print(f"Wrote {args.db.relative_to(ROOT)}, {(args.reports / 'info.md').relative_to(ROOT)}"
           f" and {(args.reports / 'issues.md').relative_to(ROOT)}")
