@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "macros.html" as m with context %}
 {% set section = "map" %}
 {% block title %}Map{% endblock %}
 {% block head %}
@@ -24,6 +25,7 @@
 {% endblock %}
 {% block content %}
 <h1>Map</h1>
+{{ m.showing() }}
 <p class="muted">Click one to open its page; click a group to zoom in.</p>
 <div class="legend">
   {% for kind, label, meaning in [("team", "Teams", "at their school"),

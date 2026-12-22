@@ -4,6 +4,7 @@
 {% block title %}Teams{% endblock %}
 {% block content %}
 <h1>Teams</h1>
+{{ m.showing() }}
 <p class="muted">{{ teams|length }} teams. Click a heading to sort.</p>
 <input class="filter" type="search" placeholder="Filter by name, school, state…" data-rows="#teams tbody tr" autofocus>
 <table class="list" id="teams">

@@ -195,12 +195,115 @@ class Notes:
 # ---------------------------------------------------------------- queries
 
 
+CIRCUIT_COOKIE = "sacaa_circuits"
+DEFAULT_CIRCUITS = ("a-cappella",)
+CIRCUIT_SPLIT = re.compile(r"[,+\s]+")
+# A circuit has data once it has a team or a competition; the others can't be picked yet.
+CIRCUITS = ("SELECT ci.id, ci.name, ci.slug, (EXISTS (SELECT 1 FROM team t WHERE t.circuit_id = ci.id)"
+            " OR EXISTS (SELECT 1 FROM competition_circuit cc WHERE cc.circuit_id = ci.id)) AS has_data"
+            " FROM circuit ci ORDER BY has_data DESC, ci.name")
+
+
+class Circuits:
+    """The circuits a reader is looking at. The list pages (home, teams, competitions,
+    seasons, songs, the map) show only what's in them; a team, competition, event or song
+    page always shows in full, and says when it's outside them.
+
+    `chosen` is "all" or slugs joined by "+" or ","; anything unknown or without data is
+    dropped, and nothing left means the default (A Cappella)."""
+
+    def __init__(self, rows: list[dict], chosen: str | None):
+        self.rows = rows
+        by_slug = {r["slug"]: r for r in rows}
+        usable = [r for r in rows if r["has_data"]]
+        if (chosen or "").strip() == "all":
+            pick = usable
+        else:
+            pick = [by_slug[x] for x in CIRCUIT_SPLIT.split(chosen or "") if x in by_slug and by_slug[x]["has_data"]]
+            pick = pick or [by_slug[x] for x in DEFAULT_CIRCUITS if x in by_slug] or usable
+        self.ids = {r["id"] for r in pick}
+        self.selected = [r for r in rows if r["id"] in self.ids]
+        self.all = not self.ids or {r["id"] for r in usable} <= self.ids
+        self.value = "all" if self.all else "+".join(r["slug"] for r in self.selected)
+
+    @property
+    def label(self) -> str:
+        return "All circuits" if self.all else " + ".join(r["name"] for r in self.selected)
+
+    def _in(self) -> str:
+        return ", ".join(str(i) for i in sorted(self.ids))
+
+    # SQL conditions, true for what's in the circuits; ids come from the database, not the reader.
+    def competition(self, c: str = "c") -> str:
+        """The competition (alias c) is in one of them."""
+        return "1" if self.all else (f"EXISTS (SELECT 1 FROM competition_circuit xcc"
+                                     f" WHERE xcc.competition_id = {c}.id AND xcc.circuit_id IN ({self._in()}))")
+
+    def event(self, e: str = "e") -> str:
+        return "1" if self.all else (f"EXISTS (SELECT 1 FROM competition_circuit xcc"
+                                     f" WHERE xcc.competition_id = {e}.competition_id AND xcc.circuit_id IN ({self._in()}))")
+
+    def team(self, t: str = "t") -> str:
+        """The team (alias t) is in one of them, or has competed at one of their competitions:
+        Fusion's competitions have Classical and A Cappella teams, and no teams of its own."""
+        return "1" if self.all else (
+            f"({t}.circuit_id IN ({self._in()}) OR EXISTS (SELECT 1 FROM performance xp"
+            f" JOIN event xe ON xe.id = xp.event_id JOIN competition_circuit xcc ON xcc.competition_id = xe.competition_id"
+            f" WHERE xp.team_id = {t}.id AND xcc.circuit_id IN ({self._in()})))")
+
+    def song(self, s: str = "s") -> str:
+        """The song (alias s) is in a set of a team in them."""
+        return "1" if self.all else (
+            f"EXISTS (SELECT 1 FROM set_item_song xsis JOIN set_item xsi ON xsi.id = xsis.set_item_id"
+            f" JOIN team_set xts ON xts.id = xsi.set_id JOIN team t ON t.id = xts.team_id"
+            f" WHERE xsis.song_id = {s}.id AND {self.team('t')})")
+
+
 class Site:
     """One request's view of the database, with the slugs that make up page addresses."""
 
-    def __init__(self, datasette):
+    def __init__(self, datasette, request=None):
         self.datasette = datasette
+        self.request = request
         self.db = datasette.databases.get(DATABASE) or datasette.get_database()
+        self.circuits: Circuits | None = None
+        self.circuit_from_link = False
+
+    async def load_circuits(self):
+        """From ?circuit= (a shared link, which then becomes the reader's choice), else the cookie."""
+        args = self.request.args if self.request else {}
+        chosen = args.get("circuit")
+        self.circuit_from_link = chosen is not None
+        if chosen is None and self.request:
+            chosen = self.request.cookies.get(CIRCUIT_COOKIE)
+        self.circuits = Circuits(await self.rows(CIRCUITS), chosen)
+
+    def here(self) -> str:
+        """This page's address, without ?circuit=, to come back to after picking circuits."""
+        if not self.request:
+            return self.path("/")
+        query = [(k, v) for k, v in urllib.parse.parse_qsl(self.request.query_string, keep_blank_values=True)
+                 if k != "circuit"]
+        return self.request.path + (f"?{urllib.parse.urlencode(query)}" if query else "")
+
+    def pick_url(self, slugs) -> str:
+        """The address that makes these circuits the reader's choice and comes back here."""
+        return self.path("/circuits") + "?" + urllib.parse.urlencode([("c", x) for x in slugs] + [("next", self.here())])
+
+    def outside(self, circuits: list[dict], team_circuit: dict | None = None) -> dict | None:
+        """For a page about something in these circuits ({id, name, slug}): None if one of
+        them is being looked at, else what to say and the links to switch to or add them.
+        A team's page names only its own circuit (a Classical team that went to a Fusion
+        competition is "a Classical team")."""
+        if self.circuits.all or not circuits or any(c["id"] in self.circuits.ids for c in circuits):
+            return None
+        named = [team_circuit] if team_circuit else circuits
+        names = " + ".join(c["name"] for c in named)
+        mine = [r["slug"] for r in self.circuits.selected]
+        return {"is": f"a {names} team" if team_circuit else f"in {names}", "names": names,
+                "looking_at": self.circuits.label,
+                "switch": self.pick_url([c["slug"] for c in named]),
+                "add": self.pick_url(mine + [c["slug"] for c in named])}
 
     async def rows(self, sql: str, params=()) -> list[dict]:
         return [dict(r) for r in (await self.db.execute(sql, params)).rows]
@@ -382,29 +485,67 @@ def _people(award) -> str:
 
 
 async def _render(site: Site, template: str, context: dict, status: int = 200) -> Response:
+    c = site.circuits
     html = env.get_template(template).render(
         path=site.path, team_url=site.team_url, comp_url=site.comp_url, event_url=site.event_url,
-        song_url=site.song_url,
+        song_url=site.song_url, circuits=c, here=site.here(),
+        all_circuits_url=site.pick_url(["all"]),
+        only_url={r["slug"]: site.pick_url([r["slug"]]) for r in c.rows},
         data_url=site.path(f"/{site.db.name}"), **context)
-    return Response.html(html, status=status)
+    response = Response.html(html, status=status)
+    if site.circuit_from_link:
+        _remember(response, site, c)
+    return response
 
 
-async def _site(datasette) -> Site:
-    site = Site(datasette)
+def _remember(response: Response, site: Site, circuits: Circuits):
+    response.set_cookie(CIRCUIT_COOKIE, circuits.value, max_age=365 * 24 * 3600, path=site.path("/"),
+                        samesite="lax")
+
+
+async def _site(datasette, request=None) -> Site:
+    site = Site(datasette, request)
     await site.load_slugs()
+    await site.load_circuits()
     return site
+
+
+def _local(next_url: str | None, site: Site) -> str:
+    """Only an address on this site: never somewhere else (//evil.example, https://...)."""
+    if not next_url or not next_url.startswith("/") or next_url.startswith("//") or "\\" in next_url:
+        return site.path("/")
+    return next_url
+
+
+async def pick_circuits(request, datasette):
+    """/circuits?c=a-cappella&c=classical&next=/teams: remember the choice, and go back."""
+    site = Site(datasette, request)
+    chosen = "+".join(request.args.getlist("c")) if "c" in request.args else None
+    circuits = Circuits(await site.rows(CIRCUITS), chosen)
+    response = Response.redirect(_local(request.args.get("next"), site))
+    _remember(response, site, circuits)
+    return response
 
 
 async def _not_found(site: Site, what: str) -> Response:
     return await _render(site, "not_found.html", {"what": what}, status=404)
 
 
+async def _circuits_of(site: Site, sql: str, params) -> list[dict]:
+    return await site.rows(f"SELECT DISTINCT ci.id, ci.name, ci.slug FROM circuit ci WHERE ci.id IN ({sql})"
+                           " ORDER BY ci.name", params)
+
+
 async def home(request, datasette):
-    site = await _site(datasette)
+    site = await _site(datasette, request)
+    ci = site.circuits
     counts = (await site.rows(
-        "SELECT (SELECT count(*) FROM team) AS teams, (SELECT count(*) FROM competition) AS competitions,"
-        " (SELECT count(*) FROM event WHERE status = 'held') AS events,"
-        " (SELECT count(*) FROM performance) AS performances, (SELECT count(*) FROM award) AS awards"))[0]
+        f"SELECT (SELECT count(*) FROM team t WHERE {ci.team()}) AS teams,"
+        f" (SELECT count(*) FROM competition c WHERE {ci.competition()}) AS competitions,"
+        f" (SELECT count(*) FROM event e WHERE e.status = 'held' AND {ci.event()}) AS events,"
+        f" (SELECT count(*) FROM performance p JOIN event e ON e.id = p.event_id WHERE {ci.event()}) AS performances,"
+        " (SELECT count(*) FROM award a JOIN performance p ON p.id = a.performance_id"
+        f"   JOIN event e ON e.id = p.event_id WHERE {ci.event()}) AS awards"))[0]
     latest = await site.rows(
         "SELECT e.season, e.date, c.id AS comp_id, c.name AS competition, c.type, el.logo,"
         " (SELECT t.id FROM performance p JOIN team t ON t.id = p.team_id"
@@ -412,7 +553,7 @@ async def home(request, datasette):
         " (SELECT t.name FROM performance p JOIN team t ON t.id = p.team_id"
         "   WHERE p.event_id = e.id AND p.placement = 1 ORDER BY t.name LIMIT 1) AS winner"
         " FROM event e JOIN competition c ON c.id = e.competition_id JOIN event_logo el ON el.event_id = e.id"
-        " WHERE e.status = 'held' AND EXISTS (SELECT 1 FROM performance p WHERE p.event_id = e.id)"
+        f" WHERE e.status = 'held' AND {ci.event()} AND EXISTS (SELECT 1 FROM performance p WHERE p.event_id = e.id)"
         " ORDER BY e.season DESC, c.type = 'championship' DESC, e.date DESC LIMIT 8")
     return await _render(site, "home.html", {"counts": counts, "latest": latest})
 
@@ -426,13 +567,13 @@ LEFT JOIN school s ON s.id = t.school_id JOIN circuit ci ON ci.id = t.circuit_id
 
 
 async def teams(request, datasette):
-    site = await _site(datasette)
-    rows = await site.rows(TEAM_SUMMARY + " ORDER BY t.name COLLATE NOCASE")
+    site = await _site(datasette, request)
+    rows = await site.rows(TEAM_SUMMARY + f" WHERE {site.circuits.team()} ORDER BY t.name COLLATE NOCASE")
     return await _render(site, "teams.html", {"teams": rows})
 
 
 async def team(request, datasette):
-    site = await _site(datasette)
+    site = await _site(datasette, request)
     team_id = site.team_by_slug.get(request.url_vars["slug"])
     if team_id is None:
         return await _not_found(site, "team")
@@ -476,8 +617,14 @@ async def team(request, datasette):
     for season in seasons:
         season["sets"] = sorted((st for st in sets.values() if st["season"] == season["season"]),
                                 key=lambda st: (st["label"] != "", st["label"]))
+    outside = site.outside(await _circuits_of(
+        site, "SELECT circuit_id FROM team WHERE id = ? UNION SELECT cc.circuit_id FROM performance p"
+              " JOIN event e ON e.id = p.event_id JOIN competition_circuit cc ON cc.competition_id = e.competition_id"
+              " WHERE p.team_id = ?", [team_id, team_id]),
+        team_circuit=(await site.rows("SELECT ci.id, ci.name, ci.slug FROM circuit ci JOIN team t"
+                                      " ON t.circuit_id = ci.id WHERE t.id = ?", [team_id]))[0])
     return await _render(site, "team.html", {
-        "t": t, "summary": summary, "seasons": seasons, "links": profile_links(t),
+        "outside": outside, "t": t, "summary": summary, "seasons": seasons, "links": profile_links(t),
         "award_count": len(awards), "notes": notes.items})
 
 
@@ -495,8 +642,9 @@ FROM competition c LEFT JOIN school s ON s.id = c.school_id
 
 
 async def competitions(request, datasette):
-    site = await _site(datasette)
-    rows = await site.rows(COMPETITIONS + " ORDER BY c.type = 'championship' DESC, c.name COLLATE NOCASE")
+    site = await _site(datasette, request)
+    rows = await site.rows(COMPETITIONS + f" WHERE {site.circuits.competition()}"
+                                          " ORDER BY c.type = 'championship' DESC, c.name COLLATE NOCASE")
     return await _render(site, "competitions.html", {"competitions": rows})
 
 
@@ -526,7 +674,7 @@ async def _designations(site: Site, event_ids) -> dict[int, list[str]]:
 
 
 async def competition(request, datasette):
-    site = await _site(datasette)
+    site = await _site(datasette, request)
     comp_id = site.comp_by_slug.get(request.url_vars["slug"])
     if comp_id is None:
         return await _not_found(site, "competition")
@@ -567,12 +715,14 @@ async def competition(request, datasette):
         titles = sorted(({"team_id": tid, "team": names[tid]["team"], "logo": names[tid]["logo"], **n}
                          for tid, n in count.items()),
                         key=lambda r: (-r["1"], -r["2"], -r["3"], r["team"]))
+    outside = site.outside(await _circuits_of(
+        site, "SELECT circuit_id FROM competition_circuit WHERE competition_id = ?", [comp_id]))
     return await _render(site, "competition.html", {
-        "c": c, "events": events, "links": profile_links(c), "titles": titles, "notes": notes.items})
+        "outside": outside, "c": c, "events": events, "links": profile_links(c), "titles": titles, "notes": notes.items})
 
 
 async def event(request, datasette):
-    site = await _site(datasette)
+    site = await _site(datasette, request)
     comp_id = site.comp_by_slug.get(request.url_vars["slug"])
     rows = await site.rows(
         "SELECT e.*, c.name AS competition, c.type, c.id AS comp_id, el.logo AS shown_logo,"
@@ -645,32 +795,37 @@ async def event(request, datasette):
     team_sets = [{"p": p, "set": sets[p["set_id"]],
                   "elsewhere": [x for x in sets[p["set_id"]]["performed_at"] if x["event_id"] != e["id"]]}
                  for p in performances if p["set_id"]]
+    outside = site.outside(await _circuits_of(
+        site, "SELECT circuit_id FROM competition_circuit WHERE competition_id = ?", [comp_id]))
     return await _render(site, "event.html", {
-        "e": e, "nav": nav, "season_page": season_page, "designations": (await _designations(site, [e["id"]]))[e["id"]],
+        "outside": outside, "e": e, "nav": nav, "season_page": season_page, "designations": (await _designations(site, [e["id"]]))[e["id"]],
         "placed": placed, "competed": competed, "running_order": running_order,
         "order_complete": order_complete, "results_cites": results_cites, "teams_at": teams_at,
         "awards": awards, "event_links": event_links, "team_sets": team_sets, "notes": notes.items})
 
 
 async def seasons(request, datasette):
-    site = await _site(datasette)
-    all_seasons = [r["season"] for r in await site.rows(
-        "SELECT DISTINCT season FROM event WHERE status = 'held' AND season IS NOT NULL ORDER BY season")]
+    site = await _site(datasette, request)
+    ci = site.circuits
+    held = "SELECT DISTINCT e.season FROM event e WHERE e.status = 'held' AND e.season IS NOT NULL"
+    every_season = {r["season"] for r in await site.rows(held)}
+    # The seasons listed are those with events in the circuits being looked at.
+    all_seasons = [r["season"] for r in await site.rows(f"{held} AND {ci.event()} ORDER BY e.season")]
     season = request.url_vars.get("season")
     if season is None:      # the latest season with results, as on the home page
         season = (await site.rows(
-            "SELECT max(e.season) AS s FROM event e WHERE e.status = 'held'"
+            f"SELECT max(e.season) AS s FROM event e WHERE e.status = 'held' AND {ci.event()}"
             " AND EXISTS (SELECT 1 FROM performance p WHERE p.event_id = e.id)"))[0]["s"]
         if season is None and all_seasons:
             season = all_seasons[-1]
-    if season not in all_seasons:
+    if season not in every_season:
         return await _not_found(site, "season")
     events = await site.rows(
         "SELECT e.id, e.season, e.date, e.livestream, e.playlist, e.no_placings, c.id AS comp_id,"
         " c.name AS competition, c.type,"
         " EXISTS (SELECT 1 FROM performance p WHERE p.event_id = e.id) AS has_teams,"
         " el.logo FROM event e JOIN competition c ON c.id = e.competition_id"
-        " JOIN event_logo el ON el.event_id = e.id WHERE e.status = 'held' AND e.season = ?"
+        f" JOIN event_logo el ON el.event_id = e.id WHERE e.status = 'held' AND e.season = ? AND {ci.event()}"
         " ORDER BY c.type = 'championship' DESC, e.date DESC, c.name COLLATE NOCASE", [season])
     ids = [e["id"] for e in events]
     podiums = await _podiums(site, ids)
@@ -683,9 +838,9 @@ async def seasons(request, datasette):
     for e in events:
         e["by_place"] = {n: [p for p in podiums[e["id"]] if p["placement"] == n] for n in (1, 2, 3)}
         e["links"] = [{"url": e[k], "label": k.capitalize()} for k in ("livestream", "playlist") if e[k]] + links[e["id"]]
-    i = all_seasons.index(season)
-    nav = {"prev": all_seasons[i - 1] if i > 0 else None,
-           "next": all_seasons[i + 1] if i + 1 < len(all_seasons) else None}
+    # A season with nothing in these circuits can still be opened (from a link): its neighbours are theirs.
+    nav = {"prev": max((x for x in all_seasons if x < season), default=None),
+           "next": min((x for x in all_seasons if x > season), default=None)}
     return await _render(site, "seasons.html", {
         "season": season, "seasons": all_seasons, "nav": nav, "events": events,
         # An event that gave no placings has its results once its teams are in.
@@ -694,18 +849,22 @@ async def seasons(request, datasette):
 
 
 async def songs(request, datasette):
-    site = await _site(datasette)
+    site = await _site(datasette, request)
     rows = await site.rows(
         f"SELECT s.id, s.title, s.from_title, s.year, {SONG_BY} AS by,"
-        " (SELECT count(*) FROM set_item_song sis WHERE sis.song_id = s.id) AS arrangements,"
+        # Counted among the teams in the circuits being looked at.
+        " (SELECT count(*) FROM set_item_song sis JOIN set_item si ON si.id = sis.set_item_id"
+        "   JOIN team_set ts ON ts.id = si.set_id JOIN team t ON t.id = ts.team_id"
+        f"   WHERE sis.song_id = s.id AND {site.circuits.team()}) AS arrangements,"
         " (SELECT count(DISTINCT ts.team_id) FROM set_item_song sis JOIN set_item si ON si.id = sis.set_item_id"
-        "   JOIN team_set ts ON ts.id = si.set_id WHERE sis.song_id = s.id) AS teams"
-        " FROM song s ORDER BY s.title COLLATE NOCASE")
+        "   JOIN team_set ts ON ts.id = si.set_id JOIN team t ON t.id = ts.team_id"
+        f"   WHERE sis.song_id = s.id AND {site.circuits.team()}) AS teams"
+        f" FROM song s WHERE {site.circuits.song()} ORDER BY s.title COLLATE NOCASE")
     return await _render(site, "songs.html", {"songs": rows})
 
 
 async def song(request, datasette):
-    site = await _site(datasette)
+    site = await _site(datasette, request)
     song_id = site.song_by_slug.get(request.url_vars["slug"])
     if song_id is None:
         return await _not_found(site, "song")
@@ -725,18 +884,24 @@ async def song(request, datasette):
     for u in uses:
         u["set"] = sets[u["set_id"]]
         u["item"] = next(it for it in u["set"]["items"] if it["id"] == u["item_id"])
+    outside = site.outside(await _circuits_of(
+        site, "SELECT t.circuit_id FROM set_item_song sis JOIN set_item si ON si.id = sis.set_item_id"
+              " JOIN team_set ts ON ts.id = si.set_id JOIN team t ON t.id = ts.team_id WHERE sis.song_id = ?",
+        [song_id]))
     return await _render(site, "song.html", {
-        "s": s, "aliases": aliases, "uses": uses, "notes": notes.items,
+        "outside": outside, "s": s, "aliases": aliases, "uses": uses, "notes": notes.items,
         "artists": [c["name"] for c in credits if c["role"] == "artist"],
         "composers": [c["name"] for c in credits if c["role"] == "composer"]})
 
 
 async def map_page(request, datasette):
-    site = await _site(datasette)
+    site = await _site(datasette, request)
     points = []
     for r in await site.rows(
             "SELECT m.*, coalesce(t.logo, c.logo) AS logo FROM map m"
-            " LEFT JOIN team t ON t.id = m.team_id LEFT JOIN competition c ON c.id = m.competition_id"):
+            " LEFT JOIN team t ON t.id = m.team_id LEFT JOIN competition c ON c.id = m.competition_id"
+            f" WHERE (m.team_id IS NOT NULL AND {site.circuits.team()})"
+            f"    OR (m.competition_id IS NOT NULL AND {site.circuits.competition()})"):
         url = site.team_url(r["team_id"]) if r["team_id"] else site.comp_url(r["competition_id"])
         # A championship at its latest edition's venue: the venue, and which season it was.
         points.append({"kind": r["kind"], "name": r["name"], "school": r["school_name"] or r["school"] or r["venue"],
@@ -768,4 +933,5 @@ def register_routes():
         (r"^/songs/?$", songs),
         (r"^/songs/(?P<slug>[^/]+)/?$", song),
         (r"^/map/?$", map_page),
+        (r"^/circuits/?$", pick_circuits),
     ]

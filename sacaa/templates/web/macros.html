@@ -112,3 +112,7 @@ document.querySelectorAll("th[data-sort]").forEach((th, _, all) => th.addEventLi
 }));
 </script>
 {%- endmacro %}
+
+{% macro showing() -%}
+{% if not circuits.all %}<p class="circuit-note">Showing {{ circuits.label }} only. <a href="{{ all_circuits_url }}">Show all circuits</a></p>{% endif %}
+{%- endmacro %}

@@ -13,6 +13,7 @@
 {% block content %}
 <div class="crumbs">Seasons</div>
 <h1>{{ season }} season</h1>
+{{ m.showing() }}
 <p class="muted">{{ events|length }} event{{ "s" if events|length != 1 }}
   {%- if with_results != events|length %}, {{ with_results }} with results recorded{% endif %}.</p>
 <nav class="chips season-list" aria-label="Seasons">

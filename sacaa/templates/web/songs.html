@@ -4,6 +4,7 @@
 {% block title %}Songs{% endblock %}
 {% block content %}
 <h1>Songs</h1>
+{{ m.showing() }}
 {% if songs %}
 <p class="muted">{{ songs|length }} song{{ "s" if songs|length != 1 }} in the teams' sets. Click a heading to sort.</p>
 <input class="filter" type="search" placeholder="Filter by song, artist, film…" data-rows="#songs tbody tr" autofocus>
@@ -25,7 +26,7 @@
   </tbody>
 </table>
 {% else %}
-<p class="muted">No set lists recorded yet.</p>
+<p class="muted">No set lists recorded yet{% if not circuits.all %} for {{ circuits.label }}{% endif %}.</p>
 {% endif %}
 {% endblock %}
 {% block scripts %}{{ m.table_script() }}{% endblock %}

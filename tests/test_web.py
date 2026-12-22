@@ -6,6 +6,7 @@ import html
 import json
 import re
 import sqlite3
+import urllib.parse
 from pathlib import Path
 
 import pytest
@@ -387,3 +388,90 @@ def test_map_logos(pages, data):
     logos = {p["name"]: p["logo"] for p in points}
     assert logos["CWRU Dhamakapella"] == "https://img.example/cwru.png"
     assert logos["Jeena"] == "https://img.example/jeena.png"
+
+
+def _append_csv(path: Path, row: dict):
+    with path.open(newline="", encoding="utf-8") as f:
+        header = next(csv.reader(f))
+    if "id" in header:
+        ids.append(path, row)
+    else:
+        with path.open("a", newline="", encoding="utf-8") as f:
+            csv.DictWriter(f, header).writerow(row)
+
+
+@pytest.fixture
+def circuits(data):
+    """The fixture (all A Cappella) plus a Classical team at a Classical and Fusion competition."""
+    _append_csv(data / "teams.csv", {"name": "UTD Natya", "circuit": "Classical", "school": "UTD"})
+    _append_csv(data / "competitions.csv", {"sheet": "Iktara", "name": "Iktara", "circuit": "Classical;Fusion"})
+    _append_csv(data / "results" / "events.csv", {"competition": "Iktara", "season": "2023-24", "status": "held"})
+    _append_csv(data / "results" / "performances.csv",
+                {"competition": "Iktara", "season": "2023-24", "placement": "1", "team": "UTD Natya"})
+    b.build(data.parent / "t.db", data.parent)
+    ds = Datasette([str(data.parent / "t.db")], plugins_dir=str(ROOT / "plugins"))
+
+    def get(path, chosen=None):
+        return asyncio.run(ds.client.get(path, cookies={web.CIRCUIT_COOKIE: chosen} if chosen else {}))
+    return get
+
+
+def test_the_circuits_being_looked_at(circuits):
+    links = lambda page, kind: set(re.findall(rf'<a href="/{kind}/([^"/]+)"', page.text))
+    # A Cappella by default: the list pages show only it, and say so.
+    teams = circuits("/teams")
+    assert "cwru-dhamakapella" in links(teams, "teams") and "utd-natya" not in links(teams, "teams")
+    assert "Showing A Cappella only." in teams.text
+    assert "iktara" not in links(circuits("/competitions"), "competitions")
+    assert "Iktara" not in circuits("/seasons/2023-24").text
+    # Another circuit, or more than one.
+    assert links(circuits("/teams", "classical"), "teams") == {"utd-natya"}
+    both = circuits("/teams", "a-cappella+classical")
+    assert {"utd-natya", "cwru-dhamakapella"} <= links(both, "teams")
+    assert "Showing A Cappella + Classical only." in both.text
+    every = circuits("/teams", "all")
+    assert links(every, "teams") == links(both, "teams") and "Showing" not in every.text
+    # Fusion has no teams of its own: its teams are the ones that competed at its competitions.
+    assert links(circuits("/teams", "fusion"), "teams") == {"utd-natya"}
+    assert "iktara" in links(circuits("/competitions", "fusion"), "competitions")
+    # The home page's counts are the circuits'.
+    counts = lambda page: {k: int(v) for v, k in re.findall(r"<b>(\d+)</b>(\w+)", page.text)}
+    assert counts(circuits("/", "classical")) == {"teams": 1, "competitions": 1, "events": 1, "performances": 1,
+                                                  "awards": 0}
+    assert counts(circuits("/"))["teams"] == counts(circuits("/", "all"))["teams"] - 1
+    # Unknown or empty circuits fall back to A Cappella; one without data can't be picked.
+    assert "Showing A Cappella only." in circuits("/teams", "nonsense").text
+    assert "Showing A Cappella only." in circuits("/teams", "bhangra").text
+    assert re.search(r'value="bhangra"\s*disabled', circuits("/").text)
+
+
+def test_pages_outside_the_circuits_say_so(circuits):
+    page = circuits("/teams/utd-natya")
+    assert page.status_code == 200 and "Iktara" in page.text       # shown in full
+    note = html.unescape(re.search(r'circuit-note outside">(.*?)</p>', page.text, re.DOTALL).group(1))
+    assert "This is a Classical team, outside the circuits you're looking at (A Cappella)." in " ".join(note.split())
+    assert 'href="/circuits?c=classical&next=/teams/utd-natya">Look at Classical</a>' in note.replace("%2F", "/")
+    assert 'href="/circuits?c=a-cappella&c=classical&next=/teams/utd-natya">Add Classical</a>' in note.replace("%2F", "/")
+    assert "circuit-note outside" not in circuits("/teams/utd-natya", "fusion").text
+    assert "circuit-note outside" not in circuits("/teams/cwru-dhamakapella").text
+    event = circuits("/competitions/iktara/2023-24")
+    assert "This is in Classical + Fusion, outside" in " ".join(event.text.split()) and "UTD Natya" in event.text
+    assert "circuit-note outside" not in circuits("/competitions/iktara/2023-24", "classical").text
+
+
+def test_picking_circuits(circuits):
+    r = circuits("/circuits?c=classical&c=fusion&next=/competitions")
+    assert r.status_code == 302 and r.headers["location"] == "/competitions"
+    assert f"{web.CIRCUIT_COOKIE}=classical+fusion;" in r.headers["set-cookie"]
+    assert f"{web.CIRCUIT_COOKIE}=all;" in circuits("/circuits?c=all&next=/").headers["set-cookie"]
+    # Only back to this site.
+    for elsewhere in ("//evil.example/", "https://evil.example/", "teams"):
+        assert circuits(f"/circuits?c=all&next={urllib.parse.quote(elsewhere)}").headers["location"] == "/"
+    # A shared link with ?circuit= shows those circuits and makes them the reader's choice.
+    r = circuits("/teams?circuit=classical")
+    assert "Showing Classical only." in r.text and f"{web.CIRCUIT_COOKIE}=classical;" in r.headers["set-cookie"]
+    assert "set-cookie" not in circuits("/teams").headers
+    # The menu: every circuit, the chosen ones ticked, and coming back to this page without ?circuit=.
+    menu = re.search(r'<details class="circuits">.*?</details>', circuits("/teams?circuit=classical&x=1").text, re.DOTALL).group(0)
+    assert re.search(r'value="classical"\s*checked', menu) and not re.search(r'value="a-cappella"\s*checked', menu)
+    assert 'name="next" value="/teams?x=1"' in menu

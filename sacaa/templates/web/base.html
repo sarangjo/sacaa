@@ -92,6 +92,29 @@
   .set { margin-top: 0.8em; }
   .set h4 { font-size: 0.9em; margin: 0; }
   .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1em; }
+  /* The circuits being looked at: a menu at the right of the header. */
+  details.circuits { position: relative; margin-left: auto; }
+  details.circuits summary { list-style: none; cursor: pointer; padding: 0.3em 0.8em; border: 1px solid rgba(255,255,255,0.35);
+                             border-radius: 999px; font-size: 0.9em; white-space: nowrap; }
+  details.circuits summary::-webkit-details-marker { display: none; }
+  details.circuits summary::after { content: " ▾"; opacity: 0.7; }
+  details.circuits[open] summary { background: rgba(255,255,255,0.12); }
+  details.circuits form { position: absolute; right: 0; top: calc(100% + 0.4em); z-index: 1000; min-width: 15em;
+                          background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 10px;
+                          box-shadow: 0 6px 24px rgba(0,0,0,0.15); padding: 0.6em 0.8em; }
+  details.circuits form a { color: var(--accent); }
+  details.circuits .row { display: flex; align-items: center; gap: 0.4em; padding: 0.2em 0; }
+  details.circuits .row label { flex: 1; cursor: pointer; }
+  details.circuits .row.empty { color: var(--muted); }
+  details.circuits .row.empty label { cursor: default; }
+  details.circuits .row .only { font-size: 0.8em; visibility: hidden; }
+  details.circuits .row:hover .only { visibility: visible; }
+  details.circuits .buttons { display: flex; justify-content: space-between; align-items: center; margin-top: 0.5em;
+                              padding-top: 0.5em; border-top: 1px solid var(--line); font-size: 0.9em; }
+  details.circuits button { font: inherit; padding: 0.25em 0.9em; border-radius: 6px; border: 1px solid var(--accent);
+                            background: var(--accent); color: #fff; cursor: pointer; }
+  .circuit-note { font-size: 0.88em; color: var(--muted); margin: -0.6em 0 1em; }
+  .circuit-note.outside { margin: 0 0 1em; padding: 0.5em 0.8em; border-radius: 8px; background: var(--accent-soft); color: var(--ink); }
   @media (max-width: 700px) {
     h1 { font-size: 1.5em; }
     table.list .wide { display: none; }
@@ -111,14 +134,41 @@
     <a href="{{ path('/map') }}"{% if section == "map" %} class="here"{% endif %}>Map</a>
     <a href="{{ data_url }}">Data</a>
   </nav>
+  <details class="circuits">
+    <summary title="The circuits you're looking at">{{ circuits.label }}</summary>
+    <form action="{{ path('/circuits') }}" method="get">
+      <input type="hidden" name="next" value="{{ here }}">
+      {% for c in circuits.rows %}
+      <div class="row{% if not c.has_data %} empty{% endif %}">
+        <label><input type="checkbox" name="c" value="{{ c.slug }}"{% if c.id in circuits.ids %} checked{% endif %}
+          {%- if not c.has_data %} disabled{% endif %}> {{ c.name }}{% if not c.has_data %} <span class="small">(no data yet)</span>{% endif %}</label>
+        {% if c.has_data %}<a class="only" href="{{ only_url[c.slug] }}">only</a>{% endif %}
+      </div>
+      {% endfor %}
+      <div class="buttons"><a href="{{ all_circuits_url }}">All circuits</a><button type="submit">Show</button></div>
+    </form>
+  </details>
 </div></header>
 <main><div class="inner">
+{% if outside %}
+<p class="circuit-note outside">This is {{ outside.is }}, outside the circuits you're looking at ({{ outside.looking_at }}).
+  <a href="{{ outside.switch }}">Look at {{ outside.names }}</a> · <a href="{{ outside.add }}">Add {{ outside.names }}</a></p>
+{% endif %}
 {% block content %}{% endblock %}
 </div></main>
 <footer class="site"><div class="inner">
   An in-progress archive of South Asian collegiate arts competitions. Every table is also in the
   <a href="{{ data_url }}">data explorer</a>.
 </div></footer>
+<script>
+// The circuits menu closes on a click outside it, or Escape.
+(() => {
+  const menu = document.querySelector("details.circuits");
+  if (!menu) return;
+  document.addEventListener("click", e => { if (menu.open && !menu.contains(e.target)) menu.open = false; });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") menu.open = false; });
+})();
+</script>
 {% block scripts %}{% endblock %}
 </body>
 </html>
