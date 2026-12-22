@@ -380,7 +380,8 @@ def test_timestamps_in_the_editor(data):
     assert csv_path.read_text().endswith(f"\n{row_id},Jeena,2017-18,,,UH Dhun,,,,1:02:15,,,\n")
     ds = Datasette([str(db_path)], plugins_dir=str(ROOT / "plugins"))
     page = asyncio.run(ds.client.get("/-/add-results/event?name=Jeena+2017-18")).text
-    assert '<a href="https://www.youtube.com/watch?v=k7jCFx5c8BM">Livestream</a>' in page and "no playlist" in page
+    assert 'name="livestream" value="https://www.youtube.com/watch?v=k7jCFx5c8BM"' in page
+    assert 'name="playlist" value=""' in page
     assert 'name="timestamp" class="ar-time"' in page
     assert 'href="https://www.youtube.com/watch?v=k7jCFx5c8BM&amp;t=3735"' in page and "livestream at 1:02:15" in page
     # An event with no livestream: the build says where it goes, and nothing is written.

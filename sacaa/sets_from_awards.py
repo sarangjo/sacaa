@@ -14,7 +14,8 @@ title only; artists and the rest are for later).
   order ("All For Us x Ae Dil Hai Mushkil"), or a solo naming one song of an arranged
   mashup. Mashups are read first, so a lone song goes into the mashup that has it.
 - The piece's place in the set isn't known, so its position is blank. Its sources are the
-  awards' sources, and an Outstanding Arrangement award's people are its arrangers.
+  awards' sources (those that back the whole award or its song), and an Outstanding
+  Arrangement award's people are its arrangers.
 - Song titles are spelled many ways. Two titles that look alike ("Silsila Ye Chahat Ka",
   "Silsila Ye Chaahat") are listed as possibly the same song, to merge by hand: delete one
   row from songs.csv and add its title to the other's aliases (set_items.csv can stay).
@@ -42,7 +43,18 @@ SONGS = "songs.csv"
 SET_ITEMS = "results/set_items.csv"
 ARRANGEMENT = "Outstanding Arrangement"
 def citations(*cells: str) -> list[str]:
-    return [c.strip() for cell in cells for c in (cell or "").split(";") if c.strip()]
+    """An award's citations, for its piece. One naming the award's columns backs the piece
+    if it names the song ("results-post [song]"), and is copied without them; one naming
+    only others (people, category) doesn't."""
+    out = []
+    for c in (c.strip() for cell in cells for c in (cell or "").split(";")):
+        if m := b.CITED_FIELDS.search(c):
+            if "song" not in {f.strip() for f in m.group(1).split(",")}:
+                continue
+            c = c[:m.start()].strip()
+        if c:
+            out.append(c)
+    return out
 
 
 @dataclass

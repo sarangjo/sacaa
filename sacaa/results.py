@@ -7,7 +7,9 @@ snapshot is loaded; an unknown name stops the build so a typo can't quietly
 create a new team.
 
 - events.csv        one row per event: where/when it was, status, its videos, and
-                    no_placings / no_awards ('yes' if it gave none, so a blank isn't a gap)
+                    no_placings / no_awards ('yes' if it gave none, so a blank isn't a gap),
+                    and one source each for its teams, line-up, placings and awards
+                    (teams_source, lineup_source, placings_source, awards_source)
 - performances.csv  one row per team that competed: its placement (two rows with the
                     same placement = a tie), or a blank placement if it didn't place;
                     and its show_order, its slot in the running order (1 = first on
@@ -45,9 +47,12 @@ from collections import Counter
 
 from . import ids
 from .build import (
+    EVENT_LINK_NEEDED,
+    EVENT_LINKS,
     Ctx,
     UnknownTeam,
     cite,
+    cite_event_link,
     csv_season,
     read_csv,
     school_for,
@@ -60,8 +65,9 @@ STATUSES = ("held", "cancelled")
 FORMATS = ("in-person", "virtual", "hybrid")    # Ekta's competitionType: inPerson, virtual, hybrid
 LINK_KINDS = ("alternate", "part", "video", "livestream", "event page")
 
-# A URL in a field ends at whitespace, ';' or ',' (YouTube links never contain them).
-URL = re.compile(r"https?://[^\s;,]+")
+# A URL in a field ends at whitespace, ';' or ',' (YouTube links never contain them), or at
+# the '[' of a citation's columns ("https://youtu.be/abc[placement]").
+URL = re.compile(r"https?://[^\s;,\[\]]+")
 YOUTUBE_ID = re.compile(r"(?:youtu\.be/|youtube\.com/(?:watch\?(?:[^#]*&)?v=|shorts/|embed/|live/))([\w-]{11})")
 YOUTUBE = re.compile(r"(youtu\.be/|youtube\.com/)")
 YOUTUBE_PLAYLIST = re.compile(r"youtube\.com/playlist\?")
@@ -156,6 +162,21 @@ def load_results(ctx: Ctx, after_events=None):
     load_links(ctx)
     load_sets(ctx, load_songs(ctx), chosen)
     link_awards(ctx)
+    check_event_links(ctx)
+
+
+def check_event_links(ctx: Ctx):
+    """An event link for a part of the results that isn't recorded yet: a to-do."""
+    column = {covers: column for column, covers in EVENT_LINKS.items()}
+    what = {"teams": "teams", "lineup": "show orders", "placings": "placings", "awards": "awards"}
+    for event_id, name, covers, where in ctx.db.execute(
+            "SELECT e.id, e.name, ci.covers, ci.data_ref FROM citation ci JOIN event e ON e.id = ci.entity_id"
+            " WHERE ci.entity = 'event' AND ci.covers IS NOT NULL ORDER BY ci.id").fetchall():
+        if not ctx.db.execute(f"SELECT 1 FROM event e WHERE e.id = ? AND EXISTS ({EVENT_LINK_NEEDED[covers]})",
+                              (event_id,)).fetchone():
+            ctx.issue(where, "info", "event_link_without_results",
+                      f"{name}: {column[covers]} is given, but no {what[covers]} are recorded yet; "
+                      "add them from it.")
 
 
 # ---------------------------------------------------------------- events
@@ -218,6 +239,17 @@ def load_events(ctx: Ctx) -> dict:
              fmt, status, int(no_placings), int(no_awards), livestream, playlist, row["notes"] or None, where),
         ).lastrowid
         cite(ctx, "event", event_id, row, where)
+        for column, covers in EVENT_LINKS.items():
+            if not (text := (row.get(column) or "").strip()):
+                continue
+            if status == "cancelled":
+                part = "line-up" if covers == "lineup" else covers
+                raise SystemExit(f"{where}: {name} was cancelled, so it has no {part}; leave {column} blank")
+            for gave_none, part in ((no_placings, "placings"), (no_awards, "awards")):
+                if gave_none and covers == part:
+                    raise SystemExit(f"{where}: {name} gave no {part} (no_{part} in data/results/events.csv), "
+                                     f"so leave {column} blank")
+            cite_event_link(ctx, event_id, column, text, where)
         events[k] = (event_id, circuits)
     return events
 

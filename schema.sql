@@ -381,7 +381,27 @@ CREATE TABLE citation (
     role       TEXT NOT NULL CHECK (role IN ('primary', 'secondary')),
     source_id  INTEGER NOT NULL REFERENCES source(id),
     locator    TEXT,
+    -- An event's link for one part of its results (teams_source, lineup_source, placings_source,
+    -- awards_source in events.csv): it backs that part for every performance or award there.
+    covers     TEXT CHECK (covers IN ('teams', 'lineup', 'placings', 'awards')),
     data_ref   TEXT
+);
+
+-- The columns a citation backs, when it names them: "results-post [placement]".
+-- A citation with no rows here backs its whole row.
+CREATE TABLE citation_field (
+    citation_id  INTEGER NOT NULL REFERENCES citation(id),
+    field        TEXT NOT NULL,
+    PRIMARY KEY (citation_id, field)
+);
+
+-- The columns of each cited file that a citation can name (all but id, notes and the
+-- source columns), so a whole-row citation can be spread over them.
+CREATE TABLE fact_column (
+    entity    TEXT NOT NULL,
+    field     TEXT NOT NULL,
+    position  INTEGER NOT NULL,
+    PRIMARY KEY (entity, field)
 );
 
 CREATE TABLE award_person (
@@ -885,6 +905,9 @@ SELECT
     s.url                AS source_url,
     ci.locator,
     ci.data_ref,
+    (SELECT group_concat(field, ', ') FROM citation_field cf WHERE cf.citation_id = ci.id)
+                         AS fields,
+    ci.covers,
     ci.entity_id,
     s.id                 AS source_id,
     ci.id                AS citation_id
@@ -906,6 +929,46 @@ LEFT JOIN event_designation ed ON ci.entity = 'event_designation' AND ed.id = ci
 LEFT JOIN event de           ON de.id = ed.event_id
 LEFT JOIN designation d      ON d.id = ed.designation_id
 ORDER BY ci.entity, ci.entity_id, ci.role;
+
+-- Which sources back each fact: one row per (record, column, citation). A citation that
+-- names its columns ("results-post [placement]") backs just those; one that names none
+-- backs every column of its row (whole_row = 1). An event's links back their part of the
+-- results for every record there (covers): teams_source each performance's competition,
+-- season and team; lineup_source its show_order; placings_source its placement;
+-- awards_source every column of each award.
+CREATE VIEW fact_sources AS
+SELECT ci.entity, ci.entity_id, cf.field, ci.role, s.key AS source_key, s.title AS source_title,
+       s.url AS source_url, ci.locator, 0 AS whole_row, NULL AS covers, ci.data_ref, s.id AS source_id,
+       ci.id AS citation_id
+FROM citation ci
+JOIN citation_field cf ON cf.citation_id = ci.id
+JOIN source s          ON s.id = ci.source_id
+UNION ALL
+SELECT ci.entity, ci.entity_id, fc.field, ci.role, s.key, s.title, s.url, ci.locator, 1, NULL, ci.data_ref,
+       s.id, ci.id
+FROM citation ci
+JOIN fact_column fc ON fc.entity = ci.entity
+JOIN source s       ON s.id = ci.source_id
+WHERE ci.covers IS NULL AND NOT EXISTS (SELECT 1 FROM citation_field cf WHERE cf.citation_id = ci.id)
+UNION ALL
+SELECT 'performance', p.id, m.field, ci.role, s.key, s.title, s.url, ci.locator, 0, ci.covers, ci.data_ref,
+       s.id, ci.id
+FROM citation ci
+JOIN (SELECT 'teams' AS covers, 'competition' AS field UNION ALL SELECT 'teams', 'season'
+      UNION ALL SELECT 'teams', 'team' UNION ALL SELECT 'lineup', 'show_order'
+      UNION ALL SELECT 'placings', 'placement') m ON m.covers = ci.covers
+JOIN performance p ON p.event_id = ci.entity_id
+JOIN source s      ON s.id = ci.source_id
+WHERE ci.entity = 'event'
+UNION ALL
+SELECT 'award', a.id, fc.field, ci.role, s.key, s.title, s.url, ci.locator, 0, ci.covers, ci.data_ref,
+       s.id, ci.id
+FROM citation ci
+JOIN performance p  ON p.event_id = ci.entity_id
+JOIN award a        ON a.performance_id = p.id
+JOIN fact_column fc ON fc.entity = 'award'
+JOIN source s       ON s.id = ci.source_id
+WHERE ci.entity = 'event' AND ci.covers = 'awards';
 
 -- Every set item with its songs and arrangers, and where the set was performed.
 CREATE VIEW set_lists AS

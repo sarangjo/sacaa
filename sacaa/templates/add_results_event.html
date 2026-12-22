@@ -15,6 +15,8 @@
   .ar-fields .ar-mid { width: 11em; }
   .ar-fields .ar-url { width: 34em; }
   .ar-fields .ar-src { width: 20em; }
+  .ar-fields .ar-video { width: 27em; }
+  .ar-form > .ar-meta { margin: 0.5em 0 1em; }
   .ar-break { flex-basis: 100%; height: 0; }   /* the fields after it start a new line */
   .ar-error { color: #b00020; margin: 0.5em 0; }
   .ar-meta { color: #555; }
@@ -36,15 +38,37 @@
   · from {% if from_ekta %}Ekta{% else %}<code>{{ e.data_ref }}</code>{% endif %}
   · <a href="{{ event_results_url }}">event_results</a>
 </p>
-<p class="ar-meta">
-  {% if e.livestream %}<a href="{{ e.livestream }}">Livestream</a>{% else %}No livestream{% endif %}
-  · {% if e.playlist %}<a href="{{ e.playlist }}">Playlist</a>{% else %}no playlist{% endif %}
-  (the <code>livestream</code> and <code>playlist</code> columns of <code>data/results/events.csv</code>)
-</p>
 {% if e.no_placings or e.no_awards %}
 <p class="ar-meta"><strong>Gave no {{ "placings or awards" if e.no_placings and e.no_awards else "placings" if e.no_placings else "awards" }}</strong>
   (the <code>no_placings</code> and <code>no_awards</code> columns of <code>data/results/events.csv</code>)</p>
 {% endif %}
+
+<form class="ar-form" action="{{ base }}/event-fields" method="post">
+  <input type="hidden" name="csrftoken" value="{{ csrftoken() }}">
+  <input type="hidden" name="event" value="{{ e.name }}">
+  {% if error and error[0] == "event_fields" %}<p class="ar-error">{{ error[1] }}</p>{% endif %}
+  <div class="ar-fields">
+    {% for column, label in event_videos.items() %}
+    {% set url = values.event_fields[column] or "" %}
+    <label><span>{{ label }}{% if url and not (error and error[0] == "event_fields") %} · <a href="{{ url }}" target="_blank" rel="noopener">open</a>{% endif %}</span>
+      <input type="text" class="ar-video" name="{{ column }}" value="{{ url }}"></label>
+    {% endfor %}
+  </div>
+  <p class="ar-meta">The livestream is the whole show, live or recorded, which each team's livestream time points
+    into; the playlist is a playlist of the teams' sets. Another day's livestream or another recording goes in
+    <code>data/results/links.csv</code>.</p>
+  <div class="ar-fields">
+    {% for column, label in event_sources.items() %}
+    <label>{{ label }}<input type="text" class="ar-src" name="{{ column }}" value="{{ values.event_fields[column] or "" }}"></label>
+    {% endfor %}
+    <button type="submit">Save videos and sources</button>
+  </div>
+  <p class="ar-meta">Where the results come from: one source for each part, for the whole event
+    (a key from <code>data/sources.csv</code> or a URL, then a timestamp or page if it helps, e.g.
+    <code>https://youtu.be/abc 2:41:10</code>). A source for one team only goes in that team's source.
+    These are the <code>livestream</code>, <code>playlist</code> and <code>*_source</code> columns of
+    <code>data/results/events.csv</code>.</p>
+</form>
 
 {% if undo %}
 <form class="ar-undo" action="{{ base }}/undo" method="post">
@@ -146,7 +170,7 @@
   on stage); leave it blank if it isn't known. Title or theme is the set's name, if it had one (e.g. Kahaani). Set is blank when the team performed its main set of the season (its set list is
   entered once per season, from Set list below), or a set's label, or <code>none</code>. Livestream time is where the set
   starts in the event's livestream (e.g. 1:02:15){% if not e.livestream %}; this event has no livestream yet, so add
-  it to <code>data/results/events.csv</code> first{% endif %}.</p>
+  it above first{% endif %}.</p>
 </form>
 
 <h2 id="awards">Add an award</h2>

@@ -48,7 +48,9 @@ databases:
       song:
         description: Original songs, from data/songs.csv, with the film or album each is from and a link to the original. Artists and composers are in song_artist.
       citations:
-        description: Every citation of a source, with the fact it backs. role 'primary' = original source; 'secondary' = a compilation such as the original ASA spreadsheet.
+        description: Every citation of a source, with the fact it backs. role 'primary' = original source; 'secondary' = a compilation such as the original ASA spreadsheet. fields = the columns it backs, when it names them (blank = the whole row). covers = the part of an event's results it backs, for an event's teams_source, lineup_source, placings_source or awards_source.
+      fact_sources:
+        description: "One row per fact and source backing it: entity, entity_id, field (a column of the data file). whole_row = 1 for a citation that names no columns and so backs them all; covers = the event results source it comes from (placings and the like)."
       source:
         description: Sources of information. Curated in data/sources.csv; URLs cited directly in data files are added automatically.
       school:

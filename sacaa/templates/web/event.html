@@ -9,10 +9,10 @@
   <div>
     <h1>{{ e.competition }} {{ e.season }}{{ m.cites(e.cites) }}</h1>
     <div class="facts">
-      {% if e.date %}<span>{{ e.date|nice_date }}</span>{% endif %}
+      {% if e.date %}<span>{{ e.date|nice_date }}{{ m.cites(e.date_cites) }}</span>{% endif %}
       {% if e.hosted_by %}<span>Hosted by {{ e.hosted_by }}</span>{% endif %}
       {% if e.held_at_name or e.held_at %}<span>{{ e.held_at_name or e.held_at }}</span>{% endif %}
-      {% if e.venue or e.address %}<span>{{ e.venue or "" }}{% if e.venue and e.address %}, {% endif %}{{ e.address or "" }}</span>{% endif %}
+      {% if e.venue or e.address %}<span>{{ e.venue or "" }}{% if e.venue and e.address %}, {% endif %}{{ e.address or "" }}{{ m.cites(e.venue_cites) }}</span>{% endif %}
       {% if e.format %}<span>{{ e.format|capitalize }}</span>{% endif %}
       {% if e.theme %}<span>Theme: {{ e.theme }}</span>{% endif %}
     </div>
@@ -50,7 +50,7 @@
 {%- endmacro %}
 
 {% if placed %}
-<h2>Placings</h2>
+<h2>Placings{{ m.cites(results_cites.placings) }}{% if teams_at == "placed" %}{{ m.cites(results_cites.teams) }}{% endif %}</h2>
 <table class="list">
   <thead><tr><th style="width: 7em">Place</th><th>Team</th><th>Videos</th></tr></thead>
   <tbody>
@@ -62,7 +62,7 @@
 {% endif %}
 
 {% if competed and not order_complete %}
-<h2>{{ "Also competed" if placed else "Teams" }}</h2>
+<h2>{{ "Also competed" if placed else "Teams" }}{% if teams_at == "competed" %}{{ m.cites(results_cites.teams) }}{% endif %}</h2>
 <table class="list">
   <thead><tr><th>Team</th><th>Videos</th></tr></thead>
   <tbody>
@@ -74,13 +74,13 @@
 {% endif %}
 
 {% if running_order %}
-<h2>Running order</h2>
+<h2>Running order{{ m.cites(results_cites.lineup) }}{% if teams_at == "order" %}{{ m.cites(results_cites.teams) }}{% endif %}</h2>
 <table class="list">
   <thead><tr><th class="num" style="width: 4em">Slot</th><th>Team</th><th style="width: 7em">Result</th>
     {%- if order_complete %}<th>Videos</th>{% endif %}</tr></thead>
   <tbody>
   {% for p in running_order %}
-  <tr><td class="num">{{ p.show_order }}</td>
+  <tr><td class="num">{{ p.show_order }}{{ m.cites(p.order_cites) }}</td>
     {% if order_complete %}
     {#- No "Also competed" section: the unplaced teams' notes, sources and videos go here. #}
     <td>{{ team_cell(p, p.cites if p.placement is none) }}</td>
@@ -113,7 +113,7 @@
 {% endif %}
 
 {% if awards %}
-<h2>Awards</h2>
+<h2>Awards{{ m.cites(results_cites.awards) }}</h2>
 <table class="list">
   <thead><tr><th>Award</th><th>Winner</th><th>Team</th><th class="wide">Song</th><th>Videos</th></tr></thead>
   <tbody>

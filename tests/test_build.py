@@ -1081,12 +1081,13 @@ def test_reports(data):
     info, issues = (data.parent / "info.md").read_text(), (data.parent / "issues.md").read_text()
     heads = lambda text: [line for line in text.splitlines() if line.startswith("## ")]
     assert "| performance |" in info and "| performance |" not in issues
-    assert heads(info) == ["## Ekta matches to confirm", "## Primary sources"]
+    assert heads(info) == ["## Ekta matches to confirm", "## Primary sources", "## Sources by fact"]
     assert "## Ekta matches to confirm\n\nTeams linked" in info and "- (none)" in info     # none in the fixture
     assert heads(issues) == ["## Issues by kind", "## Events with no results", "## Events with no date",
                              "## Events with performances but no awards", "## Events with no school",
                              "## Championship editions without a mapped venue", "## Songs with no artist",
-                             "## Full line-ups without a complete show order"]
+                             "## Full line-ups without a complete show order",
+                             "## Events missing a results source"]
     # "Events with no school" is left out when every competition has a school (a championship needs none).
     comps = data / "competitions.csv"
     comps.write_text(comps.read_text().replace(",,A Cappella,,,", ",,A Cappella,UCLA,,"))

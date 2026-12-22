@@ -98,6 +98,7 @@ class Ctx:
     school_by_key: dict[str, int] = field(default_factory=dict)     # short name key -> school id
     source_by_url: dict[str, int] = field(default_factory=dict)
     circuit_by_ekta: dict[str, int] = field(default_factory=dict)
+    fact_columns: dict[str, list[str]] = field(default_factory=dict)   # entity -> columns a citation can name
     ekta_override: dict[tuple[str, int], str] = field(default_factory=dict)  # ('team'|'competition', id) -> org id / 'none'
     assigned: dict[tuple[int, int], tuple[int, str]] = field(default_factory=dict)  # (event, manager) -> (designation, ref)
     # Filled in by sacaa.ekta when an Ekta snapshot is present.
@@ -352,32 +353,98 @@ def seed_sources(ctx: Ctx):
             ctx.source_by_url[url] = source_id
 
 
+# An event's links to the source for each part of its results, by events.csv column. Each
+# backs that part for the whole event: who competed, the running order, the placings, the awards.
+EVENT_LINKS = {"teams_source": "teams", "lineup_source": "lineup",
+               "placings_source": "placings", "awards_source": "awards"}
+# Columns a citation can't name in its [fields]: they aren't facts a source backs.
+NOT_FACTS = frozenset({"id", "notes", "source", "secondary_source", *EVENT_LINKS})
+# A citation's closing [field, field]: the columns of the row it backs.
+CITED_FIELDS = re.compile(r"\s*\[([^\[\]]*)\]\s*$")
+
+
 def cite(ctx: Ctx, entity: str, entity_id: int, row: dict, where: str):
     """Record the citations in a data row's source (primary) and secondary_source columns.
 
     Each column holds one or more citations separated by ';'. A citation is a key
     from data/sources.csv or a URL, optionally followed by a space and a locator
-    (a timestamp, page or cell): "asa-xlsx A3!L7", "https://youtu.be/abc 1:02:15"."""
+    (a timestamp, page or cell): "asa-xlsx A3!L7", "https://youtu.be/abc 1:02:15".
+    It can end with the columns it backs, in brackets: "results-post [placement]",
+    "https://youtu.be/abc 1:02:15 [show_order, video_url]". With none, it backs the whole row."""
+    facts = [c for c in row if c not in NOT_FACTS]
+    if entity not in ctx.fact_columns:
+        ctx.fact_columns[entity] = facts
+        ctx.db.executemany("INSERT INTO fact_column (entity, field, position) VALUES (?, ?, ?)",
+                           [(entity, f, i) for i, f in enumerate(facts, 1)])
     for role, column in (("primary", "source"), ("secondary", "secondary_source")):
         for part in (row.get(column) or "").split(";"):
             part = part.strip()
             if not part:
                 continue
+            fields = []
+            if m := CITED_FIELDS.search(part):
+                fields = list(dict.fromkeys(f.strip() for f in m.group(1).split(",") if f.strip()))
+                part = part[:m.start()].strip()
+                if not fields:
+                    raise SystemExit(f"{where}: {column} has empty brackets; name the columns the source "
+                                     "backs, e.g. [placement, show_order], or leave the brackets off "
+                                     "if it backs the whole row")
+                for f in fields:
+                    if f not in facts:
+                        why = "isn't something a source backs" if f in NOT_FACTS else "isn't a column of this file"
+                        raise SystemExit(f"{where}: {column} names {f!r}, which {why}; the columns a source "
+                                         f"can back here are {', '.join(facts)}")
+                if not part:
+                    raise SystemExit(f"{where}: {column} has [{m.group(1).strip()}] with no source before it")
             ref, _, locator = part.partition(" ")
-            if ref.startswith(("http://", "https://")):
-                source_id = ctx.source_by_url.get(ref)
-                if source_id is None:
-                    source_id = ctx.db.execute("INSERT INTO source (url) VALUES (?)", (ref,)).lastrowid
-                    ctx.source_by_url[ref] = source_id
-            elif (source_id := ctx.source_by_key.get(ref.casefold())) is None:
-                raise SystemExit(f"{where}: {column} {ref!r} is neither a key in data/sources.csv nor a URL")
-            ctx.db.execute(
+            citation_id = ctx.db.execute(
                 "INSERT INTO citation (entity, entity_id, role, source_id, locator, data_ref)"
-                " VALUES (?, ?, ?, ?, ?, ?)", (entity, entity_id, role, source_id, locator.strip() or None, where))
+                " VALUES (?, ?, ?, ?, ?, ?)",
+                (entity, entity_id, role, source_for(ctx, ref, column, where), locator.strip() or None,
+                 where)).lastrowid
+            ctx.db.executemany("INSERT INTO citation_field (citation_id, field) VALUES (?, ?)",
+                               [(citation_id, f) for f in fields])
 
 
-# A URL ends at whitespace, a citation separator or a CSV quote or comma.
-URL_END = frozenset(' \t\r\n;,"\'')
+def source_for(ctx: Ctx, ref: str, column: str, where: str) -> int:
+    """The source a citation's key or URL refers to; a URL not seen before is added."""
+    if ref.startswith(("http://", "https://")):
+        source_id = ctx.source_by_url.get(ref)
+        if source_id is None:
+            source_id = ctx.db.execute("INSERT INTO source (url) VALUES (?)", (ref,)).lastrowid
+            ctx.source_by_url[ref] = source_id
+        return source_id
+    if (source_id := ctx.source_by_key.get(ref.casefold())) is None:
+        raise SystemExit(f"{where}: {column} {ref!r} is neither a key in data/sources.csv nor a URL")
+    return source_id
+
+
+# What each event link gives, for messages.
+EVENT_LINK_WHAT = {"teams": "list of the teams that competed", "lineup": "line-up (the running order)",
+                   "placings": "placings", "awards": "awards"}
+
+
+def cite_event_link(ctx: Ctx, event_id: int, column: str, text: str, where: str):
+    """Record an event's link for one part of its results (EVENT_LINKS): one source, a key
+    from data/sources.csv or a URL, optionally followed by a space and a locator."""
+    covers = EVENT_LINKS[column]
+    what = EVENT_LINK_WHAT[covers]
+    if ";" in text:
+        raise SystemExit(f"{where}: {column} holds one source, the one that gives the event's {what}; "
+                         "cite a source for one performance in its source column in performances.csv, "
+                         "and any other source for the event in source")
+    if CITED_FIELDS.search(text):
+        raise SystemExit(f"{where}: {column} backs the event's {what} already, so it takes no [columns]; "
+                         "those are for the source and secondary_source columns")
+    ref, _, locator = text.strip().partition(" ")
+    ctx.db.execute(
+        "INSERT INTO citation (entity, entity_id, role, source_id, locator, covers, data_ref)"
+        " VALUES ('event', ?, 'primary', ?, ?, ?, ?)",
+        (event_id, source_for(ctx, ref, column, where), locator.strip() or None, covers, where))
+
+
+# A URL ends at whitespace, a citation separator, a CSV quote or comma, or a citation's [columns].
+URL_END = frozenset(' \t\r\n;,"\'[')
 
 
 def first_committed(urls: set[str]) -> dict[str, str]:
@@ -818,7 +885,32 @@ def info_report(db: sqlite3.Connection) -> list[str]:
         total = q(f"SELECT count(*) FROM {table}")[0][0]
         cited = q(f"SELECT count(DISTINCT entity_id) FROM citation WHERE entity = '{entity}' AND role = 'primary'")[0][0]
         out.append(f"| {label} | {total} | {cited} |")
+    out += ["", "## Sources by fact", "",
+            ("How many of these facts a primary source backs: the event's link for that part of its "
+             "results (`placings_source` and the like in events.csv), a citation that names the column in "
+             "brackets (`results-post [placement]`), or one that names no columns and so backs the whole row."),
+            "", "| Fact | Recorded | With a primary source |", "|---|---|---|"]
+    for label, table, recorded, columns in FACTS:
+        total = q(f"SELECT count(*) FROM {table} r WHERE {recorded}")[0][0]
+        backed = q(f"SELECT count(*) FROM {table} r WHERE ({recorded}) AND {backed_by_primary(table, columns)}")[0][0]
+        out.append(f"| {label} | {total} | {backed} |")
     return out
+
+
+# Facts the reports count sources for: (label, table (= citation entity), which rows have it, columns).
+FACTS = [("Teams that competed", "performance", "1", ["team"]),
+         ("Show orders", "performance", "r.show_order IS NOT NULL", ["show_order"]),
+         ("Placements", "performance", "r.placement IS NOT NULL", ["placement"]),
+         ("Awards", "award", "1", ["category"]),
+         ("Event dates", "event", "r.date IS NOT NULL", ["date"]),
+         ("Event venues", "event", "r.venue IS NOT NULL OR r.address IS NOT NULL", ["venue", "address"])]
+
+
+def backed_by_primary(entity: str, columns: list[str], alias: str = "r") -> str:
+    """SQL: the record `alias` has a primary source for one of these columns (see fact_sources)."""
+    names = ", ".join(f"'{c}'" for c in columns)
+    return (f"EXISTS (SELECT 1 FROM fact_sources f WHERE f.entity = '{entity}' AND f.entity_id = {alias}.id"
+            f" AND f.role = 'primary' AND f.field IN ({names}))")
 
 
 def issues_report(db: sqlite3.Connection) -> list[str]:
@@ -894,7 +986,32 @@ def issues_report(db: sqlite3.Connection) -> list[str]:
         "SELECT e.name, count(p.show_order), count(*) FROM event e JOIN performance p ON p.event_id = e.id"
         " GROUP BY e.id HAVING count(*) > count(p.placement) AND count(p.show_order) < count(*)"
         " ORDER BY e.name")] or ["- (none)"]
+    out += ["", "## Events missing a results source", "",
+            ("Events with results recorded but no link to where a part of them comes from: "
+             "`teams_source` (once any team is in), `lineup_source` (once any show order is), "
+             "`placings_source` (once any placing is) and `awards_source` (once any award is) in "
+             "data/results/events.csv."), ""]
+    missing = []
+    for name, ref, *parts in q(
+            "SELECT e.name, coalesce(e.data_ref, ''),"
+            + ", ".join(f"EXISTS ({sql}) AND NOT EXISTS (SELECT 1 FROM citation ci WHERE ci.entity = 'event'"
+                        f" AND ci.entity_id = e.id AND ci.covers = '{covers}')"
+                        for covers, sql in EVENT_LINK_NEEDED.items())
+            + " FROM event e ORDER BY e.season DESC, e.name"):
+        if any(parts):
+            columns = [c for (c, covers), lacking in zip(EVENT_LINKS.items(), parts) if lacking]
+            missing.append(f"- {name} — {', '.join(columns)}{where_defined(ref)}")
+    out += missing or ["- (none)"]
     return out
+
+
+# When an event needs each link: once it has that part of its results recorded (event e).
+EVENT_LINK_NEEDED = {
+    "teams": "SELECT 1 FROM performance p WHERE p.event_id = e.id",
+    "lineup": "SELECT 1 FROM performance p WHERE p.event_id = e.id AND p.show_order IS NOT NULL",
+    "placings": "SELECT 1 FROM performance p WHERE p.event_id = e.id AND p.placement IS NOT NULL",
+    "awards": "SELECT 1 FROM award a JOIN performance p ON p.id = a.performance_id WHERE p.event_id = e.id",
+}
 
 
 # ---------------------------------------------------------------- main

@@ -148,6 +148,17 @@ env.globals.update(place=place)
 # ---------------------------------------------------------------- footnotes
 
 
+# Event columns with their own footnotes on its page; the rest of its sources go by its name.
+EVENT_FACTS_WITH_NOTES = ["date", "venue", "address"]
+# Performance columns a team's page doesn't show, so a source for just those isn't noted there.
+UNSHOWN_ON_TEAM_PAGE = ["show_order"]
+
+
+def _covering(citations: list[dict], part: str | None) -> list[dict]:
+    """An event's link for one part of its results (covers), or with None its other citations."""
+    return [c for c in citations if c.get("covers") == part]
+
+
 class Notes:
     """The sources cited on one page, numbered in order of first use. A primary source cited at
     two timestamps is two notes; a compilation (the ASA spreadsheet) is one note however many
@@ -157,9 +168,16 @@ class Notes:
         self.items: list[dict] = []
         self._numbers: dict[tuple, int] = {}
 
-    def cite(self, citations: list[dict]) -> list[int]:
+    def cite(self, citations: list[dict], only=(), skip=()) -> list[int]:
+        """The note numbers for these citations. A citation that names the columns it backs
+        ("results-post [placement]") can be put next to just those facts: `only` keeps the
+        citations that name one of these columns; `skip` leaves out those that name nothing
+        but these (the facts that have their own footnotes on the page, or aren't shown)."""
         numbers = []
         for c in citations:
+            fields = c.get("fields") or ()
+            if only and not set(fields) & set(only) or skip and fields and set(fields) <= set(skip):
+                continue
             locator = c["locator"] if c["role"] == "primary" else None
             key = (c["source_id"], locator)
             if key not in self._numbers:
@@ -218,16 +236,21 @@ class Site:
         return self.path(f"/songs/{self.song_slug[song_id]}")
 
     async def citations(self, entity: str, ids) -> dict[int, list[dict]]:
-        """Each record's citations, primary sources first."""
+        """Each record's citations, primary sources first, each with the columns it names
+        (`fields`; none means it backs the whole row). An event's links for parts of its
+        results (placings_source and the like) have `covers` set to the part."""
         ids = list(dict.fromkeys(ids))
         out = defaultdict(list)
         for chunk in (ids[i:i + 500] for i in range(0, len(ids), 500)):
             for c in await self.rows(
                     "SELECT ci.entity_id, ci.role, ci.locator, s.id AS source_id, s.key, s.type, s.title,"
-                    " s.url, s.author, s.published, coalesce(s.retrieved, s.first_committed) AS retrieved"
+                    " s.url, s.author, s.published, coalesce(s.retrieved, s.first_committed) AS retrieved,"
+                    " ci.covers, (SELECT group_concat(cf.field, char(31)) FROM citation_field cf"
+                    "   WHERE cf.citation_id = ci.id) AS fields"
                     " FROM citation ci JOIN source s ON s.id = ci.source_id"
                     f" WHERE ci.entity = ? AND ci.entity_id IN ({', '.join('?' * len(chunk))})"
                     " ORDER BY ci.role, ci.id", [entity, *chunk]):
+                c["fields"] = c["fields"].split("\x1f") if c["fields"] else []
                 out[c["entity_id"]].append(c)
         return out
 
@@ -424,6 +447,7 @@ async def team(request, datasette):
     perf_ids = [p["id"] for p in performances]
     perf_cites = await site.citations("performance", perf_ids)
     award_cites = await site.citations("award", [a["id"] for a in awards])
+    event_links = await site.citations("event", [p["event_id"] for p in performances])
     videos = await site.videos(perf_ids)
     by_perf = defaultdict(list)
     for a in awards:
@@ -433,11 +457,14 @@ async def team(request, datasette):
     seasons = []
     for p in performances:
         p["videos"] = videos[p["id"]]
-        p["cites"] = notes.cite(perf_cites[p["id"]])
+        # A medal is backed by the event's placings link too; "Competed" by its list of teams.
+        part = "placings" if p["placement"] is not None else "teams"
+        p["cites"] = notes.cite([*_covering(event_links[p["event_id"]], part),
+                                 *perf_cites[p["id"]]], skip=UNSHOWN_ON_TEAM_PAGE)
         p["awards"] = by_perf[p["id"]]
         for a in p["awards"]:
             a["winners"] = _people(a)
-            a["cites"] = notes.cite(award_cites[a["id"]])
+            a["cites"] = notes.cite([*_covering(event_links[p["event_id"]], "awards"), *award_cites[a["id"]]])
         if not seasons or seasons[-1]["season"] != p["season"]:
             seasons.append({"season": p["season"], "rows": [], "sets": []})
         seasons[-1]["rows"].append(p)
@@ -572,14 +599,39 @@ async def event(request, datasette):
     perf_ids = [p["id"] for p in performances]
     videos = await site.videos(perf_ids)
     notes = Notes()
-    e["cites"] = notes.cite((await site.citations("event", [e["id"]]))[e["id"]])
+    event_cites = (await site.citations("event", [e["id"]]))[e["id"]]
+    links_for = {part: _covering(event_cites, part) for part in ("teams", "lineup", "placings", "awards")}
+    event_cites = _covering(event_cites, None)
+    e["cites"] = notes.cite(event_cites, skip=EVENT_FACTS_WITH_NOTES)
+    e["date_cites"] = notes.cite(event_cites, only=["date"]) if e["date"] else []
+    e["venue_cites"] = notes.cite(event_cites, only=["venue", "address"]) if e["venue"] or e["address"] else []
     link_cites = await site.citations("link", [lk["id"] for lk in event_links])
     for lk in event_links:
         lk["cites"] = notes.cite(link_cites[lk["id"]])
+    placed = [p for p in performances if p["placement"] is not None]
+    competed = [p for p in performances if p["placement"] is None]
+    running_order = sorted((p for p in performances if p["show_order"] is not None), key=lambda p: p["show_order"])
+    # Every team has a slot: the running order lists them all, so it stands in for "Also competed".
+    order_complete = bool(performances) and all(p["show_order"] is not None for p in performances)
+    # The event's link for each part of its results is one note, by that part's heading. The
+    # list of teams goes by the table that lists them all, else by the placings.
+    teams_at = "competed" if competed and not order_complete else "order" if order_complete else "placed"
+    results_cites = {
+        "placings": notes.cite(links_for["placings"]) if placed else [],
+        "teams": notes.cite(links_for["teams"]) if performances else [],
+        "lineup": notes.cite(links_for["lineup"]) if running_order else [],
+        "awards": notes.cite(links_for["awards"]) if awards else []}
+    # One post with the teams and the placings is one note by the heading, not two.
+    shared = {"placed": "placings", "order": "lineup"}.get(teams_at)
+    if shared:
+        results_cites["teams"] = [n for n in results_cites["teams"] if n not in results_cites[shared]]
     perf_cites = await site.citations("performance", perf_ids)
     for p in performances:
         p["videos"] = videos[p["id"]]
-        p["cites"] = notes.cite(perf_cites[p["id"]])
+        # A show order's sources go by its slot in the running order, not by the team.
+        p["cites"] = notes.cite(perf_cites[p["id"]], skip=["show_order"])
+    for p in sorted(performances, key=lambda p: p["show_order"] or 0):
+        p["order_cites"] = notes.cite(perf_cites[p["id"]], only=["show_order"]) if p["show_order"] is not None else []
     award_cites = await site.citations("award", [a["id"] for a in awards])
     for a in awards:
         a["winners"] = _people(a)
@@ -591,12 +643,8 @@ async def event(request, datasette):
                  for p in performances if p["set_id"]]
     return await _render(site, "event.html", {
         "e": e, "nav": nav, "season_page": season_page, "designations": (await _designations(site, [e["id"]]))[e["id"]],
-        "placed": [p for p in performances if p["placement"] is not None],
-        "competed": [p for p in performances if p["placement"] is None],
-        "running_order": sorted((p for p in performances if p["show_order"] is not None),
-                                key=lambda p: p["show_order"]),
-        # Every team has a slot: the running order lists them all, so it stands in for "Also competed".
-        "order_complete": bool(performances) and all(p["show_order"] is not None for p in performances),
+        "placed": placed, "competed": competed, "running_order": running_order,
+        "order_complete": order_complete, "results_cites": results_cites, "teams_at": teams_at,
         "awards": awards, "event_links": event_links, "team_sets": team_sets, "notes": notes.items})
 
 

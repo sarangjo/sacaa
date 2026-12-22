@@ -17,7 +17,10 @@ Any performance or award row of an event can also be edited or deleted, along wi
 a performance's links. Rows are found by their id (see sacaa/ids.py), and a new row
 gets the next one. Only those lines of the CSVs are rewritten (the others keep their
 exact text), and a row that changed since the page was loaded is never overwritten.
-Events and the event's own links are edited in the CSVs by hand.
+The event page also has a form for the event's videos (livestream, playlist) and its four
+results sources (teams_source, lineup_source, placings_source, awards_source) in
+data/results/events.csv, saved to the event's row; an event that's only in Ekta gets a row.
+The rest of an event, and its other links, are edited in the CSVs by hand.
 
 An award goes to a team's performance, so the award form only offers the teams
 already added to the event.
@@ -67,6 +70,12 @@ FORMS = {
                ["category", "people", "team", "whole_team", "song",
                 "notes", "source", "secondary_source"]),
 }
+EVENTS = "results/events.csv"
+# The event form's boxes: its videos, then its source for each part of the results (build.EVENT_LINKS).
+EVENT_VIDEOS = {"livestream": "Livestream (the whole show)", "playlist": "Playlist (the teams' sets)"}
+EVENT_SOURCES = {"teams_source": "Teams that competed", "lineup_source": "Line-up (running order)",
+                 "placings_source": "Placings", "awards_source": "Awards"}
+EVENT_FIELDS = (*EVENT_VIDEOS, *EVENT_SOURCES)
 # Kept from the row just added, since the next row usually comes from the same place.
 STICKY = ("source", "secondary_source")
 
@@ -507,6 +516,42 @@ def delete_row(form: str, row_id: int, version_seen: str, competition: str, seas
 # ---------------------------------------------------------------- Datasette pages
 
 
+def _event_row_id(data_ref: str) -> int | None:
+    prefix = f"data/{EVENTS} id "
+    return ids.parse(data_ref[len(prefix):]) if data_ref.startswith(prefix) else None
+
+
+def event_fields(data_ref: str) -> dict[str, str]:
+    """The event's videos and results sources as written in its events.csv row (blank for an
+    event that's only in Ekta)."""
+    rec = ids.find(b.DATA / EVENTS, row_id) if (row_id := _event_row_id(data_ref)) else None
+    return {c: rec.values.get(c, "") if rec else "" for c in EVENT_FIELDS}
+
+
+def save_event_fields(competition: str, season: str, data_ref: str, values: dict[str, str],
+                      db_path: Path, reports: Path) -> list[tuple[str, str]] | None:
+    """Write the event's livestream, playlist and four results sources to its events.csv row,
+    adding a row for an event that's only in Ekta. Returns the new warnings, or None when
+    nothing changed."""
+    links = {c: clean_links((values.get(c) or "").strip()) for c in EVENT_FIELDS}
+    path = b.DATA / EVENTS
+    row_id = _event_row_id(data_ref)
+    with _lock:
+        originals = _originals([EVENTS])
+        if row_id:
+            rec = ids.find(path, row_id)
+            if rec is None:
+                raise EditError(f"data/{EVENTS} has no id {row_id} any more; reload the page")
+            if all(rec.values.get(c, "") == v for c, v in links.items()):
+                return None
+            ids.rewrite(path, {row_id: links})
+        else:
+            if not any(links.values()):
+                return None
+            ids.append(path, {"competition": competition, "season": season, **links})
+        return _rebuild(originals, db_path, reports)
+
+
 def _db(datasette) -> Database:
     return datasette.databases.get("sacaa") or datasette.get_database()
 
@@ -599,6 +644,7 @@ async def _event_page(datasette, request, error: tuple[str, str] | None = None,
             # A team created with the row goes with it (if it has no other results by then).
             if added == "performances" and (team := request.args.get("new_team")) and last.get("team") == team:
                 undo["new_team"] = team
+    values["event_fields"] = event_fields(event["data_ref"])
     focus = added if added in FORMS else "performances"
     links = [{}]
     if error:
@@ -627,6 +673,7 @@ async def _event_page(datasette, request, error: tuple[str, str] | None = None,
             "SELECT t.name FROM performance p JOIN team t ON t.id = p.team_id WHERE p.event_id = ?"
             " ORDER BY p.placement IS NULL, p.placement, t.name", [event["id"]])).rows],
         "categories": await _categories(db),
+        "event_videos": EVENT_VIDEOS, "event_sources": EVENT_SOURCES,
         "values": values, "error": error, "focus": focus, "undo": undo,
         "files": {f: f"data/{path}" for f, (path, _) in FORMS.items()},
     }, 400 if error else 200)
@@ -909,6 +956,30 @@ async def edit(datasette, request):
     return Response.redirect(_event_url(datasette, event["name"]))
 
 
+async def save_event(datasette, request):
+    """POST: save the event's videos and results sources."""
+    if request.method != "POST":
+        return Response.redirect(datasette.urls.path(BASE))
+    posted = await request.post_vars()
+    event = await _event(_db(datasette), posted.get("event", ""))
+    if event is None:
+        return Response.text("Unknown event", status=400)
+    try:
+        result = await _change(datasette, request, lambda db_path, reports: save_event_fields(
+            event["competition"], event["season"], event["data_ref"], posted, db_path, reports))
+    except EditError as e:
+        return await _event_page(datasette, request, error=("event_fields", str(e)), posted=posted)
+    if result is None:
+        datasette.add_message(request, "Nothing changed in the event's videos and sources.", datasette.INFO)
+    else:
+        row = event["data_ref"] if _event_row_id(event["data_ref"]) else f"a new row of data/{EVENTS}"
+        datasette.add_message(request, f"Saved the event's videos and sources ({row}).", datasette.INFO)
+        for severity, message in result:
+            datasette.add_message(request, f"{severity}: {message}",
+                                  datasette.WARNING if severity != "info" else datasette.INFO)
+    return Response.redirect(_event_url(datasette, event["name"]))
+
+
 @hookimpl
 def register_routes():
     from . import editor_sets  # it builds on this module
@@ -920,6 +991,7 @@ def register_routes():
         (rf"^{BASE}/undo$", undo),
         (rf"^{BASE}/new-team$", new_team),
         (rf"^{BASE}/edit$", edit),
+        (rf"^{BASE}/event-fields$", save_event),
         *editor_sets.ROUTES,
     ]
 
