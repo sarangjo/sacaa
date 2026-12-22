@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% set section = "Sources" %}
+{% block title %}{{ key }}{% endblock %}
+{% block crumbs %}<div class="crumbs"><a href="/sources">Sources</a> / {{ key }}</div>{% endblock %}
+{% block content %}
+<h1>{{ key }}{% if values.title %} <span class="meta">{{ values.title }}</span>{% endif %}</h1>
+<form class="card" action="{{ here }}" method="post">
+  <input type="hidden" name="version" value="{{ version }}">
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  <div class="fields">
+    <label>Key <input type="text" class="mid" value="{{ key }}" readonly></label>
+    {{ m.field(values, "type", "Type", "mid") }}
+    {{ m.field(values, "title", "Title", "wide") }}
+    {{ m.field(values, "url", "URL", "url") }}
+  </div>
+  <div class="fields">
+    {{ m.field(values, "author", "Author", "mid") }}
+    {{ m.field(values, "published", "Published", "mid") }}
+    {{ m.field(values, "retrieved", "Retrieved (YYYY-MM-DD)", "mid") }}
+    {{ m.field(values, "notes", "Notes", "url") }}
+    <button type="submit" class="primary">Save</button>
+  </div>
+  <p class="meta small">Saving rewrites the source's row in <code>{{ file }}</code>. The key stays as it is: rows cite the source by it.</p>
+</form>
+
+<h2>Cited by <span class="meta">({{ cited|length }}{% if cited|length == 500 %}+{% endif %})</span></h2>
+{% if cited %}
+<table class="list">
+  <thead><tr><th>Record</th><th>Fact</th><th>Role</th><th>Locator</th><th>Backs</th><th>Row</th></tr></thead>
+  <tbody>{% for c in cited %}<tr><td>{{ c.entity }}</td><td>{{ c.fact or "" }}</td><td>{{ c.role }}</td><td>{{ c.locator or "" }}</td>
+    <td>{{ c.covers or c.fields or "whole row" }}</td><td class="meta small">{{ c.data_ref or "" }}</td></tr>{% endfor %}</tbody>
+</table>
+{% else %}<p class="meta">Nothing cites it yet.</p>{% endif %}
+{% endblock %}

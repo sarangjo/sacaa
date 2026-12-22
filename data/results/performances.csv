@@ -60,10 +60,10 @@ id,competition,season,placement,show_order,team,title,set,video_url,timestamp,no
 59,Anahat,2017-18,,,UC Davis Jhankaar,,,,,,,asa-xlsx Anahat!E14
 60,Anahat,2017-18,,,UCSD Sitaare,,,,,,,asa-xlsx Anahat!G14
 61,Anahat,2017-18,,,USC Asli Baat,,,,,,,asa-xlsx Anahat!Q14
-62,Anahat,2018-19,1,,UTD Dhunki,,,https://www.youtube.com/watch?v=x4eTkpVkAjs,,,,asa-xlsx Anahat!B15
-63,Anahat,2018-19,2,,TAMU Swaram,,,https://www.youtube.com/watch?v=VGb4N2E3bQ0,,,,asa-xlsx Anahat!C15
-64,Anahat,2018-19,3,,JHU Kranti,,,https://www.youtube.com/watch?v=oYFw8K17gGU,,,,asa-xlsx Anahat!D15
-65,Anahat,2018-19,,,UCLA Naya Zamaana,,,,,,,asa-xlsx Anahat!E15
+62,Anahat,2018-19,1,9,UTD Dhunki,,,https://www.youtube.com/watch?v=x4eTkpVkAjs,,,,asa-xlsx Anahat!B15
+63,Anahat,2018-19,2,2,TAMU Swaram,,,https://www.youtube.com/watch?v=VGb4N2E3bQ0,,,,asa-xlsx Anahat!C15
+64,Anahat,2018-19,3,4,JHU Kranti,,,https://www.youtube.com/watch?v=oYFw8K17gGU,,,,asa-xlsx Anahat!D15
+65,Anahat,2018-19,,5,UCLA Naya Zamaana,,,https://youtu.be/GBEPK2wdZ2E,,,,asa-xlsx Anahat!E15
 66,Anahat,2019-20,1,,UTD Dhunki,,,https://www.youtube.com/watch?v=ouRF-aa-0Co,,,,asa-xlsx Anahat!B16
 67,Anahat,2019-20,2,,TAMU Swaram,,,https://www.youtube.com/watch?v=FNCabuwlZWg,,,,asa-xlsx Anahat!C16
 68,Anahat,2019-20,3,,CMU Saans,,,https://www.youtube.com/watch?v=RH5zj8TblP8,,,,asa-xlsx Anahat!D16
@@ -243,65 +243,65 @@ id,competition,season,placement,show_order,team,title,set,video_url,timestamp,no
 242,Yaadein,2016-17,2,,Rutgers RAAG,,,,,,,asa-xlsx Yaadein!C4
 243,Yaadein,2017-18,1,,CWRU Dhamakapella,,,https://www.youtube.com/watch?v=f1W3nDHIeYE,,,,asa-xlsx Yaadein!B5
 244,Yaadein,2017-18,2,,UMass Rang,,,,,,,asa-xlsx Yaadein!C5
-245,A3,2016-17,1,,TAMU Swaram,,,https://www.youtube.com/watch?v=wsX5Yjj5yp0,,,,asa-xlsx A3!C2
-246,A3,2016-17,2,,UMich Maize Mirchi,,,https://www.youtube.com/watch?v=lz02IqFHLwQ,,,,asa-xlsx A3!D2
-247,A3,2016-17,3,,CWRU Dhamakapella,,,,,,,asa-xlsx A3!E2
-248,A3,2016-17,,,MIT Ohms,,,https://youtu.be/-k83mqF0n3o,,,a3-2017-lineup,asa-xlsx A3!F2; asa-xlsx A3!Q2
-249,A3,2016-17,,,UMiami Tufaan,,,,,,a3-2017-lineup,
-250,A3,2016-17,,,Rutgers RAAG,,,,,,a3-2017-lineup,
-251,A3,2016-17,,,UMD Anokha,,,,,,a3-2017-lineup,
-252,A3,2017-18,1,,TAMU Swaram,,,https://www.youtube.com/watch?v=fTxxKDjBK7Q,,,,asa-xlsx A3!C3
-253,A3,2017-18,2,,CWRU Dhamakapella,,,,,,a3-2018-lineup,asa-xlsx A3!D3
-254,A3,2017-18,3,,SLU Astha,,,,,,a3-2018-lineup,asa-xlsx A3!E3
-255,A3,2017-18,,,UCLA Naya Zamaana,,,,,,a3-2018-lineup,asa-xlsx A3!Q3
-256,A3,2017-18,,,GT Taal Tadka,,,,,,a3-2018-lineup,
-257,A3,2017-18,,,BU Suno,,,,,,a3-2018-lineup,
-258,A3,2017-18,,,UCSD Sitaare,,,https://youtu.be/dWfKw0v7xlc,,,a3-2018-lineup,
-259,A3,2017-18,,,UCB Dil Se,,,,,,a3-2018-lineup,
-260,A3,2018-19,1,,UMiami Tufaan,,,https://www.youtube.com/watch?v=_f6SFgHqvIs,,,,asa-xlsx A3!C4
-261,A3,2018-19,2,,UT Hum,,,https://www.youtube.com/watch?v=ot2SFn3UL2w,,,,asa-xlsx A3!D4
-262,A3,2018-19,3,,TAMU Swaram,,,https://www.youtube.com/watch?v=JFw5TohmVfE,,,,asa-xlsx A3!E4
-263,A3,2018-19,,,CWRU Dhamakapella,,,https://youtu.be/IV7ENj8b6_Y,,,,asa-xlsx A3!J4
-264,A3,2020-21,1,,UH Dhun,,,https://youtu.be/yBO8cJVPXCk,,,,asa-xlsx A3!C6
-265,A3,2020-21,2,,Rutgers RAAG,,,https://youtu.be/smawRnXR_h4,,,,asa-xlsx A3!D6
-266,A3,2020-21,3,,UT Hum,,,https://youtu.be/Q_Cezz62g5Y,,,,asa-xlsx A3!E6
-267,A3,2021-22,1,,UTD Dhunki,,,https://youtu.be/XKDK1j42_4A,,,,asa-xlsx A3!C7
-268,A3,2021-22,2,,CWRU Dhamakapella,,,https://youtu.be/NB5XSTM3GdM,,,,asa-xlsx A3!D7
-269,A3,2021-22,3,,VU Spectrum,,,https://youtu.be/7x47nrH6LrM,,,,asa-xlsx A3!E7
-270,A3,2021-22,,,UT Hum,,,https://youtu.be/s-Uu-E-V73o,,,a3-2022-lineup,asa-xlsx A3!J7; asa-xlsx A3!L7; asa-xlsx A3!N7
-271,A3,2022-23,1,,CWRU Dhamakapella,,,https://youtu.be/QWnZ1c9vS-Y,,,,asa-xlsx A3!C8
-272,A3,2022-23,2,,UCLA Naya Zamaana,,,https://youtu.be/1HXulZz1J7U,,,,asa-xlsx A3!D8
-273,A3,2022-23,3,,UT Hum,,,https://youtu.be/Bdy2bQ7dLAU,,,,asa-xlsx A3!E8
-274,A3,2022-23,,,Rutgers RAAG,,,https://youtu.be/ZsdPh3YeLkY,,,https://www.instagram.com/p/CqzRrkCMirp/,
-275,A3,2022-23,,,UMD Anokha,,,https://youtu.be/fTYwxN0caBA,,,https://www.instagram.com/p/CqzRrkCMirp/,
+245,All-American Awaaz,2016-17,1,1,TAMU Swaram,,,https://www.youtube.com/watch?v=wsX5Yjj5yp0,,,,asa-xlsx A3!C2
+246,All-American Awaaz,2016-17,2,3,UMich Maize Mirchi,,,https://www.youtube.com/watch?v=lz02IqFHLwQ,,,,asa-xlsx A3!D2
+247,All-American Awaaz,2016-17,3,5,CWRU Dhamakapella,,,,,,,asa-xlsx A3!E2
+248,All-American Awaaz,2016-17,,4,MIT Ohms,,,https://youtu.be/-k83mqF0n3o,,,,asa-xlsx A3!F2; asa-xlsx A3!Q2
+249,All-American Awaaz,2016-17,,7,UMiami Tufaan,,,,,,,
+250,All-American Awaaz,2016-17,,6,Rutgers RAAG,,,,,,,
+251,All-American Awaaz,2016-17,,2,UMD Anokha,,,,,,,
+252,All-American Awaaz,2017-18,1,3,TAMU Swaram,,,https://www.youtube.com/watch?v=fTxxKDjBK7Q,,,,asa-xlsx A3!C3
+253,All-American Awaaz,2017-18,2,4,CWRU Dhamakapella,,,,,,,asa-xlsx A3!D3
+254,All-American Awaaz,2017-18,3,1,SLU Astha,,,,,,,asa-xlsx A3!E3
+255,All-American Awaaz,2017-18,,5,UCLA Naya Zamaana,,,,,,,asa-xlsx A3!Q3
+256,All-American Awaaz,2017-18,,6,GT Taal Tadka,,,,,,,
+257,All-American Awaaz,2017-18,,8,BU Suno,,,,,,,
+258,All-American Awaaz,2017-18,,7,UCSD Sitaare,,,https://youtu.be/dWfKw0v7xlc,,,,
+259,All-American Awaaz,2017-18,,2,UCB Dil Se,,,,,,,
+260,All-American Awaaz,2018-19,1,4,UMiami Tufaan,,,https://www.youtube.com/watch?v=_f6SFgHqvIs,,,,asa-xlsx A3!C4
+261,All-American Awaaz,2018-19,2,7,UT Hum,,,https://www.youtube.com/watch?v=ot2SFn3UL2w,,,,asa-xlsx A3!D4
+262,All-American Awaaz,2018-19,3,6,TAMU Swaram,,,https://www.youtube.com/watch?v=JFw5TohmVfE,,,,asa-xlsx A3!E4
+263,All-American Awaaz,2018-19,,2,CWRU Dhamakapella,,,https://youtu.be/IV7ENj8b6_Y,,,,asa-xlsx A3!J4
+264,All-American Awaaz,2020-21,1,,UH Dhun,,,https://youtu.be/yBO8cJVPXCk,,,,asa-xlsx A3!C6
+265,All-American Awaaz,2020-21,2,,Rutgers RAAG,,,https://youtu.be/smawRnXR_h4,,,,asa-xlsx A3!D6
+266,All-American Awaaz,2020-21,3,,UT Hum,,,https://youtu.be/Q_Cezz62g5Y,,,,asa-xlsx A3!E6
+267,All-American Awaaz,2021-22,,,UTD Dhunki,,,https://youtu.be/XKDK1j42_4A,,,,asa-xlsx A3!C7
+268,All-American Awaaz,2021-22,1,,CWRU Dhamakapella,,,https://youtu.be/NB5XSTM3GdM,,,,asa-xlsx A3!D7
+269,All-American Awaaz,2021-22,2,,VU Spectrum,,,https://youtu.be/7x47nrH6LrM,,,,asa-xlsx A3!E7
+270,All-American Awaaz,2021-22,3,,UT Hum,,,https://youtu.be/s-Uu-E-V73o,,,,asa-xlsx A3!J7; asa-xlsx A3!L7; asa-xlsx A3!N7
+271,All-American Awaaz,2022-23,1,,CWRU Dhamakapella,,,https://youtu.be/QWnZ1c9vS-Y,,,,asa-xlsx A3!C8
+272,All-American Awaaz,2022-23,2,,UCLA Naya Zamaana,,,https://youtu.be/1HXulZz1J7U,,,,asa-xlsx A3!D8
+273,All-American Awaaz,2022-23,3,,UT Hum,,,https://youtu.be/Bdy2bQ7dLAU,,,,asa-xlsx A3!E8
+274,All-American Awaaz,2022-23,,,Rutgers RAAG,,,https://youtu.be/ZsdPh3YeLkY,,,,
+275,All-American Awaaz,2022-23,,,UMD Anokha,,,https://youtu.be/fTYwxN0caBA,,,,
 276,Yaadein,2014-15,1,,Rutgers RAAG,,,,,,https://www.facebook.com/YaadeinComp/posts/pfbid02sKyNxJD7jYDknpK4nmAUAxQPvms6c8EPuioFtYPQGgoPA6EBJkv3GZM7c46gRspwl,
 277,Yaadein,2014-15,2,,CMU Deewane,,,,,,https://www.facebook.com/YaadeinComp/posts/pfbid02sKyNxJD7jYDknpK4nmAUAxQPvms6c8EPuioFtYPQGgoPA6EBJkv3GZM7c46gRspwl,
 278,Yaadein,2015-16,1,,Rutgers RAAG,,,,,,https://www.facebook.com/YaadeinComp/posts/pfbid02bfTHQJZzdNZCDYy3mywdjAqFsbBLsUwUor367qdPqqZq8SwSAXa6VcS7j9vqSRj7l,
 279,Yaadein,2015-16,2,,UMiami Tufaan,,,,,,https://www.facebook.com/YaadeinComp/posts/pfbid02bfTHQJZzdNZCDYy3mywdjAqFsbBLsUwUor367qdPqqZq8SwSAXa6VcS7j9vqSRj7l,
 280,Yaadein,2016-17,,,UMiami Tufaan,,,,,,https://www.facebook.com/photo/?fbid=1301670203222086&set=a.710639130005624,asa-xlsx Yaadein!K4
-281,A3,2023-24,1,4,CWRU Dhamakapella,,,https://www.youtube.com/watch?v=uwVtxHmrzC8,,,https://www.instagram.com/p/C5ue-rJshdW/,
-282,A3,2023-24,2,7,Illini Awaaz,,,https://www.youtube.com/watch?v=96HTFgo7MCQ,,,https://www.instagram.com/p/C5ue-rJshdW/,
-283,A3,2023-24,3,6,Rutgers RAAG,,,https://www.youtube.com/watch?v=2tmgmQ8WDbU,,,https://www.instagram.com/p/C5ue-rJshdW/,
-284,A3,2023-24,,2,UW Awaaz,,,https://www.youtube.com/watch?v=QrQ-xhMedxA,,,https://www.instagram.com/p/C5r81_sMdRW/,
-285,A3,2023-24,,5,UT Hum,,,https://www.youtube.com/watch?v=7ifrjygE8lw,,,https://www.instagram.com/p/C5r81_sMdRW/,
-286,A3,2024-25,1,2,UW Awaaz,,,https://youtu.be/XLUTQMqJAH0,,,https://www.instagram.com/p/DIDGVwMRjBu/,
-287,A3,2024-25,2,5,UMD Anokha,,,https://youtu.be/uqUg-81Ajgg,,,https://www.instagram.com/p/DIDGVwMRjBu/,
-288,A3,2024-25,3,3,Humraah at IU,,,https://youtu.be/zZQI_zBIxhI,,,https://www.instagram.com/p/DIDGVwMRjBu/,
-289,A3,2024-25,,8,TAMU Swaram,,,https://youtu.be/_Ql0kqRqYHs,,,https://www.instagram.com/p/DIDGVwMRjBu/,
-290,A3,2024-25,,1,UGA Kalakaar,,,https://youtu.be/JFYMx4G4XhM,,,https://www.instagram.com/p/DIDGVwMRjBu/,
-291,A3,2025-26,1,,TAMU Swaram,,,https://youtu.be/AWA86LzlqIs,,,https://www.instagram.com/p/DXBcwtXFSEm/,
-292,A3,2025-26,2,,Rutgers RAAG,,,https://youtu.be/3Hts_TDfJyY,,,https://www.instagram.com/p/DXBcwtXFSEm/,
-293,A3,2025-26,3,,CWRU Dhamakapella,,,https://youtu.be/mxHu7Srmv50,,,https://www.instagram.com/p/DXBcwtXFSEm/,
-294,A3,2025-26,,,Purdue Taal,,,https://youtu.be/HqfncvnaMxI,,,https://www.instagram.com/p/DXBcwtXFSEm/,
-295,A3,2025-26,,,UMD Anokha,,,https://youtu.be/6Y8Crav25XI,,,https://www.instagram.com/p/DXBcwtXFSEm/,
+281,All-American Awaaz,2023-24,1,4,CWRU Dhamakapella,,,https://www.youtube.com/watch?v=uwVtxHmrzC8,,,,
+282,All-American Awaaz,2023-24,2,7,Illini Awaaz,,,https://www.youtube.com/watch?v=96HTFgo7MCQ,,,,
+283,All-American Awaaz,2023-24,3,6,Rutgers RAAG,,,https://www.youtube.com/watch?v=2tmgmQ8WDbU,,,,
+284,All-American Awaaz,2023-24,,2,UW Awaaz,,,https://www.youtube.com/watch?v=QrQ-xhMedxA,,,,
+285,All-American Awaaz,2023-24,,5,UT Hum,,,https://www.youtube.com/watch?v=7ifrjygE8lw,,,,
+286,All-American Awaaz,2024-25,1,2,UW Awaaz,,,https://youtu.be/XLUTQMqJAH0,,,,
+287,All-American Awaaz,2024-25,2,5,UMD Anokha,,,https://youtu.be/uqUg-81Ajgg,,,,
+288,All-American Awaaz,2024-25,3,3,Humraah at IU,,,https://youtu.be/zZQI_zBIxhI,,,,
+289,All-American Awaaz,2024-25,,8,TAMU Swaram,,,https://youtu.be/_Ql0kqRqYHs,,,,
+290,All-American Awaaz,2024-25,,1,UGA Kalakaar,,,https://youtu.be/JFYMx4G4XhM,,,,
+291,All-American Awaaz,2025-26,1,4,TAMU Swaram,,,https://youtu.be/AWA86LzlqIs,,,,
+292,All-American Awaaz,2025-26,2,5,Rutgers RAAG,,,https://youtu.be/3Hts_TDfJyY,,,,
+293,All-American Awaaz,2025-26,3,1,CWRU Dhamakapella,,,https://youtu.be/mxHu7Srmv50,,,,
+294,All-American Awaaz,2025-26,,6,Purdue Taal,,,https://youtu.be/HqfncvnaMxI,,,,
+295,All-American Awaaz,2025-26,,3,UMD Anokha,,,https://youtu.be/6Y8Crav25XI,,,,
 296,Alankara,2023-24,1,6,Emory Suri,,,https://youtu.be/RQr2lnEWrq0,,,https://www.instagram.com/p/C3jb8uFMoEE/,
 297,Alankara,2023-24,2,5,UGA Kalakaar,,,https://youtu.be/zsMxchqRAvs,,,https://www.instagram.com/p/C3jb8uFMoEE/,
 298,Alankara,2023-24,3,4,Duke Deewana,,,https://youtu.be/SlhTch9eB_I,,,https://www.instagram.com/p/C3jb8uFMoEE/,
 299,Alankara,2023-24,,1,Iowa Agni,,,https://youtu.be/iKkUawcpi6M,,,https://www.instagram.com/p/C3jb8uFMoEE/,
 300,Alankara,2023-24,,3,UCSB Ravaani,,,https://youtu.be/GLPBGRG4-64,,,https://www.instagram.com/p/C3jb8uFMoEE/,
-301,All-American Awaaz,2018-19,,,UTD Dhunki,,,https://youtu.be/lM4U1deC5tg,,,,
-302,All-American Awaaz,2018-19,,,UMD Anokha,,,https://youtu.be/1HOdAj4ScQk,,,,
-303,All-American Awaaz,2018-19,,,SLU Astha,,,https://youtu.be/E9YQVUGbnAU,,,,
+301,All-American Awaaz,2018-19,,5,UTD Dhunki,,,https://youtu.be/lM4U1deC5tg,,,,
+302,All-American Awaaz,2018-19,,1,UMD Anokha,,,https://youtu.be/1HOdAj4ScQk,,,,
+303,All-American Awaaz,2018-19,,3,SLU Astha,,,https://youtu.be/E9YQVUGbnAU,,,,
 304,All-American Awaaz,2020-21,,,UW Awaaz,,,https://youtu.be/xg4paoMLP2k,,,,
 305,All-American Awaaz,2020-21,,,UCSC Taza Tal,,,,,,,
 306,All-American Awaaz,2020-21,,,UCB Dil Se,,,https://youtu.be/u--2IyP3udg,,,,
@@ -313,15 +313,15 @@ id,competition,season,placement,show_order,team,title,set,video_url,timestamp,no
 312,All-American Awaaz,2022-23,,,Swaram A Cappella,,,https://youtu.be/DWBj1DsUdeQ,,,,
 313,All-American Awaaz,2022-23,,,Dhunki A Cappella,,,https://youtu.be/sEBrSIkfJNE,,,,
 314,All-American Awaaz,2022-23,,,SLU Astha,,,https://youtu.be/wXLx24gsnR0,,,,
-315,All-American Awaaz,2023-24,,3,Anokha,,,https://youtu.be/O8NqnDf-yaY,,,https://www.instagram.com/p/C5r81_sMdRW/,
-316,All-American Awaaz,2023-24,,1,Swaram A Cappella,,,https://youtu.be/_w6GWUR9TD8,,,https://www.instagram.com/p/C5r81_sMdRW/,
-317,All-American Awaaz,2023-24,,8,UGA Kalakaar,,,https://youtu.be/sVErhn33GVg,,,https://www.instagram.com/p/C5r81_sMdRW/,
-318,All-American Awaaz,2024-25,,7,Dhunki A Cappella,,,https://youtu.be/s3zGR6m4804,,,https://www.instagram.com/p/DIDGVwMRjBu/,
-319,All-American Awaaz,2024-25,,6,Hum A Cappella,,,https://youtu.be/1kvJt0MzKGY,,,https://www.instagram.com/p/DIDGVwMRjBu/,
-320,All-American Awaaz,2024-25,,4,Illini Awaaz,,,https://youtu.be/OSNRO8KM2vU,,,https://www.instagram.com/p/DIDGVwMRjBu/,
-321,All-American Awaaz,2025-26,,,Dhunki A Cappella,,,https://youtu.be/4P-dcnA580k,,,,
-322,All-American Awaaz,2025-26,,,MN Fitoor,,,https://youtu.be/_46nBNM6zqU,,,,
-323,All-American Awaaz,2025-26,,,UC Davis Jhankaar,,,https://youtu.be/US50wd7LEng,,,,
+315,All-American Awaaz,2023-24,,3,Anokha,,,https://youtu.be/O8NqnDf-yaY,,,,
+316,All-American Awaaz,2023-24,,1,Swaram A Cappella,,,https://youtu.be/_w6GWUR9TD8,,,,
+317,All-American Awaaz,2023-24,,8,UGA Kalakaar,,,https://youtu.be/sVErhn33GVg,,,,
+318,All-American Awaaz,2024-25,,7,Dhunki A Cappella,,,https://youtu.be/s3zGR6m4804,,,,
+319,All-American Awaaz,2024-25,,6,Hum A Cappella,,,https://youtu.be/1kvJt0MzKGY,,,,
+320,All-American Awaaz,2024-25,,4,Illini Awaaz,,,https://youtu.be/OSNRO8KM2vU,,,,
+321,All-American Awaaz,2025-26,,2,Dhunki A Cappella,,,https://youtu.be/4P-dcnA580k,,,,
+322,All-American Awaaz,2025-26,,7,MN Fitoor,,,https://youtu.be/_46nBNM6zqU,,,,
+323,All-American Awaaz,2025-26,,8,UC Davis Jhankaar,,,https://youtu.be/US50wd7LEng,,,,
 328,Awaazein,2023-24,1,,UMD Anokha,,,,,,,
 329,Awaazein,2023-24,2,,UT Hum,,,,,,,
 330,Awaazein,2023-24,3,,Rutgers RAAG,,,,,,,
@@ -340,26 +340,26 @@ id,competition,season,placement,show_order,team,title,set,video_url,timestamp,no
 343,Awaazein,2024-25,,,UW Awaaz,,,https://youtu.be/E9i6RsZct88,,,,
 344,Awaazein,2024-25,,,UCLA Naya Zamaana,,,https://youtu.be/vytnyRjrqmw,,,,
 345,Awaazein,2024-25,,,SLU Astha,,,,,,https://www.instagram.com/p/DG7Avxdx0CJ/,
-346,Awaazein,2025-26,1,,UMD Anokha,,,https://youtu.be/WMFXUKarwFA,,,,
-347,Awaazein,2025-26,2,,MN Fitoor,,,https://youtu.be/dX2ylyZdQSw,,,,
-348,Awaazein,2025-26,3,,Stanford Raagapella,,,https://youtu.be/F4wUKpK65gM,,,,
-349,Awaazein,2025-26,,,UCSB Ravaani,,,https://youtu.be/qic8hkqkEMg,,,,
-350,Awaazein,2025-26,,,Emory Suri,,,https://youtu.be/KjY9uDVvWpU,,,,
-351,Awaazein,2025-26,,,BU Suno,,,https://youtu.be/uVt4CWFp3II,,,,
-352,Awaazein,2025-26,,,UCLA Naya Zamaana,,,https://youtu.be/uVt4CWFp3II,,,,
-353,Awaazein,2025-26,,,Taal Tadka,,,https://youtu.be/grqRUaPt4HQ,,,,
-354,Awaazein,2025-26,,,Rice Basmati Beats,,,https://youtu.be/hqyHmAvzM2s,,,,
+346,Awaazein,2025-26,1,7,UMD Anokha,,,https://youtu.be/WMFXUKarwFA,,,,
+347,Awaazein,2025-26,2,6,MN Fitoor,,,https://youtu.be/dX2ylyZdQSw,,,,
+348,Awaazein,2025-26,3,2,Stanford Raagapella,,,https://youtu.be/F4wUKpK65gM,,,,
+349,Awaazein,2025-26,,9,UCSB Ravaani,,,https://youtu.be/qic8hkqkEMg,,,,
+350,Awaazein,2025-26,,1,Emory Suri,,,https://youtu.be/KjY9uDVvWpU,,,,
+351,Awaazein,2025-26,,5,BU Suno,,,https://youtu.be/uVt4CWFp3II,,,,
+352,Awaazein,2025-26,,8,UCLA Naya Zamaana,,,https://youtu.be/uVt4CWFp3II,,,,
+353,Awaazein,2025-26,,4,Taal Tadka,,,https://youtu.be/grqRUaPt4HQ,,,,
+354,Awaazein,2025-26,,3,Rice Basmati Beats,,,https://youtu.be/hqyHmAvzM2s,,,,
 355,Steel City Sapna,2018-19,,,Husky Hungama,,,,,,https://www.youtube.com/watch?v=4En9ftWWd6w,
 356,Steel City Sapna,2018-19,,,Rutgers NBV,,,,,,https://www.youtube.com/watch?v=4En9ftWWd6w,
 357,Steel City Sapna,2018-19,,,Emory Suri,,,,,,https://www.youtube.com/watch?v=4En9ftWWd6w,
-358,Boston Bandish,2025-26,3,,Rutgers RAAG,,,https://youtu.be/xFeTpr0HsYo,,,https://www.instagram.com/p/DVUVTErki8R/,
-359,Boston Bandish,2025-26,,,Humraah at IU,,,https://youtu.be/7uTo_GYDFo0,,,https://www.instagram.com/p/DVUVTErki8R/,
-360,Boston Bandish,2025-26,,,UCSD Sitaare,,,https://youtu.be/W6QXF3eHwYk,,,https://www.instagram.com/p/DVUVTErki8R/,
-361,Boston Bandish,2025-26,1,,Purdue Taal,,,https://youtu.be/I-CZUQyKFEw,,,https://www.instagram.com/p/DVUVTErki8R/,
-362,Boston Bandish,2025-26,,,OSU Dhadkan,,,https://youtu.be/ZH2sESEH5zQ,,,https://www.instagram.com/p/DVUVTErki8R/,
-363,Boston Bandish,2025-26,,,UMiami Tufaan,,,https://youtu.be/ae26l1JlsX8,,,https://www.instagram.com/p/DVUVTErki8R/,
-364,Boston Bandish,2025-26,,,UCSC Taza Tal,,,https://youtu.be/xZtIjfeE1HY,,,https://www.instagram.com/p/DVUVTErki8R/,
-365,Boston Bandish,2025-26,2,,JHU Kranti,,,https://youtu.be/1vThehyuFnQ,,,https://www.instagram.com/p/DVUVTErki8R/,
+358,Boston Bandish,2025-26,3,1,Rutgers RAAG,,,https://youtu.be/xFeTpr0HsYo,,,,
+359,Boston Bandish,2025-26,,2,Humraah at IU,,,https://youtu.be/7uTo_GYDFo0,,,,
+360,Boston Bandish,2025-26,,3,UCSD Sitaare,,,https://youtu.be/W6QXF3eHwYk,,,,
+361,Boston Bandish,2025-26,1,4,Purdue Taal,,,https://youtu.be/I-CZUQyKFEw,,,,
+362,Boston Bandish,2025-26,,5,OSU Dhadkan,,,https://youtu.be/ZH2sESEH5zQ,,,,
+363,Boston Bandish,2025-26,,6,UMiami Tufaan,,,https://youtu.be/ae26l1JlsX8,,,,
+364,Boston Bandish,2025-26,,7,UCSC Taza Tal,,,https://youtu.be/xZtIjfeE1HY,,,,
+365,Boston Bandish,2025-26,2,8,JHU Kranti,,,https://youtu.be/1vThehyuFnQ,,,,
 366,Sangeet Saagar,2018-19,,,Basmati Beats,,,https://youtu.be/mwScd1htUOM,,,,
 367,Sangeet Saagar,2018-19,,,Rutgers NBV,,,,,,https://www.facebook.com/sangeetsaagardsi/posts/pfbid0Xc7J6xDLd3R4JjPXqjhBhB9wxGisGZgd2NRNhNVYeuQFqiDeh6NuNJ6tUz1L7Lqyl,
 368,Sangeet Saagar,2018-19,,,Wayne Ki Awaaz,,,https://youtu.be/rTH_igwctVI,,,https://www.facebook.com/sangeetsaagardsi/posts/pfbid0Xc7J6xDLd3R4JjPXqjhBhB9wxGisGZgd2NRNhNVYeuQFqiDeh6NuNJ6tUz1L7Lqyl,
@@ -613,3 +613,8 @@ id,competition,season,placement,show_order,team,title,set,video_url,timestamp,no
 616,Anahat,2020-21,,11,Asli Baat,,,,38:09,,,
 617,Anahat,2021-22,,2,UC Junoon,,,,8:45,,,
 618,Anahat,2021-22,,4,Illini Awaaz,,,,26:21,,,
+619,Anahat,2018-19,,1,New York Masti,,,https://youtu.be/2T0340xz0t4,,,,
+620,Anahat,2018-19,,3,USC Asli Baat,,,https://youtu.be/WGZa5LgjFM4,,,,
+621,Anahat,2018-19,,6,UW Awaaz,,,https://youtu.be/Druti7T5ZOY,,,,
+622,Anahat,2018-19,,7,UCSB Ravaani,,,https://youtu.be/ciERYAWhT8k,,,,
+623,Anahat,2018-19,,8,UCI Andaaz,,,https://youtu.be/dVWfzWTK84U,,,,

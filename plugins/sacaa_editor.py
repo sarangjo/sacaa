@@ -1,13 +1,17 @@
-"""Loads the add-results editor (sacaa/editor.py) into Datasette:
+"""Adds "Editor" to Datasette's menu, linking to the archive's editor (sacaa/editor.py),
+which runs on its own:
 
-    uv run datasette sacaa.db -m metadata.yml --plugins-dir plugins
+    uv run python -m sacaa.editor          # http://127.0.0.1:8010
 
-For local use only: it writes to data/. Don't use --plugins-dir plugins on a public server.
+Set SACAA_EDITOR_URL if it runs somewhere else. Only the local Datasette loads this
+(--plugins-dir plugins); the public site doesn't, and the editor itself is never public.
 """
 
-import sys
-from pathlib import Path
+import os
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from datasette import hookimpl
 
-from sacaa.editor import menu_links, register_routes  # noqa: F401
+
+@hookimpl
+def menu_links(datasette):
+    return [{"href": os.environ.get("SACAA_EDITOR_URL", "http://127.0.0.1:8010"), "label": "Editor"}]

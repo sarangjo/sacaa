@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Start{% endblock %}
+{% block content %}
+<h1>The archive's editor</h1>
+<p class="meta">Every change here is written to the CSVs in <code>data/</code> and the database is rebuilt; if the build
+  rejects it, the files are put back and the reason is shown next to the form. The site (Datasette) shows the change on
+  its next page load.</p>
+<form action="/search" method="get" class="card">
+  <div class="fields">
+    <label>Find an event, team, song or source
+      <input type="search" name="q" class="url" placeholder="e.g. Anahat 2023-24, UMD Anokha, Kabira, asa-xlsx" autofocus></label>
+    <button type="submit" class="primary">Find</button>
+  </div>
+</form>
+<p class="meta">{{ counts.events }} events · {{ counts.teams }} teams · {{ counts.songs }} songs · {{ counts.sources }} sources ·
+  <a href="/events">all events</a> · <a href="/teams">all teams</a></p>
+<div class="cols">
+  <section>
+    <h2>Events with no results <span class="meta">({{ no_results|length }})</span></h2>
+    <ul class="plain">{% for e in no_results %}<li><a href="{{ p.event_url(e.competition_id, e.season) }}">{{ e.name }}</a></li>{% else %}<li class="meta">(none)</li>{% endfor %}</ul>
+  </section>
+  <section>
+    <h2>Teams but no awards <span class="meta">({{ no_awards|length }})</span></h2>
+    <ul class="plain">{% for e in no_awards %}<li><a href="{{ p.event_url(e.competition_id, e.season) }}">{{ e.name }}</a></li>{% else %}<li class="meta">(none)</li>{% endfor %}</ul>
+  </section>
+</div>
+{% endblock %}

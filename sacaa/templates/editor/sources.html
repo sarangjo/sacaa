@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% set section = "Sources" %}
+{% block title %}Sources{% endblock %}
+{% block content %}
+<h1>Sources <span class="meta">({{ sources|length }} with a key)</span></h1>
+<p class="meta">Sources registered in <code>{{ file }}</code>, so many rows can cite them by a short key. A URL cited straight
+  in a row needs no entry here.</p>
+<input type="search" class="filter" data-filter="sources" placeholder="Filter: a key, a title, a type…" autofocus>
+<table class="list" id="sources">
+  <thead><tr><th>Key</th><th>Type</th><th>Title</th><th>Retrieved</th><th class="num">Citations</th></tr></thead>
+  <tbody>
+  {% for s in sources %}
+  <tr><td><a href="{{ p.source_url(s.key) }}">{{ s.key }}</a></td><td>{{ s.type or "" }}</td>
+    <td>{% if s.url %}<a href="{{ s.url }}" target="_blank" rel="noopener">{{ s.title or s.url }}</a>{% else %}{{ s.title or "" }}{% endif %}</td>
+    <td>{{ s.retrieved or "" }}</td><td class="num">{{ s.citations or "" }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h2 id="add">Add a source</h2>
+<form class="card" action="/sources" method="post">
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  <div class="fields">
+    {{ m.field(values, "key", "Key (how rows cite it)", "mid", required=True, placeholder="e.g. anahat-2019-video") }}
+    {{ m.field(values, "type", "Type", "mid", placeholder="video, program, website…") }}
+    {{ m.field(values, "title", "Title", "wide") }}
+    {{ m.field(values, "url", "URL", "url") }}
+  </div>
+  <div class="fields">
+    {{ m.field(values, "author", "Author", "mid") }}
+    {{ m.field(values, "published", "Published", "mid") }}
+    {{ m.field(values, "retrieved", "Retrieved (YYYY-MM-DD)", "mid") }}
+    {{ m.field(values, "notes", "Notes", "url") }}
+    <button type="submit" class="primary">Add source</button>
+  </div>
+</form>
+{% endblock %}

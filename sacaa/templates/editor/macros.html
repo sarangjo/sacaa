@@ -1,0 +1,91 @@
+{# A text box with its label. values is a dict of what's in the form. #}
+{% macro field(values, name, label, cls="mid", list=None, required=False, autofocus=False, readonly=False, placeholder=None) -%}
+  <label>{{ label }}
+    <input type="text" name="{{ name }}" class="{{ cls }}" value="{{ values.get(name, '') or '' }}"
+      {%- if list %} list="{{ list }}"{% endif %}{% if required %} required{% endif %}{% if autofocus %} autofocus{% endif %}
+      {%- if readonly %} readonly{% endif %}{% if placeholder %} placeholder="{{ placeholder }}"{% endif %}>
+  </label>
+{%- endmacro %}
+
+{% macro check(values, name, label) -%}
+  <label class="check"><input type="checkbox" name="{{ name }}" value="yes"{% if values.get(name) %} checked{% endif %}> {{ label }}</label>
+{%- endmacro %}
+
+{% macro datalist(id, options) -%}
+<datalist id="{{ id }}">{% for o in options %}<option value="{{ o }}">{% endfor %}</datalist>
+{%- endmacro %}
+
+{# One row of a team's other videos and links; i is its number on the form. #}
+{% macro link_row(i, l, link_kinds) -%}
+  <div class="fields link">
+    {%- if l.id %}
+    <input type="hidden" name="link-{{ i }}-id" value="{{ l.id }}">
+    <input type="hidden" name="link-{{ i }}-version" value="{{ l.version }}">
+    {%- endif %}
+    <label>Kind
+      <select name="link-{{ i }}-kind">
+        {% for k in link_kinds %}<option{% if (l.kind or link_kinds[0]) == k %} selected{% endif %}>{{ k }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>URL <input type="text" name="link-{{ i }}-url" class="url" value="{{ l.url or '' }}"></label>
+    <label>Notes <input type="text" name="link-{{ i }}-notes" class="mid" value="{{ l.notes or '' }}" placeholder="e.g. Back row"></label>
+  </div>
+{%- endmacro %}
+
+{% macro link_rows(links, link_kinds, hint) -%}
+<fieldset class="box links" data-next="{{ links|length + 1 }}">
+  <legend>Other videos and links (optional)</legend>
+  {% for l in links %}{{ link_row(loop.index, l, link_kinds) }}{% endfor %}
+  <template>{{ link_row("__i__", {}, link_kinds) }}</template>
+  <button type="button" class="add-link">Add another link</button>
+  <p class="meta small">{{ hint }}</p>
+</fieldset>
+{%- endmacro %}
+
+{# The award form's category, team and whole-team boxes. #}
+{% macro award_fields(values, categories, event_teams, autofocus=False) -%}
+    <label>Category
+      <select name="category" required{% if autofocus %} autofocus{% endif %}>
+        <option value=""></option>
+        {% for c in categories %}<option data-kind="{{ c.kind }}"{% if values.get("category") == c.name %} selected{% endif %}>{{ c.name }}</option>{% endfor %}
+      </select>
+    </label>
+    {{ field(values, "people", "People (; between names)", "wide") }}
+    <label>Team
+      <select name="team" required>
+        <option value=""></option>
+        {% for t in event_teams %}<option{% if values.get("team") == t %} selected{% endif %}>{{ t }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="check whole-team"{% if (categories|selectattr("name", "equalto", values.get("category"))|map(attribute="kind")|first) == "team" %} hidden{% endif %}><input type="checkbox" name="whole_team" value="yes"{% if values.get("whole_team") %} checked{% endif %}> Whole team</label>
+    {{ field(values, "song", "Song") }}
+    {{ field(values, "notes", "Notes") }}
+    {{ field(values, "source", "Source (primary)", "src") }}
+    {{ field(values, "secondary_source", "Secondary source", "src") }}
+{%- endmacro %}
+
+{# The script for link rows and the award form. #}
+{% macro form_script() -%}
+<script>
+// "Add another link": a copy of the empty link row, numbered after the others.
+document.querySelectorAll(".add-link").forEach(button => button.addEventListener("click", () => {
+  const box = button.closest(".links");
+  const n = Number(box.dataset.next);
+  box.dataset.next = n + 1;
+  button.insertAdjacentHTML("beforebegin", box.querySelector("template").innerHTML.replaceAll("__i__", n));
+  box.querySelector(`[name="link-${n}-url"]`).focus();
+}));
+// "Whole team" is for an individual category given to a whole team; a team category
+// already goes to the whole team, so the box is hidden (and cleared) for one.
+document.querySelectorAll("select[name=category]").forEach(select => {
+  const box = select.form.querySelector(".whole-team");
+  const update = () => {
+    const team = select.selectedOptions[0]?.dataset.kind === "team";
+    box.hidden = team;
+    if (team) box.querySelector("input").checked = false;
+  };
+  select.addEventListener("change", update);
+  update();
+});
+</script>
+{%- endmacro %}

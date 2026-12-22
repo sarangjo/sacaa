@@ -18,7 +18,7 @@ id,competition,season,date,venue,address,school,host,format,status,no_placings,n
 17,Anahat,2015-16,2015-12-05,Wheeler Auditorium,"Wheeler Hall, Berkeley, CA 94720",,,,,,,,https://www.youtube.com/playlist?list=PLwDzxn2u0a73SDjQGdcpDM7eD7H9wK66b,,,,,,https://www.facebook.com/events/1522351044744780/,asa-xlsx Anahat!A12
 18,Anahat,2016-17,2016-11-19,Hertz Hall,"101 Cross-Sproul Path, Berkeley, CA 94704",,,,,,,,https://www.youtube.com/playlist?list=PLwDzxn2u0a71Q0WLlSWhEDhXvD9f5avuf,,,,,,https://www.eventbrite.com/e/uc-berkeley-indus-presents-anahat-2016-tickets-29063797601,asa-xlsx Anahat!A13
 19,Anahat,2017-18,2017-12-02,Hertz Hall,"101 Cross-Sproul Path, Berkeley, CA 94704",,,,,,,https://www.youtube.com/watch?v=LJ5u3Sw0dVk,,,,,,,https://www.facebook.com/events/131268857571781/,asa-xlsx Anahat!A14
-20,Anahat,2018-19,2018-12-01,Hertz Hall,"101 Cross-Sproul Path, Berkeley, CA 94704",,,,,,,https://www.facebook.com/ucbindus/videos/vb.100009311764636/2185808005072904/,https://www.youtube.com/playlist?list=PLFwsWyNjSArNuUgpav8mp7MH0SciqLSSh,,,,,,https://www.facebook.com/events/316214122318167/,asa-xlsx Anahat!A15
+20,Anahat,2018-19,2018-12-01,Hertz Hall,"101 Cross-Sproul Path, Berkeley, CA 94704",,,,,,,https://www.facebook.com/ucbindus/videos/vb.100009311764636/2185808005072904/,https://www.youtube.com/playlist?list=PLFwsWyNjSArNuUgpav8mp7MH0SciqLSSh,,https://www.instagram.com/p/Bq1Kq2KAFhT/,,,,https://www.facebook.com/events/316214122318167/,asa-xlsx Anahat!A15
 21,Anahat,2019-20,2019-11-16,Hertz Hall,"101 Cross-Sproul Path, Berkeley, CA 94704",,,,,,,https://www.youtube.com/watch?v=iZwzPpB7RQk,,,,,,,https://www.facebook.com/events/2512587819025010/,asa-xlsx Anahat!A16
 22,Anahat,2020-21,2021-03-27,,,,,virtual,,,,https://youtu.be/Bq-Pt0E--G4,,,,,,,https://www.instagram.com/p/CIerHspFZjg/,asa-xlsx Anahat!A17
 23,USC Mehfil,2018-19,2019-01-26,Bovard Auditorium,"3551 Trousdale Pkwy, Los Angeles, CA 90089",,,,,,,https://www.youtube.com/watch?v=DenYMsPOmZc,,,,,,,https://www.facebook.com/events/2205767189648154,asa-xlsx USC Mehfil!A2
@@ -61,22 +61,22 @@ id,competition,season,date,venue,address,school,host,format,status,no_placings,n
 60,Yaadein,2015-16,2016-04-02,Boston University Law Auditorium,"767 Commonwealth Ave, Boston, MA 02215",,,,,,,,,,,,,,https://www.facebook.com/events/991751210912355/,asa-xlsx Yaadein!A3
 61,Yaadein,2016-17,2017-03-25,Boston University Law Auditorium,"767 Commonwealth Ave, Boston, MA 02215",,,,,,,,,,,,,,https://www.facebook.com/events/1747965402185225/,asa-xlsx Yaadein!A4
 62,Yaadein,2017-18,2018-04-07,Boston University Law Auditorium,"767 Commonwealth Ave, Boston, MA 02215",,,,,,,https://www.facebook.com/desiacappella/videos/1107891012699970/,,,,,,,https://www.facebook.com/events/2052789404961915/,asa-xlsx Yaadein!A5
-63,A3,2016-17,2017-04-22,Baruch Performing Arts Center,"55 Lexington Ave, New York, NY 10010",,,,,,,https://www.youtube.com/watch?v=APzYVfk-KdM,,,,,,,,asa-xlsx A3!A2
-64,A3,2017-18,2018-04-21,Harris Theater,"205 E Randolph St, Chicago, IL 60601",,,,,,,https://www.youtube.com/watch?v=Q-QLPQd1Xc4,,,,,,,,asa-xlsx A3!A3
-65,A3,2018-19,2019-04-13,Cramton Auditorium,"2455 6th St NW, Washington, DC 20059",,,,,,,,https://www.youtube.com/playlist?list=PLYRoJKGkHl_Cfhky0Y_9Ac3iHGvpXdxPe,,,,,,,asa-xlsx A3!A4
-66,A3,2019-20,,,,,,,cancelled,,,,,,,,,Cancelled due to COVID-19 Pandemic.,,asa-xlsx A3!A5
-67,A3,2025-26,,,,,,,,,,https://youtu.be/PE-yhlpcJZ0,https://www.youtube.com/playlist?list=PLIgPK5GpqSovYXIqJ3gwjF8XMiMsI8ahx,,https://www.instagram.com/p/DW-d3nrDqiP/,https://www.instagram.com/p/DXBcwtXFSEm/,https://www.instagram.com/p/DXBcwtXFSEm/?img_index=2,"Front row is main video, back/multi-cam are alternates",,
-68,Boston Bandish,2025-26,,,,,,,,,,,https://youtube.com/playlist?list=PLBOxJwMi3TlA&si=MmWa7Wd4TnP4-wyt,,,,,,,
+63,All-American Awaaz,2016-17,2017-04-22,Baruch Performing Arts Center,"55 Lexington Ave, New York, NY 10010",,,,,,,https://www.youtube.com/watch?v=APzYVfk-KdM,,,https://www.instagram.com/p/BTKxRMsFCNw/,https://www.facebook.com/photo?fbid=1482664901806534&set=a.944544089760910,https://www.facebook.com/photo/?fbid=1483025501770474&set=a.944544089760910,,,asa-xlsx A3!A2
+64,All-American Awaaz,2017-18,2018-04-21,Harris Theater,"205 E Randolph St, Chicago, IL 60601",,,,,,,https://www.youtube.com/watch?v=Q-QLPQd1Xc4,,,https://www.instagram.com/p/Bh0J-frBUnq/,https://www.instagram.com/p/Bh9jeW6B84u/,https://www.instagram.com/p/Bh9jeW6B84u/,,,asa-xlsx A3!A3
+65,All-American Awaaz,2018-19,2019-04-13,Cramton Auditorium,"2455 6th St NW, Washington, DC 20059",,,,,,,,https://www.youtube.com/playlist?list=PLYRoJKGkHl_Cfhky0Y_9Ac3iHGvpXdxPe,,https://www.instagram.com/p/BwLe909BhG4/,https://www.instagram.com/p/BwQc5kFB9i_/,https://www.instagram.com/p/BwQc5kFB9i_/,,,asa-xlsx A3!A4
+66,All-American Awaaz,2019-20,,,,,,,cancelled,,,,,,,,,Cancelled due to COVID-19 Pandemic.,,asa-xlsx A3!A5
+67,All-American Awaaz,2025-26,,,,,,,,,,https://youtu.be/PE-yhlpcJZ0,https://www.youtube.com/playlist?list=PLIgPK5GpqSovYXIqJ3gwjF8XMiMsI8ahx,,https://www.instagram.com/p/DW-d3nrDqiP/,https://www.instagram.com/p/DXBcwtXFSEm/,https://www.instagram.com/p/DXBcwtXFSEm/?img_index=2,"Front row is main video, back/multi-cam are alternates",,
+68,Boston Bandish,2025-26,,,,,,,,,,https://www.youtube.com/live/bgY7zKXr_vI,https://youtube.com/playlist?list=PLBOxJwMi3TlA,https://www.instagram.com/p/DUkAAXvDclW/,https://youtu.be/o7BMrZ4VjkI,https://www.instagram.com/p/DVUVTErki8R/,https://www.instagram.com/p/DVUVTErki8R/?img_index=2,,,
 69,Buckeye Laya,2025-26,,,,,,,,,,,https://youtube.com/playlist?list=PLMt_qHGmLXenzNqTtH5QYhWG7TDIlraRL,,,,,As of 2026-12-03: USC Asli Baat front row is missing from playlist,,
 70,Gathe Raho,2025-26,,,,,,,,,,https://www.youtube.com/live/SpwVnFERcC8,,,,,,,,
 71,USC Mehfil,2025-26,,,,,,,,,,https://www.youtube.com/live/DI_3ajeVctw,,,,,,,,
 72,Rang de Raaga,2025-26,,,,,,,,,,https://www.youtube.com/live/PD2or3n4KGA,,,,,,,,
-73,Awaazein,2025-26,,,,,,,,,,https://www.youtube.com/live/WbEz3-J_oS0,,,,,,,,
+73,Awaazein,2025-26,,,,,,,,,,https://www.youtube.com/live/WbEz3-J_oS0,,,https://www.instagram.com/p/DVALjw4js9m/,https://www.instagram.com/p/DVDB8E9jrAO/,https://www.instagram.com/p/DVDQ0TgFeAq/?img_index=2,,,
 74,Jeena,2025-26,,,,,,,,,,https://www.youtube.com/live/tKj-wPtRwGg,,,,,,,,
 75,Davis Dhwani,2025-26,,,,,,,,,,https://youtu.be/DPtWPsjckRg,,,,,,,,
 76,Spartan Sitara,2025-26,,,,,,,,,,,https://www.youtube.com/playlist?list=PLc20WF3ek8Ntzo4ChABgr-7q0UET42Pu3,,,,,,,
 77,Steel City Sapna,2025-26,,,,,,,,,,https://www.youtube.com/live/U3hwpA0qfAw,,,,,,,,
-78,A3,2024-25,,,,,,,,,,https://www.youtube.com/live/Pn_yCSmrPzE,,,,,,,,
+78,All-American Awaaz,2024-25,,,,,,,,,,https://www.youtube.com/live/Pn_yCSmrPzE,https://www.youtube.com/playlist?list=PLIgPK5GpqSosKf7C1twIMFTaYR7LLQrPR,,https://www.instagram.com/p/DIDGVwMRjBu/,https://www.instagram.com/p/DIF-8-eRvUM/,https://www.instagram.com/p/DIF-8-eRvUM/?img_index=2,,,
 79,Awaazein,2024-25,,,,,,,,,,https://www.youtube.com/live/qFyHcWoL-VY,,,,,,,,
 80,USC Mehfil,2024-25,,,,,,,,,,https://youtu.be/LH0ohvUBzYk,,,,,,,,
 81,Rang de Raaga,2024-25,,,,,,,,,,https://www.youtube.com/live/CiJP0Fh5SfU,,,,,,,,
@@ -97,9 +97,12 @@ id,competition,season,date,venue,address,school,host,format,status,no_placings,n
 96,Origins,2023-24,2024-04-21,Studebaker Theater,"410 S Michigan Ave, Chicago, IL 60605",,,,,,,https://www.youtube.com/live/mbBoqWc0QZ4,https://www.youtube.com/playlist?list=PLMt_qHGmLXelePRaS5SxBGwO_-frX1U_F,,,,,,https://originschampionship.com/competitions/origins_2024,
 97,Origins,2022-23,2023-04-22,Cullen Performance Hall,"4300 University Dr, Houston, TX 77004",,,,,,,https://www.youtube.com/live/ED6neym0WIg,https://www.youtube.com/playlist?list=PLBf85h5P85RBY-Maqr8WDsW5rGLL3wO3T,,,,,,https://originschampionship.com/competitions/origins_2023,
 98,Origins,2021-22,2022-04-16,Zilkha Hall,"800 Bagby St #300, Houston, TX 77002",,,,,,,https://www.youtube.com/live/Me_36LrcELg,,,,,,,https://www.instagram.com/p/CbLzNbDAVG6/,
-99,Origins,2020-21,2021-04-24,,,,,virtual,,,,https://www.youtube.com/live/syxxadLbVQc?si=17ms9TeHG2OWI-m7,,,,,,,https://www.facebook.com/events/3632266246896211/,
+99,Origins,2020-21,2021-04-24,,,,,virtual,,,,https://www.youtube.com/live/syxxadLbVQc,,,,,,,https://www.facebook.com/events/3632266246896211/,
 100,Laasya,2025-26,2026-02-21,Kirkland Performance Center,"350 Kirkland Ave, Kirkland, WA 98033",UW,Seattle Sitaara,,,,,,,,,,,,https://www.zeffy.com/en-US/ticketing/laasya-2026-an-evening-of-indian-classical-dance,
 101,Laasya,2024-25,2025-02-15,McKenna Theatre at SFSU,"1600 Holloway Ave, San Francisco, CA 94132",UC Berkeley,Natya at Berkeley,,,,,https://www.youtube.com/live/GzGH40q3zPw,https://www.youtube.com/playlist?list=PLPMaxQdMb8L_FhfTfF4QbyzaabIo0RL8f,,,,,,https://www.instagram.com/p/DFyZUwBSP-j/,
 102,Laasya,2023-24,2024-02-18,Ferst Center for the Arts,"349 Ferst Dr NW, Atlanta, GA 30332",GT,GT Pulse,,,,,https://www.youtube.com/watch?v=w0nnursnX28,,,,,,,https://www.instagram.com/laasya.2024/; https://www.facebook.com/anu.ganesh/posts/pfbid02dgCvaicgVFi1S3y31iNvwJmPf5BZhqfY111Kg7vK2jpjdpZSHzU9X1XpS3AMeubYl,
 103,Anahat,2022-23,,,,,,,,,,https://www.youtube.com/live/nWa9z4eCsE4,https://www.youtube.com/playlist?list=PLFwsWyNjSArOqDhk7Vmp7WXYtasgwu79W,,,,,,,
-104,All-American Awaaz,2023-24,,,,,,,,,,https://www.youtube.com/live/ygH2v67zeMI,https://youtube.com/playlist?list=PLIgPK5GpqSosj5uXKsL8i1splTUmJKrK9,,,,,,,
+104,All-American Awaaz,2023-24,,,,,,,,,,https://www.youtube.com/live/ygH2v67zeMI,https://youtube.com/playlist?list=PLIgPK5GpqSosj5uXKsL8i1splTUmJKrK9,,https://www.instagram.com/p/C5r81_sMdRW/,https://www.instagram.com/p/C5ue-rJshdW/,https://www.instagram.com/p/C5ue-rJshdW/?img_index=2,,,
+105,All-American Awaaz,2022-23,,,,,,,,,,https://www.youtube.com/live/ntx_s3g46Ek,https://www.youtube.com/playlist?list=PLYRoJKGkHl_A882CRGa-bCCnYmG1s3gM2,,https://www.instagram.com/p/CqwThJ-JV52/,https://www.instagram.com/p/CqzRrkCMirp/,https://www.instagram.com/p/CqzRrkCMirp/?img_index=2,,,
+106,All-American Awaaz,2021-22,,,,,,,,,,https://youtu.be/o6Cf8CTGdLU,https://youtube.com/playlist?list=PLIgPK5GpqSovpEX-Yo1Pqf1nivqIO56kl,https://www.instagram.com/p/CbG8CamjyvT/,,https://www.instagram.com/p/Cl0DuyJMIvB/,https://www.instagram.com/p/CccLtY0A1AZ/?img_index=2,Placements updated on Dec 5. 2022,,
+107,All-American Awaaz,2020-21,,,,,,,,,,,,https://www.instagram.com/p/CNEA7HlpXJ4/,,https://www.instagram.com/p/CPMp5VWF_vW/,https://www.instagram.com/p/CPMp5VWF_vW/,,,

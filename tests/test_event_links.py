@@ -9,7 +9,7 @@ import pytest
 from datasette.app import Datasette
 
 import sacaa.build as b
-from sacaa import editor, ids
+from sacaa import edits, ids
 
 ROOT = Path(__file__).parent.parent
 TEAMS, ORDER, PLACES, AWARDS = ("https://teams.example/post", "https://youtu.be/livelive000",
@@ -122,48 +122,43 @@ def test_one_post_for_teams_and_placings_is_one_note(data):
     assert len(re.findall(r"#note-", re.search(r"<h2>Placings(.*?)</h2>", html).group(1))) == 1
 
 
+REF = "data/results/events.csv id 1"           # Jeena 2017-18, whose livestream is k7jCFx5c8BM
+
+
 def test_the_editor_saves_an_events_links(data):
     db_path, reports, events = data.parent / "t.db", data.parent, data / "results" / "events.csv"
     before = events.read_text()
+    row = edits.event_row(REF)
     # The results announced in the livestream.
-    links = {"teams_source": "", "lineup_source": "", "placings_source": f"{ORDER}?si=abc 2:41:10", "awards_source": ""}
-    assert editor.save_event_fields("Jeena", "2017-18", "data/results/events.csv id 1", links, db_path, reports) == []
+    row["placings_source"] = f"{ORDER}?si=abc 2:41:10"
+    assert edits.save_event("Jeena", "2017-18", REF, row, db_path, reports) == []
     assert ids.find(events, 1).values["placings_source"] == f"{ORDER} 2:41:10"     # YouTube's share id stripped
-    assert editor.event_fields("data/results/events.csv id 1")["placings_source"] == f"{ORDER} 2:41:10"
+    assert edits.event_row(REF)["placings_source"] == f"{ORDER} 2:41:10"
     # The rest of the file, and the rest of the row, are as they were.
     assert [line for line in events.read_text().splitlines() if not line.startswith("1,")] == [
         line for line in before.splitlines() if not line.startswith("1,")]
-    links["placings_source"] = f"{ORDER} 2:41:10"
-    assert editor.save_event_fields("Jeena", "2017-18", "data/results/events.csv id 1", links, db_path, reports) is None
+    assert edits.save_event("Jeena", "2017-18", REF, edits.event_row(REF), db_path, reports) is None
     # A rejected source puts the file back.
     text = events.read_text()
-    with pytest.raises(editor.EditError, match="holds one source"):
-        editor.save_event_fields("Jeena", "2017-18", "data/results/events.csv id 1",
-                                {**links, "awards_source": "a; b"}, db_path, reports)
+    with pytest.raises(edits.EditError, match="^awards_source holds one source"):
+        edits.save_event("Jeena", "2017-18", REF, {**edits.event_row(REF), "awards_source": "a; b"}, db_path, reports)
     assert events.read_text() == text
-    # An event that has no row yet (one from Ekta) gets one.
-    new = editor.save_event_fields("Jeena", "2030-31", "ekta 123", {**links, "placings_source": PLACES}, db_path, reports)
+    # An event that has no row yet (one from Ekta) gets one, with just what was typed.
+    new = edits.save_event("Jeena", "2030-31", "ekta 123", {"placings_source": PLACES}, db_path, reports)
     assert ("info", "Jeena 2030-31: placings_source is given, but no placings are recorded yet; add them from it."
             ) in new
-    assert ids.raw_records(events)[2][-1].values["placings_source"] == PLACES
-
-
-def test_the_editors_event_page_has_the_links_form(linked):
-    build(linked)
-    ds = Datasette([str(linked.parent / "t.db")], plugins_dir=str(ROOT / "plugins"))
-    html = asyncio.run(ds.client.get("/-/add-results/event?name=Jeena+2017-18")).text
-    assert 'action="/-/add-results/event-fields"' in html
-    assert f'name="placings_source" value="{PLACES} p. 2"' in html and "Line-up (running order)" in html
+    last = ids.raw_records(events)[2][-1].values
+    assert (last["competition"], last["season"], last["placings_source"], last["date"]) == (
+        "Jeena", "2030-31", PLACES, "")
 
 
 def test_the_editor_saves_an_events_livestream_and_playlist(data):
     db_path, reports, events = data.parent / "t.db", data.parent, data / "results" / "events.csv"
-    ref = "data/results/events.csv id 1"           # Jeena 2017-18, whose livestream is k7jCFx5c8BM
-    fields = editor.event_fields(ref)
-    assert fields["livestream"] == "https://www.youtube.com/watch?v=k7jCFx5c8BM" and fields["playlist"] == ""
+    row = edits.event_row(REF)
+    assert row["livestream"] == "https://www.youtube.com/watch?v=k7jCFx5c8BM" and row["playlist"] == ""
     playlist = "https://www.youtube.com/playlist?list=PLjeena2017"
-    assert editor.save_event_fields("Jeena", "2017-18", ref, {
-        **fields, "livestream": "https://youtu.be/newlive0000?si=abc", "playlist": playlist}, db_path, reports) == []
+    assert edits.save_event("Jeena", "2017-18", REF, {
+        **row, "livestream": "https://youtu.be/newlive0000?si=abc", "playlist": playlist}, db_path, reports) == []
     assert (ids.find(events, 1).values["livestream"], ids.find(events, 1).values["playlist"]) == (
         "https://youtu.be/newlive0000", playlist)
     db = sqlite3.connect(db_path)
@@ -171,34 +166,51 @@ def test_the_editor_saves_an_events_livestream_and_playlist(data):
         "https://youtu.be/newlive0000", playlist)
     # The build's checks hold: a single video isn't a playlist, and the file is put back.
     text = events.read_text()
-    with pytest.raises(editor.EditError, match="playlist is a single YouTube video"):
-        editor.save_event_fields("Jeena", "2017-18", ref, {**editor.event_fields(ref),
-                                 "playlist": "https://youtu.be/oneset00000"}, db_path, reports)
+    with pytest.raises(edits.EditError, match="^playlist is a single YouTube video"):
+        edits.save_event("Jeena", "2017-18", REF, {**edits.event_row(REF), "playlist": "https://youtu.be/oneset00000"},
+                         db_path, reports)
     assert events.read_text() == text
     # Clearing the livestream clears it.
-    editor.save_event_fields("Jeena", "2017-18", ref, {**editor.event_fields(ref), "livestream": ""}, db_path, reports)
+    edits.save_event("Jeena", "2017-18", REF, {**edits.event_row(REF), "livestream": ""}, db_path, reports)
     assert ids.find(events, 1).values["livestream"] == ""
 
 
-def test_the_editors_event_page_shows_the_videos(data):
-    ds = Datasette([str(data.parent / "t.db")], plugins_dir=str(ROOT / "plugins"))
-    html = asyncio.run(ds.client.get("/-/add-results/event?name=Jeena+2017-18")).text
+def test_the_editors_event_page_has_the_details_form(linked, client):
+    build(linked)
+    html = client.get("/competitions/jeena/2017-18").text
+    assert 'action="/competitions/jeena/2017-18/details"' in html
+    assert f'name="placings_source" class="src" value="{PLACES} p. 2"' in html and "Line-up (running order)" in html
+    assert "4 of 4 results sources" in html
     assert ('name="livestream" value="https://www.youtube.com/watch?v=k7jCFx5c8BM"' in html
             and 'href="https://www.youtube.com/watch?v=k7jCFx5c8BM" target="_blank" rel="noopener">open</a>' in html)
     assert 'name="playlist" value=""' in html
-    # Through the form: a rejected save shows the error and what was typed; a good one is saved.
+
+
+def test_saving_an_events_details_through_the_form(data, client):
     events = data / "results" / "events.csv"
+    base = "/competitions/jeena/2017-18"
     before = events.read_text()
-
-    async def post(**fields):
-        page = await ds.client.get("/-/add-results/event?name=Jeena+2017-18")
-        token = page.cookies["ds_csrftoken"]
-        return await ds.client.post("/-/add-results/event-fields", cookies={"ds_csrftoken": token},
-                                    data={"csrftoken": token, "event": "Jeena 2017-18", **fields})
-
-    bad = asyncio.run(post(livestream="https://www.youtube.com/playlist?list=PLx", playlist=""))
+    page = client.get(base).text
+    version = re.search(r'name="version" value="(\w+)"', page).group(1)
+    row = {**edits.event_row(REF), "version": version}
+    post = lambda **fields: client.post(base + "/details", data={**row, **fields}, follow_redirects=False)
+    # A rejected save shows the error and what was typed, with the details open.
+    bad = post(livestream="https://www.youtube.com/playlist?list=PLx")
     assert bad.status_code == 400 and "livestream is a YouTube playlist; put it in playlist" in bad.text
     assert 'name="livestream" value="https://www.youtube.com/playlist?list=PLx"' in bad.text
+    assert '<details class="card" id="details" open>' in bad.text
     assert events.read_text() == before
-    good = asyncio.run(post(livestream="https://youtu.be/newlive0000", playlist=""))
-    assert good.status_code == 302 and ids.find(events, 1).values["livestream"] == "https://youtu.be/newlive0000"
+    # It has awards, so it can't be marked as giving none.
+    flagged = post(no_awards="yes")
+    assert flagged.status_code == 400 and "Jeena 2017-18 gave no awards (no_awards in" in flagged.text
+    # A good one is saved: the date, venue and format too.
+    good = post(livestream="https://youtu.be/newlive0000", date="2018-02-10", venue="Bass Concert Hall",
+                format="in-person")
+    assert good.status_code == 303
+    rec = ids.find(events, 1).values
+    assert (rec["livestream"], rec["date"], rec["venue"], rec["format"], rec["no_awards"], rec["status"]) == (
+        "https://youtu.be/newlive0000", "2018-02-10", "Bass Concert Hall", "in-person", "", "held")
+    assert "Saved the event&#39;s details (data/results/events.csv id 1)." in client.get(base).text
+    # The page it came from is out of date now.
+    stale = post(notes="again")
+    assert stale.status_code == 400 and "changed since this page was loaded" in stale.text

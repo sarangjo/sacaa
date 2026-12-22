@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% set section = "Songs" %}
+{% block title %}Songs{% endblock %}
+{% block content %}
+<h1>Songs <span class="meta">({{ songs|length }})</span></h1>
+<input type="search" class="filter" data-filter="songs" placeholder="Filter: a title, an artist, a film…" autofocus>
+<table class="list" id="songs">
+  <thead><tr><th>Song</th><th>Artists</th><th>From</th><th>Year</th><th>Language</th><th class="num">Pieces</th></tr></thead>
+  <tbody>
+  {% for s in songs %}
+  <tr><td><a href="{{ p.song_url(s.id) }}">{{ s.title }}</a></td><td>{{ s.artists or "" }}</td><td>{{ s.from_title or "" }}</td>
+    <td>{{ s.year or "" }}</td><td>{{ s.language or "" }}</td><td class="num">{{ s.pieces or "" }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h2 id="add">Add a song</h2>
+<form class="card" action="/songs" method="post">
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  <div class="fields">
+    {{ m.field(values, "title", "Title", "wide", required=True) }}
+    {{ m.field(values, "artists", "Artists (; between)", "wide") }}
+    {{ m.field(values, "composers", "Composers", "mid") }}
+    {{ m.field(values, "from", "From (film or album)", "mid") }}
+    {{ m.field(values, "language", "Language", "time") }}
+    {{ m.field(values, "year", "Year", "num") }}
+    <button type="submit" class="primary">Add song</button>
+  </div>
+  <p class="meta small">Adds a row to <code>{{ file }}</code>. A song is usually added with the set piece that has it, from a
+    team's set list; this is for one you want in first.</p>
+</form>
+{% endblock %}

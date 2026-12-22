@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% set section = "Songs" %}
+{% block title %}{{ title }}{% endblock %}
+{% block crumbs %}<div class="crumbs"><a href="/songs">Songs</a> / {{ title }}</div>{% endblock %}
+{% block content %}
+<h1>{{ title }} <span class="meta"><a href="{{ site_link }}" target="_blank" rel="noopener">on the site ↗</a></span></h1>
+<form class="card" action="{{ here }}" method="post">
+  <input type="hidden" name="version" value="{{ version }}">
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  <div class="fields">
+    {{ m.field(values, "title", "Title", "wide", required=True) }}
+    {{ m.field(values, "aliases", "Other spellings (; between)", "url") }}
+  </div>
+  <div class="fields">
+    {{ m.field(values, "artists", "Artists (; between)", "wide") }}
+    {{ m.field(values, "composers", "Composers (; between)", "wide") }}
+    {{ m.field(values, "from", "From (film or album)", "wide") }}
+    {{ m.field(values, "language", "Language", "time") }}
+    {{ m.field(values, "year", "Year", "num") }}
+  </div>
+  <div class="fields">
+    {{ m.field(values, "url", "Link to the original", "url") }}
+    {{ m.field(values, "musicbrainz", "MusicBrainz recording id", "wide") }}
+    {{ m.field(values, "notes", "Notes", "url") }}
+    <button type="submit" class="primary">Save</button>
+  </div>
+  <p class="meta small">Saving rewrites the song's row in <code>{{ file }}</code> (id {{ song_id }}). A new title keeps the old
+    one as another spelling, so set pieces written with it still find the song. The MusicBrainz id is the recording's
+    (<code>python -m sacaa.musicbrainz</code> can look it up).</p>
+</form>
+
+<h2>In the teams' sets</h2>
+{% if pieces %}
+<table class="list">
+  <thead><tr><th>Season</th><th>Team</th><th>Piece</th></tr></thead>
+  <tbody>{% for x in pieces %}<tr><td>{{ x.season }}</td><td><a href="{{ x.url }}">{{ x.team }}</a>{% if x.label %} <span class="chip">{{ x.label }} set</span>{% endif %}</td>
+    <td>{% if x.position %}{{ x.position }}. {% endif %}{{ x.title or x.songs }}</td></tr>{% endfor %}</tbody>
+</table>
+{% else %}<p class="meta">No team's set has it yet.</p>{% endif %}
+{% endblock %}

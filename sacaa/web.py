@@ -206,15 +206,9 @@ class Site:
         return [dict(r) for r in (await self.db.execute(sql, params)).rows]
 
     async def load_slugs(self):
-        self.team_slug = _unique_slugs(await self.rows(
-            "SELECT t.id, t.name, c.slug AS extra FROM team t JOIN circuit c ON c.id = t.circuit_id ORDER BY t.id"))
-        self.comp_slug = _unique_slugs(await self.rows(
-            "SELECT id, name, type AS extra FROM competition ORDER BY id"))
-        # A song's clash gets who it's by: kabira-pritam.
-        self.song_slug = _unique_slugs(await self.rows(
-            "SELECT s.id, s.title AS name, (SELECT a.name FROM song_artist sa JOIN artist a ON a.id = sa.artist_id"
-            "   WHERE sa.song_id = s.id ORDER BY sa.role = 'composer', sa.position LIMIT 1) AS extra"
-            " FROM song s ORDER BY s.id"))
+        self.team_slug = _unique_slugs(await self.rows(TEAM_SLUGS))
+        self.comp_slug = _unique_slugs(await self.rows(COMPETITION_SLUGS))
+        self.song_slug = _unique_slugs(await self.rows(SONG_SLUGS))
         self.team_by_slug = {s: i for i, s in self.team_slug.items()}
         self.comp_by_slug = {s: i for i, s in self.comp_slug.items()}
         self.song_by_slug = {s: i for i, s in self.song_slug.items()}
@@ -345,6 +339,16 @@ class Site:
 SONG_BY = ("(SELECT group_concat(name, ', ') FROM (SELECT a.name FROM song_artist sa JOIN artist a ON a.id = sa.artist_id"
            " WHERE sa.song_id = s.id AND sa.role = (SELECT min(role) FROM song_artist WHERE song_id = s.id)"
            " ORDER BY sa.position))")
+
+
+# The rows each kind of page's address is made from (see _unique_slugs). The editor
+# (sacaa/editor.py) uses them too, so its pages have the same addresses.
+TEAM_SLUGS = "SELECT t.id, t.name, c.slug AS extra FROM team t JOIN circuit c ON c.id = t.circuit_id ORDER BY t.id"
+COMPETITION_SLUGS = "SELECT id, name, type AS extra FROM competition ORDER BY id"
+# A song's clash gets who it's by: kabira-pritam.
+SONG_SLUGS = ("SELECT s.id, s.title AS name, (SELECT a.name FROM song_artist sa JOIN artist a ON a.id = sa.artist_id"
+              "   WHERE sa.song_id = s.id ORDER BY sa.role = 'composer', sa.position LIMIT 1) AS extra"
+              " FROM song s ORDER BY s.id")
 
 
 def _unique_slugs(rows) -> dict[int, str]:

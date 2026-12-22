@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{% endblock %} · SACAA editor</title>
+<style>
+  :root { --ink: #1d2433; --muted: #5d6677; --line: #dde1e8; --soft: #f5f6f9; --accent: #2457a6; --bad: #b00020;
+          --warn: #8a5a00; --good: #1d6b3a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: #fff; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  header.top { display: flex; align-items: center; gap: 1.4em; padding: 0.6em 1.5em; background: #1d2433; color: #fff;
+               position: sticky; top: 0; z-index: 5; flex-wrap: wrap; }
+  header.top a { color: #dfe6f5; }
+  header.top .brand { font-weight: 700; color: #fff; }
+  header.top nav { display: flex; gap: 1.1em; }
+  header.top nav a.on { color: #fff; font-weight: 600; }
+  header.top form { margin-left: auto; }
+  header.top input { width: 22em; padding: 0.3em 0.6em; border-radius: 4px; border: 0; font: inherit; }
+  main { max-width: 1280px; margin: 0 auto; padding: 1em 1.5em 4em; }
+  .crumbs { color: var(--muted); font-size: 0.9em; margin: 0.2em 0 0.4em; }
+  h1 { margin: 0.1em 0 0.3em; font-size: 1.7em; }
+  h2 { margin: 1.6em 0 0.5em; font-size: 1.25em; }
+  [id] { scroll-margin-top: 4em; }   /* clear of the bar at the top */
+  h2 .meta, h1 .meta { font-size: 0.6em; font-weight: 400; }
+  .meta { color: var(--muted); }
+  .small { font-size: 0.88em; }
+  .msg { padding: 0.5em 0.8em; border-radius: 4px; margin: 0.4em 0; background: #eaf2ff; }
+  .msg.warning { background: #fff4dc; color: var(--warn); }
+  .msg.error { background: #fde8ea; color: var(--bad); }
+  .error { color: var(--bad); margin: 0.5em 0; font-weight: 500; }
+  .chip { display: inline-block; padding: 0 0.5em; border-radius: 1em; background: var(--soft); border: 1px solid var(--line);
+          font-size: 0.85em; color: var(--muted); }
+  .chip.bad { background: #fde8ea; color: var(--bad); border-color: #f3c4ca; }
+  /* forms */
+  form.card, .card { border: 1px solid var(--line); border-radius: 6px; padding: 0.8em 1em 1em; margin: 0.8em 0 1.4em; background: #fff; }
+  .fields { display: flex; flex-wrap: wrap; gap: 0.6em 0.8em; align-items: flex-end; }
+  .fields + .fields { margin-top: 0.6em; }
+  .fields label { display: flex; flex-direction: column; font-size: 0.82em; color: var(--muted); gap: 0.2em; }
+  .fields label.check { flex-direction: row; align-items: center; gap: 0.35em; padding-bottom: 0.45em; font-size: 0.9em; color: var(--ink); }
+  .fields label[hidden] { display: none; }
+  input[type=text], input[type=search], select, textarea { font: inherit; padding: 0.28em 0.45em; border: 1px solid #c3c9d4;
+                                                          border-radius: 4px; background: #fff; color: var(--ink); }
+  input[readonly] { background: var(--soft); }
+  textarea { width: 100%; min-height: 3em; }
+  .num { width: 4.5em; } .time { width: 6.5em; } .mid { width: 11em; } .wide { width: 17em; }
+  .src { width: 20em; } .video { width: 27em; } .url { width: 32em; } .full { width: 100%; }
+  .break { flex-basis: 100%; height: 0; }
+  button, input[type=submit] { font: inherit; padding: 0.3em 0.9em; border-radius: 4px; border: 1px solid #b9c0cc;
+                               background: var(--soft); cursor: pointer; color: var(--ink); }
+  button.primary, input[type=submit].primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.danger { color: var(--bad); }
+  fieldset.box { border: 1px solid var(--line); border-radius: 4px; margin: 0.8em 0; padding: 0.4em 0.8em 0.8em; }
+  fieldset.box legend { font-size: 0.88em; color: var(--muted); padding: 0 0.3em; }
+  fieldset.box.new { border-color: #e0b4a6; background: #fdf6f3; }
+  form.inline { display: inline; }
+  details.card > summary { cursor: pointer; font-weight: 600; }
+  details.card > summary .meta { font-weight: 400; }
+  details.card[open] > summary { margin-bottom: 0.6em; }
+  h3.part { font-size: 0.95em; margin: 1em 0 0.4em; }
+  /* tables */
+  table.list { border-collapse: collapse; width: 100%; margin: 0.4em 0 0.8em; }
+  table.list th { text-align: left; font-size: 0.82em; color: var(--muted); font-weight: 600; border-bottom: 2px solid var(--line);
+                  padding: 0.35em 0.5em; white-space: nowrap; }
+  table.list td { border-bottom: 1px solid var(--line); padding: 0.4em 0.5em; vertical-align: top; }
+  table.list tr.here td { background: #fff8e1; }
+  table.list td.num { text-align: right; width: auto; }
+  table.list td.src { font-size: 0.85em; max-width: 15em; overflow-wrap: anywhere; }
+  table.list td.src .cite + .cite { margin-top: 0.15em; }
+  table.list td.actions { white-space: nowrap; }
+  table.list input.cell { width: 3.5em; }
+  h2 a.small { font-weight: normal; margin-left: 0.6em; }
+  .filter { width: 22em; margin: 0.3em 0 0.6em; }
+  .cols { display: flex; gap: 3em; flex-wrap: wrap; align-items: flex-start; }
+  .cols > section { flex: 1 1 22em; }
+  ul.plain { padding-left: 1.1em; margin: 0.3em 0; }
+  code { font-size: 0.92em; }
+  code.row { white-space: pre-wrap; word-break: break-all; background: var(--soft); padding: 0.3em 0.5em; display: block; }
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/">SACAA editor</a>
+  <nav>
+    {% for path, label in [("/events", "Events"), ("/teams", "Teams"), ("/songs", "Songs"), ("/sources", "Sources")] %}
+    <a href="{{ path }}"{% if section == label %} class="on"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+  <form action="/search" method="get" role="search">
+    <input type="search" name="q" placeholder="Find an event, team, song or source" aria-label="Find">
+  </form>
+  <a href="{{ site_link or site_url }}" target="_blank" rel="noopener">Site ↗</a>
+</header>
+<main>
+{% block crumbs %}{% endblock %}
+{% for m in messages %}<div class="msg {{ m.level }}">{{ m.text }}</div>{% endfor %}
+{% block content %}{% endblock %}
+</main>
+<script>
+// A box with data-filter="<table id>" shows only the rows with what's typed in them.
+document.querySelectorAll("input[data-filter]").forEach(box => {
+  const rows = [...document.getElementById(box.dataset.filter).tBodies[0].rows];
+  box.addEventListener("input", () => {
+    const words = box.value.toLowerCase().split(/\s+/).filter(Boolean);
+    rows.forEach(r => { const t = r.textContent.toLowerCase(); r.hidden = !words.every(w => t.includes(w)); });
+  });
+});
+</script>
+{% block script %}{% endblock %}
+</body>
+</html>

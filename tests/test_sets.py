@@ -9,7 +9,7 @@ import pytest
 from datasette.app import Datasette
 
 import sacaa.build as b
-from sacaa import editor_sets, ids, musicbrainz, sets_from_awards
+from sacaa import edits, ids, musicbrainz, sets_from_awards
 
 SONGS = """\
 1,Tum Hi Ho,,Arijit Singh,Mithoon,Aashiqui 2,Hindi,2013,https://www.youtube.com/watch?v=Umqb9KENgmk,
@@ -177,15 +177,15 @@ def test_adding_a_piece_with_new_songs(sets):
     items, songs = sets / "results" / "set_items.csv", sets / "songs.csv"
     before = items.read_text(), songs.read_text()
     piece = {"song-1": "Tum Hi Ho", "song-2": "Chaiyya Chaiyya; Dil Se", "song-3": "", "arrangers": "C. Arranger"}
-    with pytest.raises(editor_sets.NewSongs, match="'Chaiyya Chaiyya', 'Dil Se' aren't in data/songs.csv yet") as e:
-        editor_sets.add_set_item("TAMU Swaram", "2017-18", piece, db_path, reports)
+    with pytest.raises(edits.NewSongs, match="'Chaiyya Chaiyya', 'Dil Se' aren't in data/songs.csv yet") as e:
+        edits.add_set_item("TAMU Swaram", "2017-18", piece, db_path, reports)
     assert e.value.titles == ["Chaiyya Chaiyya", "Dil Se"] and (items.read_text(), songs.read_text()) == before
     # Confirming one isn't enough.
     confirm = {**piece, "add_songs": "1", "new_song-1-title": "Chaiyya Chaiyya", "new_song-1-composers": "A. R. Rahman"}
-    with pytest.raises(editor_sets.NewSongs, match="'Dil Se' isn't in"):
-        editor_sets.add_set_item("TAMU Swaram", "2017-18", confirm, db_path, reports)
+    with pytest.raises(edits.NewSongs, match="'Dil Se' isn't in"):
+        edits.add_set_item("TAMU Swaram", "2017-18", confirm, db_path, reports)
     confirm |= {"new_song-2-title": "Dil Se", "new_song-2-year": "1998"}
-    added = editor_sets.add_set_item("TAMU Swaram", "2017-18", confirm, db_path, reports)
+    added = edits.add_set_item("TAMU Swaram", "2017-18", confirm, db_path, reports)
     assert added.songs == [6, 7]
     assert songs.read_text().endswith("6,Chaiyya Chaiyya,,,A. R. Rahman,,,,,,\n7,Dil Se,,,,,,1998,,,\n")
     # No position: its place in the set isn't known.
@@ -201,11 +201,11 @@ def test_adding_a_piece_with_new_songs(sets):
     # A piece the build rejects leaves nothing behind, new songs included.
     before = items.read_text(), songs.read_text()
     bad = {"song-1": "Rang De", "position": "1", "add_songs": "1", "new_song-1-title": "Rang De"}
-    with pytest.raises(editor_sets.EditError, match="position 1 is already data/results/set_items.csv id 1"):
-        editor_sets.add_set_item("TAMU Swaram", "2017-18", bad, db_path, reports)
+    with pytest.raises(edits.EditError, match="position 1 is already data/results/set_items.csv id 1"):
+        edits.add_set_item("TAMU Swaram", "2017-18", bad, db_path, reports)
     assert (items.read_text(), songs.read_text()) == before
-    with pytest.raises(editor_sets.EditError, match="give the piece's songs, or a title"):
-        editor_sets.add_set_item("TAMU Swaram", "2017-18", {"song-1": ""}, db_path, reports)
+    with pytest.raises(edits.EditError, match="give the piece's songs, or a title"):
+        edits.add_set_item("TAMU Swaram", "2017-18", {"song-1": ""}, db_path, reports)
 
 
 def test_editing_and_deleting_pieces(sets):
@@ -213,42 +213,49 @@ def test_editing_and_deleting_pieces(sets):
     build(sets)
     items = sets / "results" / "set_items.csv"
     rec = ids.find(items, 3)
-    seen = editor_sets.version(rec)
+    seen = edits.version(rec)
     values = {**rec.values, "title": "Kabira medley", "song-1": "Kabira (Pritam)", "song-2": "Tum Hi Ho"}
-    assert editor_sets.edit_set_item(3, seen, "TAMU Swaram", "2017-18", values, db_path, reports)
+    assert edits.edit_set_item(3, seen, "TAMU Swaram", "2017-18", values, db_path, reports)
     assert ids.find(items, 3).text.rstrip() == "3,TAMU Swaram,2017-18,,3,Kabira medley,Kabira (Pritam); Tum Hi Ho,,,,"
     # Unchanged since the page was loaded, and one of this team's pieces that season.
-    with pytest.raises(editor_sets.EditError, match="changed since this page was loaded"):
-        editor_sets.edit_set_item(3, seen, "TAMU Swaram", "2017-18", values, db_path, reports)
-    seen = editor_sets.version(ids.find(items, 3))
-    with pytest.raises(editor_sets.EditError, match="no piece with id 3 in UH Dhun's 2017-18 sets"):
-        editor_sets.delete_set_item(3, seen, "UH Dhun", "2017-18", db_path, reports)
-    assert editor_sets.edit_set_item(3, seen, "TAMU Swaram", "2017-18", {**values, "song-1": "Kabira (Pritam)",
+    with pytest.raises(edits.EditError, match="changed since this page was loaded"):
+        edits.edit_set_item(3, seen, "TAMU Swaram", "2017-18", values, db_path, reports)
+    seen = edits.version(ids.find(items, 3))
+    with pytest.raises(edits.EditError, match="no piece with id 3 in UH Dhun's 2017-18 sets"):
+        edits.delete_set_item(3, seen, "UH Dhun", "2017-18", db_path, reports)
+    assert edits.edit_set_item(3, seen, "TAMU Swaram", "2017-18", {**values, "song-1": "Kabira (Pritam)",
                                                                           "song-2": "Tum Hi Ho"},
                                      db_path, reports) is None
-    editor_sets.delete_set_item(3, seen, "TAMU Swaram", "2017-18", db_path, reports)
+    edits.delete_set_item(3, seen, "TAMU Swaram", "2017-18", db_path, reports)
     assert ids.find(items, 3) is None
     assert sqlite3.connect(db_path).execute("SELECT count(*) FROM set_item WHERE set_id = (SELECT set_id FROM"
                                             " set_item WHERE id = 1)").fetchone() == (2,)
 
 
-def test_the_set_page(sets):
+def test_the_set_page(sets, client):
     build(sets)
-    ds = Datasette([str(sets.parent / "t.db")], plugins_dir=str(ROOT / "plugins"))
-    event = asyncio.run(ds.client.get("/-/add-results/event?name=Jeena+2017-18")).text
-    assert "/-/add-results/set?team=TAMU+Swaram&amp;season=2017-18&amp;event=Jeena+2017-18" in event
-    html = asyncio.run(ds.client.get("/-/add-results/set?team=TAMU+Swaram&season=2017-18&event=Jeena+2017-18")).text
+    event = client.get("/competitions/jeena/2017-18").text
+    assert 'href="/teams/tamu-swaram/2017-18">Set list</a>' in event
+    html = client.get("/teams/tamu-swaram/2017-18").text
     text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
-    assert "Jeena 2017-18: main set" in text and "All-American Awaaz 2017-18: Spring set" in text
+    assert "Jeena 2017-18 : main set" in text and "All-American Awaaz 2017-18 : Spring set" in text
     assert "Main set" in text and "Spring set" in text and "Tum Hi Ho; Hymn for the Weekend" in text
-    assert 'name="position" class="ar-num" value="4"' in html          # after the main set's last piece
+    assert 'name="position" class="num" value="4"' in html          # after the main set's last piece
     assert '<option value="Kabira (Tochi Raina)">' in html and '<option value="Kabira (Someone Else)">' in html
-    edit = asyncio.run(ds.client.get("/-/add-results/set?team=TAMU+Swaram&season=2017-18&edit=2")).text
-    assert "Edit piece" in edit and 'name="song-1" class="ar-wide" list="ar-songs" value="tum hi ho"' in edit
-    assert asyncio.run(ds.client.get("/-/add-results/set?team=Nobody&season=2017-18")).status_code == 404
-
-
-# ---------------------------------------------------------------- sets from awards
+    edit = client.get("/teams/tamu-swaram/2017-18?edit=2").text
+    assert "Edit piece" in edit and 'name="song-1" class="wide" list="songs" value="tum hi ho"' in edit
+    assert client.get("/teams/nobody/2017-18").status_code == 404
+    # Through the form: a piece with a new song asks for its details, then adds both.
+    asked = client.post("/teams/tamu-swaram/2017-18", data={"action": "add", "position": "", "song-1": "Dil Se"})
+    assert asked.status_code == 400 and "&#39;Dil Se&#39; isn&#39;t in data/songs.csv yet" in asked.text
+    assert 'name="new_song-1-title" class="wide" value="Dil Se" readonly' in asked.text
+    added = client.post("/teams/tamu-swaram/2017-18", data={
+        "action": "add", "position": "", "song-1": "Dil Se", "add_songs": "1", "new_song-1-title": "Dil Se",
+        "new_song-1-artists": "Sukhwinder Singh"}, follow_redirects=False)
+    assert added.status_code == 303 and "?added=" in added.headers["location"]
+    page = client.get(added.headers["location"]).text
+    assert re.search(r"Added data/results/set_items.csv id \d+, with 1 new song in data/songs.csv \(id \d+\)\.", page)
+    assert "<td>Dil Se</td>" in page
 
 
 def test_sets_from_awards(data):

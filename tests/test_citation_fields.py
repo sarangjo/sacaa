@@ -104,6 +104,6 @@ def test_a_piece_filled_from_awards_gets_the_sources_of_its_song():
 
 
 def test_the_editor_keeps_a_citations_columns():
-    from sacaa.editor import clean_links
+    from sacaa.edits import clean_links
     assert clean_links("https://youtu.be/abc?si=XYZ 1:02 [show_order]; https://youtu.be/d?si=Q[placement]") == (
         "https://youtu.be/abc 1:02 [show_order]; https://youtu.be/d[placement]")

@@ -17,3 +17,13 @@ def data(tmp_path, monkeypatch):
     monkeypatch.setattr(b, "DEFAULT_REPORTS", tmp_path)
     b.build(tmp_path / "t.db", tmp_path)
     return d
+
+
+@pytest.fixture
+def client(data):
+    """The editor (sacaa/editor.py) on the built copy of the fixture data."""
+    from starlette.testclient import TestClient
+
+    from sacaa.editor import create_app
+
+    return TestClient(create_app(data.parent / "t.db", data.parent))

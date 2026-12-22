@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% set section = "Events" %}
+{% block title %}New team: {{ typed }}{% endblock %}
+{% block crumbs %}<div class="crumbs"><a href="/events">Events</a> / <a href="{{ here }}">{{ e.name }}</a> / new team</div>{% endblock %}
+{% block content %}
+<h1>New team: {{ typed }}</h1>
+<p>No team in {{ circuits|join(" or ") }} is called <strong>{{ typed }}</strong>, so it can't be added to
+{{ e.name }} yet. Create the team here and its performance is added too, or pick an existing team if this is
+another spelling of one.</p>
+
+{# The performance being added, carried by both forms. #}
+{% macro carried() -%}
+  {% for k, v in hidden %}<input type="hidden" name="{{ k }}" value="{{ v }}">
+  {% endfor %}
+{%- endmacro %}
+
+{% if suggestions %}
+<form class="card" action="{{ here }}/new-team" method="post">
+  {{ carried() }}
+  <p class="meta">Similar teams already in {{ circuits|join(" or ") }}. Pick one to add the performance for it
+  instead (to keep this spelling, add it to that team's aliases on its page afterwards):</p>
+  {% for s in suggestions %}<button type="submit" name="use_team" value="{{ s }}">{{ s }}</button> {% endfor %}
+</form>
+{% endif %}
+
+<form class="card" action="{{ here }}/new-team" method="post">
+  {{ carried() }}
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  <h2 style="margin-top: 0">The new team</h2>
+  <datalist id="schools">{% for s in schools %}<option value="{{ s }}">{% endfor %}</datalist>
+  <div class="fields">
+    <label>Name <input type="text" name="new_name" class="wide" value="{{ team.name }}" required autofocus></label>
+    <label>Circuit
+      {% if circuits|length == 1 %}
+      <input type="text" name="new_circuit" class="mid" value="{{ circuits[0] }}" readonly>
+      {% else %}
+      <select name="new_circuit" required>
+        <option value=""></option>
+        {% for c in circuits %}<option{% if team.circuit == c %} selected{% endif %}>{{ c }}</option>{% endfor %}
+      </select>
+      {% endif %}
+    </label>
+    <label>School (short name) <input type="text" name="new_school" class="mid" value="{{ team.school }}" list="schools"></label>
+    <label>Aliases (; between names) <input type="text" name="new_aliases" class="wide" value="{{ team.aliases }}"></label>
+  </div>
+  <p class="meta small">Adds a row to <code>{{ teams_file }}</code> (in name order) and the performance to
+  <code>{{ file }}</code>. The name is the team's current name; give other spellings (older names, the name without
+  the school) as aliases. The school must be in <code>data/schools.csv</code>; add a new one there first, or leave it
+  blank for now. A team is in one circuit{% if circuits|length > 1 %}: pick the one it competes in{% endif %}.</p>
+  <div class="fields">
+    <button type="submit" name="action" value="create" class="primary">Create team and add it</button>
+    <button type="submit" name="action" value="back" formnovalidate>Back (add nothing)</button>
+  </div>
+</form>
+{% endblock %}

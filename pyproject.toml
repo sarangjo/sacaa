@@ -6,6 +6,7 @@ dependencies = [
     "datasette>=0.65.6",
     "datasette-cluster-map>=0.19.1",
     "openpyxl>=3.1.5",
+    "starlette>=1.11.2",
 ]
 
 [project.optional-dependencies]
@@ -23,3 +24,5 @@ dev = [
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+# Starlette's test client (the editor's tests) asks for httpx2; httpx, which Datasette uses, works.
+filterwarnings = ["ignore:Using `httpx` with `starlette.testclient` is deprecated"]

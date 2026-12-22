@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% set section = "Events" %}
+{% set what = "team" if form == "performances" else "award" %}
+{% block title %}Edit {{ what }}: {{ e.name }}{% endblock %}
+{% block crumbs %}<div class="crumbs"><a href="/events">Events</a> / <a href="{{ here }}">{{ e.name }}</a> / {{ file }} id {{ id }}</div>{% endblock %}
+{% block content %}
+<h1>Edit {{ what }}: {{ values.get("team") or "" }} <span class="meta">at {{ e.name }}</span></h1>
+<p class="meta"><code>{{ file }}</code> id {{ id }}, as written now:</p>
+<code class="row">{{ row_text }}</code>
+
+<form class="card" action="{{ here }}/{{ form }}/{{ id }}" method="post">
+  <input type="hidden" name="version" value="{{ version }}">
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  {% if form == "performances" %}
+  {{ m.datalist("teams", teams) }}
+  <div class="fields">
+    {{ m.field(values, "placement", "Place", "num", autofocus=True) }}
+    {{ m.field(values, "show_order", "Slot", "num") }}
+    {{ m.field(values, "team", "Team", "wide", list="teams", required=True) }}
+    {{ m.field(values, "title", "Title or theme") }}
+    {{ m.field(values, "set", "Set (if not its main one)", "time") }}
+    {{ m.field(values, "video_url", "Video URL (main)", "url") }}
+    {{ m.field(values, "timestamp", "Livestream time", "time") }}
+    <div class="break"></div>
+    {{ m.field(values, "notes", "Notes") }}
+    {{ m.field(values, "source", "Source (primary)", "src") }}
+    {{ m.field(values, "secondary_source", "Secondary source", "src") }}
+  </div>
+  {{ m.link_rows(links, link_kinds, "The Video URL above is the main video; add any alternate recordings of it here. For a video in parts, add every part here (Part 1, Part 2, ...) and leave the Video URL blank. Clear a link's URL to remove it.") }}
+  {% else %}
+  <div class="fields">
+    {{ m.award_fields(values, categories, event_teams, autofocus=True) }}
+  </div>
+  {% endif %}
+  <div class="fields"><button type="submit" name="action" value="save" class="primary">Save</button> <a href="{{ here }}">Cancel</a></div>
+  <p class="meta small">Saving rewrites only this row{% if form == "performances" %} and the links you changed (in
+  <code>{{ links_file }}</code>){% endif %}, and rebuilds the database; if the build rejects the change, the files are
+  put back as they were.
+  {% if form == "performances" and attached and (attached.awards or attached.links) %}
+  Changing the team also changes it on this team's
+  {% if attached.awards %}{{ attached.awards }} award{{ "s" if attached.awards > 1 }}{% endif %}
+  {%- if attached.awards and attached.links %} and {% endif %}
+  {% if attached.links %}{{ attached.links }} link{{ "s" if attached.links > 1 }}{% endif %} at this event.
+  {% endif %}
+  {% if form == "awards" %}The team list is the teams at this event.{% endif %}</p>
+</form>
+
+<form action="{{ here }}/{{ form }}/{{ id }}" method="post"
+      onsubmit="return confirm('Delete {{ file }} id {{ id }}{% if attached and attached.links %} and its {{ attached.links }} link{{ "s" if attached.links > 1 }}{% endif %}?');">
+  <input type="hidden" name="version" value="{{ version }}">
+  <button type="submit" name="action" value="delete" class="danger">Delete this {{ what }}</button>
+  <span class="meta">
+  {% if form == "performances" and attached and attached.awards %}
+  Its awards have to be deleted first.
+  {% elif form == "performances" and attached and attached.links %}
+  Its {{ attached.links }} link{{ "s" if attached.links > 1 }} {{ "are" if attached.links > 1 else "is" }} deleted with it.
+  {% endif %}
+  </span>
+</form>
+{% endblock %}
+{% block script %}{{ m.form_script() }}{% endblock %}

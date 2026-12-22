@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Find {{ q }}{% endblock %}
+{% block content %}
+<h1>{% if q %}Find “{{ q }}”{% else %}Find{% endif %}</h1>
+<form action="/search" method="get">
+  <div class="fields"><input type="search" name="q" class="url" value="{{ q }}" autofocus> <button type="submit">Find</button></div>
+</form>
+{% if q %}
+{% if found %}
+<table class="list">
+  <thead><tr><th>Kind</th><th>Name</th><th></th></tr></thead>
+  <tbody>{% for m in found %}<tr><td class="meta">{{ m.kind }}</td><td><a href="{{ m.url }}">{{ m.name }}</a></td><td class="meta">{{ m.detail }}</td></tr>{% endfor %}</tbody>
+</table>
+{% else %}
+<p>Nothing has “{{ q }}” in its name. A new event goes in <code>data/results/events.csv</code>; a new team can be created
+  from an event's page when you add it there.</p>
+{% endif %}
+{% endif %}
+{% endblock %}

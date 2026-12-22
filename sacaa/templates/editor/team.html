@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% set section = "Teams" %}
+{% block title %}{{ t.name }}{% endblock %}
+{% block crumbs %}<div class="crumbs"><a href="/teams">Teams</a> / {{ t.name }}</div>{% endblock %}
+{% block content %}
+<h1>{{ t.name }} <span class="meta">{{ t.circuit }}{% if t.school %} · {{ t.school }}{% endif %} ·
+  <a href="{{ site_link }}" target="_blank" rel="noopener">on the site ↗</a></span></h1>
+
+<form class="card" action="{{ here }}" method="post">
+  <input type="hidden" name="version" value="{{ version }}">
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  {{ m.datalist("schools", schools) }}
+  <div class="fields">
+    {{ m.field(values, "name", "Name", "wide", required=True) }}
+    <label>Circuit <input type="text" class="mid" value="{{ t.circuit }}" readonly></label>
+    {{ m.field(values, "school", "School (short name)", "mid", list="schools") }}
+    {{ m.field(values, "aliases", "Aliases (; between names)", "url") }}
+    {{ m.field(values, "ekta_org_id", "Ekta id", "mid", placeholder=t.ekta_org_id if not in_file else None) }}
+    <button type="submit" class="primary">Save</button>
+  </div>
+  <p class="meta small">{% if in_file %}Saving rewrites the team's row in <code>{{ file }}</code>.{% else %}This team is only in
+    Ekta; saving adds a row for it to <code>{{ file }}</code>.{% endif %} Renaming keeps the old name as an alias, so results
+    written with it still find the team. Aliases are other spellings results use (older names, the name without the school).
+    The school must be in <code>data/schools.csv</code>. Ekta id <code>none</code> means the team isn't in Ekta.</p>
+</form>
+
+<h2>Seasons</h2>
+{% for s in seasons %}
+<div class="card">
+  <strong>{{ s.season }}</strong> · <a href="{{ s.set_url }}">Set list</a>
+  <span class="meta">({{ s.pieces }} piece{{ "s" if s.pieces != 1 }})</span>
+  <ul class="plain">
+  {% for x in s.performances %}
+    <li><a href="{{ x.url }}">{{ x.event }}</a>{% if x.placement %} · {{ x.placement|ordinal }}{% endif %}
+      {%- if x.label %} <span class="chip">{{ x.label }} set</span>{% endif %}</li>
+  {% endfor %}
+  </ul>
+</div>
+{% else %}
+<p class="meta">No results yet.</p>
+{% endfor %}
+{% endblock %}

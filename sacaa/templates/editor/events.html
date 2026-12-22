@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% set section = "Events" %}
+{% block title %}Events{% endblock %}
+{% block content %}
+<h1>Events <span class="meta">({{ events|length }})</span></h1>
+<input type="search" class="filter" data-filter="events" placeholder="Filter: a name, a season…" autofocus>
+<table class="list" id="events">
+  <thead><tr><th>Event</th><th>Date</th><th class="num">Teams</th><th class="num">Awards</th><th class="num">Results sources</th><th>Defined in</th></tr></thead>
+  <tbody>
+  {% for e in events %}
+  <tr>
+    <td><a href="{{ p.event_url(e.competition_id, e.season) }}">{{ e.name }}</a>
+      {% if e.status != "held" %} <span class="chip bad">{{ e.status }}</span>{% endif %}</td>
+    <td>{{ e.date|nice_date }}</td>
+    <td class="num">{{ e.teams or "" }}</td>
+    <td class="num">{{ e.awards or "" }}</td>
+    <td class="num">{{ e.results_sources or "" }}{% if e.results_sources %} of 4{% endif %}</td>
+    <td class="meta small">{{ e.data_ref if e.data_ref.startswith("data/") else "Ekta only" }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

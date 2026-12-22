@@ -4,7 +4,7 @@ Datasette only links a cell whose whole value is a single URL, so a video_url ho
 several videos ("https://youtu.be/a; https://youtu.be/b") or a note that mentions a link
 shows as plain text. This keeps the text as written and turns each URL in it into a link.
 
-Display only, and safe for a public server (unlike sacaa_editor.py, it writes nothing).
+Display only, and safe for a public server: it writes nothing.
 """
 
 import re

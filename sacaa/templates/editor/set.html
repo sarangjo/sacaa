@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% set section = "Teams" %}
+{% block title %}{{ t.name }} {{ season }} set list{% endblock %}
+{% block crumbs %}<div class="crumbs"><a href="/teams">Teams</a> / <a href="{{ team_url }}">{{ t.name }}</a> / {{ season }}</div>{% endblock %}
+{% block content %}
+<h1>{{ t.name }}: {{ season }} set list</h1>
+{% if seasons|length > 1 %}<p class="meta small">Other seasons:
+  {% for s in seasons if s != season %}<a href="{{ team_url }}/{{ s }}">{{ s }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+<p class="meta">A team's set belongs to its season: it's entered once here, and every performance by the team that
+  season performs it. A team that changed its set has another one with a label (e.g. Spring); a performance's Set field
+  on its event's page says which it performed, when it isn't the main (unlabelled) one.</p>
+
+<h2>This season</h2>
+{% if performances %}
+<ul class="plain">
+  {% for x in performances %}
+  <li><a href="{{ x.url }}">{{ x.event }}</a>: {% if x.set_id is none %}<span class="meta">no set recorded</span>{% elif x.label %}{{ x.label }} set{% else %}main set{% endif %}</li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="error">{{ t.name }} has no performances in {{ season }} yet; add the team to an event first.</p>
+{% endif %}
+
+{% for st in sets %}
+<h2>{{ "Main set" if not st.label else st.label ~ " set" }}</h2>
+<table class="list">
+  <thead><tr><th>#</th><th>Title</th><th>Songs</th><th>Arrangers</th><th>Notes</th><th>Source</th><th></th></tr></thead>
+  <tbody>
+  {% for it in st["items"] %}
+  <tr{% if editing == it.id %} class="here"{% endif %}>
+    <td>{{ it.position or "?" }}</td>
+    <td>{{ it.title or "" }}</td>
+    <td>{{ it.songs or "" }}</td>
+    <td>{{ it.arrangers or "" }}</td>
+    <td>{{ it.notes or "" }}</td>
+    <td class="meta small">{{ it.source }}</td>
+    <td style="white-space: nowrap"><a href="{{ here }}?edit={{ it.id }}#piece">Edit</a>
+      <form class="inline" action="{{ here }}" method="post" onsubmit="return confirm('Delete this piece?')">
+        <input type="hidden" name="action" value="delete">
+        <input type="hidden" name="id" value="{{ it.id }}">
+        <input type="hidden" name="version" value="{{ it.version }}">
+        <button type="submit" class="danger">Delete</button>
+      </form></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% if st.performed_at %}<p class="meta small">Performed at {% for x in st.performed_at %}<a href="{{ x.url }}">{{ x.event }}</a>{% if not loop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+{% endfor %}
+
+{{ m.datalist("songs", song_options) }}
+{{ m.datalist("labels", labels) }}
+
+{% if performances or editing %}
+<h2 id="piece">{{ "Edit piece" if editing else "Add a piece" }}</h2>
+<form class="card" action="{{ here }}" method="post">
+  <input type="hidden" name="action" value="{{ 'edit' if editing else 'add' }}">
+  {% if editing %}
+  <input type="hidden" name="id" value="{{ editing }}">
+  <input type="hidden" name="version" value="{{ values.get('version', '') }}">
+  {% endif %}
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  <div class="fields">
+    {{ m.field(values, "set", "Set (blank: main)", "time", list="labels") }}
+    {{ m.field(values, "position", "Position", "num") }}
+    {{ m.field(values, "title", "Title (optional)", autofocus=not new_songs) }}
+  </div>
+  <fieldset class="box songs" data-next="{{ song_values|length + 1 }}">
+    <legend>Songs, in the order they're sung</legend>
+    <div class="fields">
+    {% for v in song_values %}
+      <label>Song {{ loop.index }} <input type="text" name="song-{{ loop.index }}" class="wide" list="songs" value="{{ v }}"></label>
+    {% endfor %}
+      <button type="button" class="add-song">Add another song</button>
+    </div>
+    <p class="meta small">Pick from <code>{{ files.songs }}</code> by title or another spelling of it. Two songs with the
+      same title are told apart by who it's by: <i>Kabira (Pritam)</i>. A song that isn't there yet is added with the
+      piece, once you've filled in what you know about it.</p>
+  </fieldset>
+  {% if new_songs %}
+  <fieldset class="box new">
+    <legend>New songs for <code>{{ files.songs }}</code></legend>
+    <input type="hidden" name="add_songs" value="1">
+    {% for title in new_songs %}
+    {% set n = new_song_values.get(title, {}) %}
+    <div class="fields">
+      <label>Title <input type="text" name="new_song-{{ loop.index }}-title" class="wide" value="{{ title }}" readonly></label>
+      <label>Artists (; between) <input type="text" name="new_song-{{ loop.index }}-artists" class="wide" value="{{ n.artists or '' }}"{% if loop.first %} autofocus{% endif %}></label>
+      <label>Composers <input type="text" name="new_song-{{ loop.index }}-composers" class="mid" value="{{ n.composers or '' }}"></label>
+      <label>From (film or album) <input type="text" name="new_song-{{ loop.index }}-from" class="mid" value="{{ n.from or '' }}"></label>
+      <label>Language <input type="text" name="new_song-{{ loop.index }}-language" class="time" value="{{ n.language or '' }}"></label>
+      <label>Year <input type="text" name="new_song-{{ loop.index }}-year" class="num" value="{{ n.year or '' }}"></label>
+      <label>Link to the original <input type="text" name="new_song-{{ loop.index }}-url" class="url" value="{{ n.url or '' }}"></label>
+    </div>
+    {% endfor %}
+    <p class="meta small">Only the title is needed; the rest can be filled in later on the song's page.</p>
+  </fieldset>
+  {% endif %}
+  <div class="fields">
+    {{ m.field(values, "arrangers", "Arrangers (; between names)", "wide") }}
+    {{ m.field(values, "notes", "Notes") }}
+    {{ m.field(values, "source", "Source (primary)", "src") }}
+    {{ m.field(values, "secondary_source", "Secondary source", "src") }}
+    <button type="submit" class="primary">{{ ('Save' if editing else 'Add piece') ~ (' and the new songs' if new_songs else '') }}</button>
+    {% if editing %}<a href="{{ here }}">Cancel</a>{% endif %}
+  </div>
+  <p class="meta small">{{ "Changes" if editing else "Adds" }} a row in <code>{{ files.set_items }}</code>. A piece is an
+    arrangement of one or more songs, or an intro or skit with a title and no songs. The position starts as the one after the
+    set's last piece; clear it if the piece's place in the set isn't known. The source is usually the performance's video.</p>
+</form>
+{% endif %}
+{% endblock %}
+{% block script %}
+<script>
+// "Add another song": one more box, numbered after the others.
+document.querySelectorAll(".add-song").forEach(button => button.addEventListener("click", () => {
+  const box = button.closest(".songs");
+  const n = Number(box.dataset.next);
+  box.dataset.next = n + 1;
+  button.insertAdjacentHTML("beforebegin",
+    `<label>Song ${n} <input type="text" name="song-${n}" class="wide" list="songs"></label>`);
+  box.querySelector(`[name="song-${n}"]`).focus();
+}));
+</script>
+{% endblock %}

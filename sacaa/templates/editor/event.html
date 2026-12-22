@@ -1,0 +1,216 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% set section = "Events" %}
+{% block title %}{{ e.name }}{% endblock %}
+{% block crumbs %}<div class="crumbs"><a href="/events">Events</a> / {{ e.name }}</div>{% endblock %}
+{% block content %}
+<h1>{{ e.name }}
+  {%- if e.status != "held" %} <span class="chip bad">{{ e.status }}</span>{% endif %}
+  <span class="meta"><a href="{{ site_link }}" target="_blank" rel="noopener">on the site ↗</a></span></h1>
+<p class="meta">
+  {{ e.date|nice_date or "Date unknown" }}{% if e.venue %} · {{ e.venue }}{% endif %}{% if e.address %} · {{ e.address }}{% endif %}
+  {%- if e.format %} · {{ e.format }}{% endif %}
+  {%- if e.livestream %} · <a href="{{ e.livestream }}" target="_blank" rel="noopener">livestream</a>{% endif %}
+  {%- if e.playlist %} · <a href="{{ e.playlist }}" target="_blank" rel="noopener">playlist</a>{% endif %}
+  · {% if from_ekta %}from Ekta (no row in <code>{{ files.events }}</code> yet){% else %}<code>{{ e.data_ref }}</code>{% endif %}
+</p>
+{% if e.no_placings or e.no_awards %}
+<p><strong>Gave no {{ "placings or awards" if e.no_placings and e.no_awards else "placings" if e.no_placings else "awards" }}</strong>
+  <span class="meta">(no_placings / no_awards in the details below)</span></p>
+{% endif %}
+
+{% set d = values.details %}
+{% set details_error = error and error[0] == "details" %}
+<details class="card" id="details"{% if details_error %} open{% endif %}>
+  <summary>Details, videos and results sources
+    <span class="meta">· {{ [d.teams_source, d.lineup_source, d.placings_source, d.awards_source]|select|list|length }} of 4 results sources</span></summary>
+  <form action="{{ here }}/details" method="post">
+    <input type="hidden" name="version" value="{{ version }}">
+    {% if details_error %}<p class="error">{{ error[1] }}</p>{% endif %}
+    {{ m.datalist("schools", schools) }}
+    <h3 class="part">The event</h3>
+    <div class="fields">
+      {{ m.field(d, "date", "Date (YYYY-MM-DD)", "mid", placeholder=e.date) }}
+      {{ m.field(d, "venue", "Venue", "wide", placeholder=e.venue) }}
+      {{ m.field(d, "address", "Address", "wide", placeholder=e.address) }}
+      <label>Format
+        <select name="format"><option value="">{{ "(Ekta: " ~ e.format ~ ")" if e.format and not d.format else "" }}</option>
+          {% for f in formats %}<option{% if d.format == f %} selected{% endif %}>{{ f }}</option>{% endfor %}</select></label>
+      <label>Status
+        <select name="status"><option value=""{% if not d.status %} selected{% endif %}>(blank: held)</option>
+          {% for s in statuses %}<option{% if d.status == s %} selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
+    </div>
+    <div class="fields">
+      {{ m.field(d, "school", "School, if not the competition's", "mid", list="schools") }}
+      {{ m.field(d, "host", "Host, if not the competition's", "wide") }}
+      {{ m.check(d, "no_placings", "Gave no placings") }}
+      {{ m.check(d, "no_awards", "Gave no awards") }}
+      {{ m.field(d, "notes", "Notes", "url") }}
+    </div>
+    <h3 class="part">Videos</h3>
+    <div class="fields">
+      {% for column, label in [("livestream", "Livestream (the whole show)"), ("playlist", "Playlist (the teams' sets)")] %}
+      <label><span>{{ label }}{% if d[column] and not details_error %} · <a href="{{ d[column] }}" target="_blank" rel="noopener">open</a>{% endif %}</span>
+        <input type="text" class="video" name="{{ column }}" value="{{ d[column] or '' }}"></label>
+      {% endfor %}
+    </div>
+    <p class="meta small">The livestream is the whole show, live or recorded, which each team's livestream time points into;
+      the playlist is a playlist of the teams' sets. Another day's livestream or another recording goes in
+      <code>data/results/links.csv</code>.</p>
+    <h3 class="part">Where the results come from</h3>
+    <div class="fields">
+      {% for column, label in [("teams_source", "Teams that competed"), ("lineup_source", "Line-up (running order)"),
+                               ("placings_source", "Placings"), ("awards_source", "Awards")] %}
+      {{ m.field(d, column, label, "src") }}
+      {% endfor %}
+    </div>
+    <p class="meta small">One source for each part, for the whole event: a key from <code>data/sources.csv</code> or a URL,
+      then a timestamp or page if it helps (e.g. <code>https://youtu.be/abc 2:41:10</code>). A source for one team only
+      goes in that team's source.</p>
+    <h3 class="part">Other sources for the event</h3>
+    <div class="fields">
+      {{ m.field(d, "source", "Source (primary)", "src") }}
+      {{ m.field(d, "secondary_source", "Secondary source", "src") }}
+      <button type="submit" class="primary">Save details</button>
+    </div>
+    <p class="meta small">For its date, venue and the like; a citation can name what it backs:
+      <code>program-pdf p. 2 [date, venue]</code>. Saving writes {% if from_ekta %}a new row to{% else %}this event's row in{% endif %}
+      <code>{{ files.events }}</code>; a box left blank keeps what Ekta has, if anything (shown greyed in the box).</p>
+  </form>
+</details>
+
+{% if undo %}
+<form action="{{ here }}/undo" method="post">
+  <input type="hidden" name="form" value="{{ undo.form }}">
+  <input type="hidden" name="id" value="{{ undo.id }}">
+  {% if undo.new_team %}<input type="hidden" name="new_team" value="{{ undo.new_team }}">{% endif %}
+  <button type="submit">Undo: remove {{ undo.file }} id {{ undo.id }}{% if undo.links %} and its {{ undo.links }} link{{ "s" if undo.links > 1 }}{% endif %}{% if undo.new_team %}, and the new team {{ undo.new_team }}{% endif %}</button>
+</form>
+{% endif %}
+
+{% macro sources(text) -%}
+{% for c in text|citations %}<div class="cite"><a href="{{ c.href }}"{% if c.external %} target="_blank" rel="noopener"{% endif %}>{{ c.label }}</a>
+  {%- if c.rest %} <span class="meta">{{ c.rest }}</span>{% endif %}</div>{% endfor %}
+{%- endmacro %}
+{% macro videos(list) -%}
+{% for v in list %}{% if not loop.first %}, {% endif %}<a href="{{ v.url }}" target="_blank" rel="noopener"{% if v.notes %} title="{{ v.notes }}"{% endif %}>{{ v.label }}</a>{% endfor %}
+{%- endmacro %}
+
+<h2 id="teams">Teams <span class="meta">({{ placings|length }})</span>
+  {%- if placings and not ordering and placings|selectattr("row_id")|list %}
+  <a class="small" href="{{ here }}?edit=order#teams">Edit all places and slots</a>{% endif %}</h2>
+{% if placings %}
+{% if ordering %}
+<form action="{{ here }}/order" method="post" class="order">
+  {% if error and error[0] == "order" %}<p class="error">{{ error[1] }}</p>{% endif %}
+  <p class="meta small">Type every team's place and slot, then save them all at once (one rebuild). Leave a place blank
+  for a team that competed but didn't place, and a slot blank if it isn't known; the slot is the team's place in the
+  running order (1 = first on stage).{% if e.no_placings %} This event gave no placings, so every place stays blank.{% endif %}</p>
+{% endif %}
+<table class="list teams">
+  <thead><tr><th>Result</th><th>Slot</th><th>Team</th><th>Videos</th><th>Notes</th><th>Source</th><th>Secondary source</th><th></th></tr></thead>
+  <tbody>
+  {% for r in placings %}
+  <tr>
+    {% if ordering and r.row_id %}
+    <td><input type="text" class="cell" name="placement-{{ r.row_id }}" value="{{ r.order.placement }}"
+      aria-label="Place of {{ r.team }}" inputmode="numeric"{% if loop.first %} autofocus{% endif %}>
+      <input type="hidden" name="version-{{ r.row_id }}" value="{{ r.version }}"></td>
+    <td><input type="text" class="cell" name="show_order-{{ r.row_id }}" value="{{ r.order.show_order }}"
+      aria-label="Slot of {{ r.team }}" inputmode="numeric"></td>
+    {% else %}
+    <td>{{ r.result }}</td>
+    <td>{{ r.show_order or "" }}</td>
+    {% endif %}
+    <td>{% if r.team_url %}<a href="{{ r.team_url }}">{{ r.team }}</a>{% else %}{{ r.team or "" }}{% endif %}{% if r.title %} <span class="meta">({{ r.title }})</span>{% endif %}</td>
+    <td>{{ videos(r.videos) }}</td>
+    <td>{{ r.notes or "" }}</td>
+    <td class="src">{{ sources(r.source) }}</td>
+    <td class="src">{{ sources(r.secondary_source) }}</td>
+    <td class="actions">{% if r.edit_url %}<a href="{{ r.edit_url }}">Edit</a>{% endif %}
+      {%- if r.set_url %} · <a href="{{ r.set_url }}">Set list</a>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% if ordering %}
+  <button type="submit" class="primary">Save places and slots</button> <a href="{{ here }}#teams">Cancel</a>
+</form>
+{% endif %}
+{% else %}
+<p class="meta">No teams yet.</p>
+{% endif %}
+
+{{ m.datalist("teams", teams) }}
+{% set v = values.performances %}
+<h2 id="performances">Add a team</h2>
+<form class="card" action="{{ here }}/add" method="post">
+  <input type="hidden" name="form" value="performances">
+  {% if error and error[0] == "performances" %}<p class="error">{{ error[1] }}</p>{% endif %}
+  <div class="fields">
+    {{ m.field(v, "placement", "Place", "num") }}
+    {{ m.field(v, "show_order", "Slot", "num") }}
+    {{ m.field(v, "team", "Team", "wide", list="teams", required=True, autofocus=focus == "performances") }}
+    {{ m.field(v, "title", "Title or theme") }}
+    {{ m.field(v, "set", "Set (if not its main one)", "time") }}
+    {{ m.field(v, "video_url", "Video URL (main)", "url") }}
+    {{ m.field(v, "timestamp", "Livestream time", "time") }}
+    <div class="break"></div>
+    {{ m.field(v, "notes", "Notes") }}
+    {{ m.field(v, "source", "Source (primary)", "src") }}
+    {{ m.field(v, "secondary_source", "Secondary source", "src") }}
+  </div>
+  {{ m.link_rows(links, link_kinds, "The Video URL above is the main video; add any alternate recordings of it here. For a video in parts, add every part here (Part 1, Part 2, ...) and leave the Video URL blank. They go in data/results/links.csv.") }}
+  <button type="submit" class="primary">Add team</button>
+  <p class="meta small">Adds a row to <code>{{ files.performances }}</code>. A team that isn't known yet can be created on
+  the next page. Leave the place blank for a team that competed but
+  didn't place{% if e.no_placings %} (this event gave no placings, so every team's place is blank){% endif %}; two teams with the same place is a tie. The slot is the team's place in the running order (1 = first
+  on stage); leave it blank if it isn't known. Title or theme is the set's name, if it had one (e.g. Kahaani). Set is blank when the team performed its main set of the season (its set list is
+  entered once per season, from Set list above), or a set's label, or <code>none</code>. Livestream time is where the set
+  starts in the event's livestream (e.g. 1:02:15){% if not e.livestream %}; this event has no livestream yet, so add
+  it in the details above first{% endif %}.</p>
+</form>
+
+<h2 id="award-list">Awards <span class="meta">({{ awards|length }})</span></h2>
+{% if awards %}
+<table class="list awards">
+  <thead><tr><th>Award</th><th>Winners</th><th>Team</th><th>Song</th><th>Video</th><th>Notes</th><th>Source</th><th>Secondary source</th><th></th></tr></thead>
+  <tbody>
+  {% for r in awards %}
+  <tr>
+    <td>{{ r.result }}</td>
+    <td>{{ r.people or "" }}</td>
+    <td>{% if r.team_url %}<a href="{{ r.team_url }}">{{ r.team }}</a>{% else %}{{ r.team or "" }}{% endif %}</td>
+    <td>{{ r.song or "" }}</td>
+    <td>{{ videos(r.videos) }}</td>
+    <td>{{ r.notes or "" }}</td>
+    <td class="src">{{ sources(r.source) }}</td>
+    <td class="src">{{ sources(r.secondary_source) }}</td>
+    <td class="actions">{% if r.edit_url %}<a href="{{ r.edit_url }}">Edit</a>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% elif e.no_awards %}
+<p class="meta">This event gave no awards.</p>
+{% else %}
+<p class="meta">No awards yet.</p>
+{% endif %}
+
+<h2 id="awards">Add an award</h2>
+<form class="card" action="{{ here }}/add" method="post">
+  <input type="hidden" name="form" value="awards">
+  {% if error and error[0] == "awards" %}<p class="error">{{ error[1] }}</p>{% endif %}
+  <div class="fields">
+    {{ m.award_fields(values.awards, categories, event_teams, autofocus=focus == "awards") }}
+    <button type="submit" class="primary">Add award</button>
+  </div>
+  {% if e.no_awards %}<p class="meta"><strong>This event gave no awards</strong>; clear “Gave no awards” in the details
+  above before adding one.</p>{% endif %}
+  <p class="meta small">Adds a row to <code>{{ files.awards }}</code>. A shared award is one row per winning team.
+  The team list is the teams added above; add a team there first (place blank if it didn't place).
+  The team's video goes on its row above, not on the award. Sources are a key from <code>data/sources.csv</code> or a URL,
+  optionally followed by a locator (e.g. <code>https://youtu.be/abc 1:02:15</code>).</p>
+</form>
+{% endblock %}
+{% block script %}{{ m.form_script() }}{% endblock %}
