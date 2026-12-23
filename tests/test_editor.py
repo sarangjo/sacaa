@@ -840,7 +840,7 @@ def test_sources(data, client):
     assert client.get("/sources/nope").status_code == 404
 
 
-def test_finding_things(client):
+def test_finding_things(data, client):
     assert client.get("/search?q=UMD+Anokha", follow_redirects=False).headers["location"] == "/teams/umd-anokha"
     many = client.get("/search?q=jeena").text
     assert 'href="/competitions/jeena/2017-18">Jeena 2017-18</a>' in many and "Jeena 2018-19" in many
@@ -848,6 +848,20 @@ def test_finding_things(client):
     assert "Nothing has “zzz” in its name" in client.get("/search?q=zzz").text
     events = client.get("/events").text
     assert 'href="/competitions/jeena/2017-18"' in events and 'data-filter="events"' in events
+    # How many of each event's teams have a show order.
+    row = lambda html, name: [re.sub(r"<[^>]+>", "", c).strip() for c in re.findall(
+        r"<td[^>]*>(.*?)</td>", re.search(rf'<tr>\s*<td><a href="[^"]*">{name}</a>.*?</tr>', html, re.DOTALL).group(0),
+        re.DOTALL)]
+    assert row(events, "Jeena 2017-18")[2] == "0 of 3"
+    assert '<td class="num none">0 of 3</td>' in events          # in red
+    assert "<th class=\"num\">Teams</th>" not in events            # the "of 3" says how many teams
+    edits.edit_order("Jeena", "2017-18", {r.id: {"version": edits.version(r), "placement": r.values["placement"],
+                                                 "show_order": "1" if r.values["placement"] == "1" else ""}
+                                          for r in ids.raw_records(data / "results" / "performances.csv")[2]
+                                          if (r.values["competition"], r.values["season"]) == ("Jeena", "2017-18")},
+                     data.parent / "t.db", data.parent)
+    after = client.get("/events").text
+    assert row(after, "Jeena 2017-18")[2] == "1 of 3" and '<td class="num">1 of 3</td>' in after
     assert 'href="/teams/umd-anokha"' in client.get("/teams").text
 
 

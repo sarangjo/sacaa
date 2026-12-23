@@ -52,7 +52,8 @@ def test_an_events_links_back_its_results(linked):
     assert facts("performance", 1, "placement") == [(PLACES, "placings"), ("https://cwru.example/post", None)]
     assert facts("performance", 3, "placement") == [(PLACES, "placings")]
     assert facts("performance", 3, "show_order") == [(ORDER, "lineup")]
-    assert facts("performance", 2, "team") == facts("performance", 2, "season") == [(TEAMS, "teams")]
+    # A line-up lists every team, so it backs who competed too.
+    assert facts("performance", 2, "team") == facts("performance", 2, "season") == [(TEAMS, "teams"), (ORDER, "lineup")]
     assert facts("award", 4, "people") == facts("award", 4, "category") == [(AWARDS, "awards")]
     assert facts("event", 1, "date") == []
     assert db.execute("SELECT covers FROM citations WHERE source_url = ?", (AWARDS,)).fetchone() == ("awards",)
@@ -64,6 +65,24 @@ def test_an_events_links_back_its_results(linked):
     missing = issues.split("## Events missing a results source", 1)[1]
     assert "Jeena 2017-18 —" not in missing
     assert "- Jeena 2018-19 — teams_source, placings_source, awards_source — `data/results/events.csv id 2`" in missing
+
+
+def test_a_line_up_stands_in_for_the_list_of_teams(data):
+    # Jeena 2018-19 (events.csv id 2): a line-up but no list of teams, and a team that didn't place.
+    ids.rewrite(data / "results" / "events.csv", {2: {"lineup_source": ORDER}})
+    ids.append(data / "results" / "performances.csv",
+               {"competition": "Jeena", "season": "2018-19", "show_order": "1", "team": "BU Suno"})
+    db = build(data)
+    perf = db.execute("SELECT p.id FROM performance p JOIN team t ON t.id = p.team_id JOIN event e ON e.id = p.event_id"
+                      " WHERE t.name = 'BU Suno' AND e.season = '2018-19'").fetchone()[0]
+    assert db.execute("SELECT source_url, covers FROM fact_sources WHERE entity = 'performance' AND entity_id = ?"
+                      " AND field = 'team'", (perf,)).fetchall() == [(ORDER, "lineup")]
+    missing = (data.parent / "issues.md").read_text().split("## Events missing a results source", 1)[1]
+    assert "- Jeena 2018-19 — placings_source, awards_source — `data/results/events.csv id 2`" in missing
+    # On the team's page, the line-up backs "Competed".
+    ds = Datasette([str(data.parent / "t.db")], plugins_dir=str(ROOT / "plugins"))
+    team = page(ds, "/teams/bu-suno")
+    assert "youtu.be/livelive000" in team
 
 
 def test_a_link_for_results_not_recorded_yet_is_a_to_do(data):

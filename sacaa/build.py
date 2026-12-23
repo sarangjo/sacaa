@@ -988,7 +988,8 @@ def issues_report(db: sqlite3.Connection) -> list[str]:
         " ORDER BY e.name")] or ["- (none)"]
     out += ["", "## Events missing a results source", "",
             ("Events with results recorded but no link to where a part of them comes from: "
-             "`teams_source` (once any team is in), `lineup_source` (once any show order is), "
+             "`teams_source` (once any team is in, unless the event has a `lineup_source`: a running "
+             "order lists every team), `lineup_source` (once any show order is), "
              "`placings_source` (once any placing is) and `awards_source` (once any award is) in "
              "data/results/events.csv."), ""]
     missing = []
@@ -1006,8 +1007,10 @@ def issues_report(db: sqlite3.Connection) -> list[str]:
 
 
 # When an event needs each link: once it has that part of its results recorded (event e).
+# A line-up lists every team that competed, so it stands in for the list of teams.
 EVENT_LINK_NEEDED = {
-    "teams": "SELECT 1 FROM performance p WHERE p.event_id = e.id",
+    "teams": "SELECT 1 FROM performance p WHERE p.event_id = e.id AND NOT EXISTS (SELECT 1 FROM citation ci"
+             " WHERE ci.entity = 'event' AND ci.entity_id = e.id AND ci.covers = 'lineup')",
     "lineup": "SELECT 1 FROM performance p WHERE p.event_id = e.id AND p.show_order IS NOT NULL",
     "placings": "SELECT 1 FROM performance p WHERE p.event_id = e.id AND p.placement IS NOT NULL",
     "awards": "SELECT 1 FROM award a JOIN performance p ON p.id = a.performance_id WHERE p.event_id = e.id",

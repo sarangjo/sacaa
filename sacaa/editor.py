@@ -244,6 +244,7 @@ async def events_list(request: Request):
     events = page.rows(
         "SELECT e.name, e.competition_id, e.season, e.date, e.status, e.data_ref,"
         " (SELECT count(*) FROM performance p WHERE p.event_id = e.id) AS teams,"
+        " (SELECT count(p.show_order) FROM performance p WHERE p.event_id = e.id) AS show_orders,"
         " (SELECT count(*) FROM award a JOIN performance p ON p.id = a.performance_id WHERE p.event_id = e.id) AS awards,"
         " (SELECT count(*) FROM citation ci WHERE ci.entity = 'event' AND ci.entity_id = e.id"
         "   AND ci.covers IS NOT NULL) AS results_sources"

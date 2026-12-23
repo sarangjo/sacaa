@@ -603,8 +603,11 @@ async def team(request, datasette):
     for p in performances:
         p["videos"] = videos[p["id"]]
         # A medal is backed by the event's placings link too; "Competed" by its list of teams.
-        part = "placings" if p["placement"] is not None else "teams"
-        p["cites"] = notes.cite([*_covering(event_links[p["event_id"]], part),
+        # With no list of teams, the line-up (which lists them all) backs "Competed".
+        links = event_links[p["event_id"]]
+        backing = (_covering(links, "placings") if p["placement"] is not None else
+                   _covering(links, "teams") or _covering(links, "lineup"))
+        p["cites"] = notes.cite([*backing,
                                  *perf_cites[p["id"]]], skip=UNSHOWN_ON_TEAM_PAGE)
         p["awards"] = by_perf[p["id"]]
         for a in p["awards"]:

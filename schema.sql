@@ -954,8 +954,10 @@ UNION ALL
 SELECT 'performance', p.id, m.field, ci.role, s.key, s.title, s.url, ci.locator, 0, ci.covers, ci.data_ref,
        s.id, ci.id
 FROM citation ci
+-- A line-up lists every team that competed, so it backs who competed as well as the show orders.
 JOIN (SELECT 'teams' AS covers, 'competition' AS field UNION ALL SELECT 'teams', 'season'
       UNION ALL SELECT 'teams', 'team' UNION ALL SELECT 'lineup', 'show_order'
+      UNION ALL SELECT 'lineup', 'competition' UNION ALL SELECT 'lineup', 'season' UNION ALL SELECT 'lineup', 'team'
       UNION ALL SELECT 'placings', 'placement') m ON m.covers = ci.covers
 JOIN performance p ON p.event_id = ci.entity_id
 JOIN source s      ON s.id = ci.source_id
