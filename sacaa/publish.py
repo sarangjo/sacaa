@@ -3,8 +3,10 @@
     python -m sacaa.publish dist/heroku [--db sacaa.db]
 
 The folder holds the built database as it is, the metadata, the display-only plugins (the
-archive's own pages, sacaa/web.py, and the link plugin) and the files Heroku needs (requirements.txt, .python-version, Procfile). Never the editor: the public
-site can't change anything. Every page asks for a login (HTTP basic auth, from the
+archive's own pages, sacaa/web.py, and the link plugin) and the files Heroku needs
+(requirements.txt, .python-version, Procfile). The editor is its own app (sacaa/editor.py)
+and is never copied, nor is the plugin that links to it from Datasette's menu, so the public
+site can't change anything and doesn't point at it. Every page asks for a login (HTTP basic auth, from the
 datasette-auth-passwords plugin); the password's hash is read from the SACAA_PASSWORD_HASH
 config var on Heroku, so it never goes in the folder. scripts/publish_heroku.sh builds the
 folder and deploys it.

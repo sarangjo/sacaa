@@ -283,7 +283,7 @@ The site can be shared read-only on Heroku, behind one shared login. `sacaa/publ
 What the folder holds (`dist/heroku/`, ignored by git):
 
 - **`sacaa.db`:** a copy of the built database, exactly as you see it locally: every table and column, including the contact details from Ekta.
-- **`plugins/`:** only `sacaa_links.py` and `sacaa_web.py`, with what the latter loads (`sacaa/web.py` and `sacaa/templates/web/`, copied into the folder). Never the editor, so the site can't change anything; Datasette opens the database read-only (`-i`) and only runs `SELECT` queries.
+- **`plugins/`:** only `sacaa_links.py` and `sacaa_web.py`, with what the latter loads (`sacaa/web.py` and `sacaa/templates/web/`, copied into the folder). The editor is a separate app (`sacaa/editor.py`) that is never copied, and `sacaa_editor.py` (its link in Datasette's menu) stays behind too, so the site can't change anything and has no **Editor** link; Datasette opens the database read-only (`-i`) and only runs `SELECT` queries.
 - **`metadata.json`:** `metadata.yml`, plus the login settings.
 - **`requirements.txt`, `.python-version`, `Procfile`:** what Heroku needs to run it as a Python app, with the same Datasette and map plugin versions as here.
 
