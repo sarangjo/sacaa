@@ -850,11 +850,18 @@ def test_finding_things(data, client):
     assert 'href="/competitions/jeena/2017-18"' in events and 'data-filter="events"' in events
     # How many of each event's teams have a show order.
     row = lambda html, name: [re.sub(r"<[^>]+>", "", c).strip() for c in re.findall(
-        r"<td[^>]*>(.*?)</td>", re.search(rf'<tr>\s*<td><a href="[^"]*">{name}</a>.*?</tr>', html, re.DOTALL).group(0),
+        r"<td[^>]*>(.*?)</td>", re.search(rf'<tr[^>]*>\s*<td><a href="[^"]*">{name}</a>.*?</tr>', html, re.DOTALL).group(0),
         re.DOTALL)]
     assert row(events, "Jeena 2017-18")[2] == "0 of 3"
     assert '<td class="num none">0 of 3</td>' in events          # in red
     assert "<th class=\"num\">Teams</th>" not in events            # the "of 3" says how many teams
+    # The circuit filter: each row says its competition's circuits.
+    assert re.search(r'<tr data-circuits="1">\s*<td><a href="/competitions/jeena/2017-18">', events)
+    assert re.search(r'<select class="filter-by" data-filter="events" data-by="circuits"[^>]*>\s*'
+                     r'<option value="">All circuits</option>\s*<option value="1">A Cappella \(\d+\)</option>', events)
+    # Its livestream and playlist, as links (Jeena 2017-18 has a livestream and no playlist).
+    assert row(events, "Jeena 2017-18")[5:7] == ["open ↗", ""]
+    assert '<td><a href="https://www.youtube.com/watch?v=k7jCFx5c8BM" target="_blank" rel="noopener">open ↗</a></td>' in events
     edits.edit_order("Jeena", "2017-18", {r.id: {"version": edits.version(r), "placement": r.values["placement"],
                                                  "show_order": "1" if r.values["placement"] == "1" else ""}
                                           for r in ids.raw_records(data / "results" / "performances.csv")[2]

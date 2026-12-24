@@ -242,14 +242,21 @@ async def search(request: Request):
 async def events_list(request: Request):
     page = Page(request)
     events = page.rows(
-        "SELECT e.name, e.competition_id, e.season, e.date, e.status, e.data_ref,"
+        "SELECT e.name, e.competition_id, e.season, e.date, e.status, e.data_ref, e.livestream, e.playlist,"
         " (SELECT count(*) FROM performance p WHERE p.event_id = e.id) AS teams,"
         " (SELECT count(p.show_order) FROM performance p WHERE p.event_id = e.id) AS show_orders,"
         " (SELECT count(*) FROM award a JOIN performance p ON p.id = a.performance_id WHERE p.event_id = e.id) AS awards,"
         " (SELECT count(*) FROM citation ci WHERE ci.entity = 'event' AND ci.entity_id = e.id"
-        "   AND ci.covers IS NOT NULL) AS results_sources"
+        "   AND ci.covers IS NOT NULL) AS results_sources,"
+        " (SELECT group_concat(cc.circuit_id, ' ') FROM competition_circuit cc"
+        "   WHERE cc.competition_id = e.competition_id) AS circuits"
         " FROM event e ORDER BY e.season DESC, e.date DESC, e.name")
-    return render(page, "events.html", {"events": events})
+    # The circuits with events, for the circuit filter; an event is in its competition's circuits.
+    circuits = page.rows(
+        "SELECT ci.id, ci.name, count(*) AS events FROM circuit ci"
+        " JOIN competition_circuit cc ON cc.circuit_id = ci.id JOIN event e ON e.competition_id = cc.competition_id"
+        " GROUP BY ci.id ORDER BY ci.name")
+    return render(page, "events.html", {"events": events, "circuits": circuits})
 
 
 async def teams_list(request: Request):

@@ -2,19 +2,25 @@
 {% set section = "Events" %}
 {% block title %}Events{% endblock %}
 {% block content %}
-<h1>Events <span class="meta">({{ events|length }})</span></h1>
+<h1>Events <span class="meta" data-count="events">({{ events|length }})</span></h1>
 <input type="search" class="filter" data-filter="events" placeholder="Filter: a name, a season…" autofocus>
+<select class="filter-by" data-filter="events" data-by="circuits" aria-label="Circuit">
+  <option value="">All circuits</option>
+  {% for c in circuits %}<option value="{{ c.id }}">{{ c.name }} ({{ c.events }})</option>{% endfor %}
+</select>
 <table class="list" id="events">
-  <thead><tr><th>Event</th><th>Date</th><th class="num" title="How many of the event's teams have a show order (their slot in the running order), of how many teams">Show orders</th><th class="num">Awards</th><th class="num">Results sources</th><th>Defined in</th></tr></thead>
+  <thead><tr><th>Event</th><th>Date</th><th class="num" title="How many of the event's teams have a show order (their slot in the running order), of how many teams">Show orders</th><th class="num">Awards</th><th class="num">Results sources</th><th>Livestream</th><th>Playlist</th><th>Defined in</th></tr></thead>
   <tbody>
   {% for e in events %}
-  <tr>
+  <tr data-circuits="{{ e.circuits or '' }}">
     <td><a href="{{ p.event_url(e.competition_id, e.season) }}">{{ e.name }}</a>
       {% if e.status != "held" %} <span class="chip bad">{{ e.status }}</span>{% endif %}</td>
     <td>{{ e.date|nice_date }}</td>
     <td class="num{% if e.teams and not e.show_orders %} none{% endif %}">{% if e.teams %}{{ e.show_orders }} of {{ e.teams }}{% endif %}</td>
     <td class="num">{{ e.awards or "" }}</td>
     <td class="num">{{ e.results_sources or "" }}{% if e.results_sources %} of 4{% endif %}</td>
+    <td>{% if e.livestream %}<a href="{{ e.livestream }}" target="_blank" rel="noopener">open ↗</a>{% endif %}</td>
+    <td>{% if e.playlist %}<a href="{{ e.playlist }}" target="_blank" rel="noopener">open ↗</a>{% endif %}</td>
     <td class="meta small">{{ e.data_ref if e.data_ref.startswith("data/") else "Ekta only" }}</td>
   </tr>
   {% endfor %}
