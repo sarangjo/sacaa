@@ -47,8 +47,8 @@ from collections import Counter
 
 from . import ids
 from .build import (
-    EVENT_LINK_NEEDED,
     EVENT_LINKS,
+    EVENT_PART_RECORDED,
     Ctx,
     UnknownTeam,
     cite,
@@ -73,6 +73,8 @@ YOUTUBE = re.compile(r"(youtu\.be/|youtube\.com/)")
 YOUTUBE_PLAYLIST = re.compile(r"youtube\.com/playlist\?")
 # A time in a video: 1:02:15 or 2:15.
 TIMESTAMP = re.compile(r"^(?:(\d+):)?(\d{1,2}):(\d{2})$")
+# A timestamp, maybe in one part of a livestream in parts: "1:02:15", "Part 2 1:02:15".
+PART_TIMESTAMP = re.compile(r"^(?:(.*\S)\s+)?((?:\d+:)?\d{1,2}:\d{2})$")
 
 
 def at_time(url: str | None, timestamp: str | None) -> str | None:
@@ -160,6 +162,7 @@ def load_results(ctx: Ctx, after_events=None):
     chosen = load_performances(ctx)
     load_awards(ctx)
     load_links(ctx)
+    resolve_part_timestamps(ctx)
     load_sets(ctx, load_songs(ctx), chosen)
     link_awards(ctx)
     check_event_links(ctx)
@@ -172,7 +175,7 @@ def check_event_links(ctx: Ctx):
     for event_id, name, covers, where in ctx.db.execute(
             "SELECT e.id, e.name, ci.covers, ci.data_ref FROM citation ci JOIN event e ON e.id = ci.entity_id"
             " WHERE ci.entity = 'event' AND ci.covers IS NOT NULL ORDER BY ci.id").fetchall():
-        if not ctx.db.execute(f"SELECT 1 FROM event e WHERE e.id = ? AND EXISTS ({EVENT_LINK_NEEDED[covers]})",
+        if not ctx.db.execute(f"SELECT 1 FROM event e WHERE e.id = ? AND EXISTS ({EVENT_PART_RECORDED[covers]})",
                               (event_id,)).fetchone():
             ctx.issue(where, "info", "event_link_without_results",
                       f"{name}: {column[covers]} is given, but no {what[covers]} are recorded yet; "
@@ -292,19 +295,56 @@ def performance_for(ctx: Ctx, event_id: int, team_id: int, what: str, where: str
 # ---------------------------------------------------------------- performances, awards, links
 
 
-def performance_timestamp(ctx: Ctx, event_id: int, value: str, where: str) -> tuple[str | None, str | None]:
-    """A set's timestamp in its event's livestream, and the livestream link that starts there."""
+def performance_timestamp(ctx: Ctx, event_id: int, value: str,
+                          where: str) -> tuple[str | None, str | None, str | None]:
+    """A set's timestamp in its event's livestream: the time, the part of the livestream it's in
+    (for a livestream in parts: "Part 2 1:02:15"), and the link that starts there. A part's link
+    isn't known until links.csv is read, so it's None then; resolve_part_timestamps fills it in."""
     value = value.strip()
     if not value:
-        return None, None
-    if not TIMESTAMP.match(value):
+        return None, None, None
+    m = PART_TIMESTAMP.match(value)
+    if not m or not TIMESTAMP.match(m.group(2)):
         raise SystemExit(f"{where}: timestamp {value!r} should be a time in the event's livestream, "
-                         "like 1:02:15 or 12:05")
+                         "like 1:02:15 or 12:05 (or, for a livestream in parts, the part and the time: "
+                         "Part 2 1:02:15)")
+    part, time = m.groups()
     name, livestream = ctx.db.execute("SELECT name, livestream FROM event WHERE id = ?", (event_id,)).fetchone()
-    if not livestream:
+    if livestream:
+        if part:
+            raise SystemExit(f"{where}: timestamp {value} names a part of {name}'s livestream, but it's one "
+                             f"video (the livestream column of data/results/events.csv); write just the time, {time}")
+        return time, None, at_time(livestream, time)
+    if not part:
         raise SystemExit(f"{where}: timestamp {value} is a time in {name}'s livestream, and it has none; "
-                         "add it to the livestream column of data/results/events.csv")
-    return value, at_time(livestream, value)
+                         "add it to the livestream column of data/results/events.csv, or, if the livestream "
+                         "is in parts (part rows in data/results/links.csv), name the part: Part 2 " + time)
+    return time, part, None
+
+
+def resolve_part_timestamps(ctx: Ctx):
+    """Point each set timed in a part of a livestream ("Part 2 1:02:15") at that part: one of its
+    event's part rows in links.csv (team blank) with that name in notes."""
+    for perf_id, event_id, part, time, where, name in ctx.db.execute(
+            "SELECT p.id, p.event_id, p.livestream_part, p.timestamp, p.data_ref, e.name FROM performance p"
+            " JOIN event e ON e.id = p.event_id WHERE p.livestream_part IS NOT NULL").fetchall():
+        parts = ctx.db.execute(
+            "SELECT notes, url FROM link WHERE event_id = ? AND team_id IS NULL AND kind = 'part' ORDER BY id",
+            (event_id,)).fetchall()
+        named = [(notes, url) for notes, url in parts if (notes or "").strip().casefold() == part.casefold()]
+        if not named:
+            listed = [notes for notes, _ in parts if notes]
+            raise SystemExit(
+                f"{where}: timestamp {part} {time} is in a part of {name}'s livestream called {part!r}, and it has "
+                + (f"no part called that (its parts: {', '.join(listed)})" if listed else
+                   "no parts; list each one in data/results/links.csv (team blank, kind part, "
+                   "Part 1, Part 2, ... in notes)"))
+        if len(named) > 1:
+            raise SystemExit(f"{where}: {name}'s livestream has {len(named)} parts called {part!r} in "
+                             "data/results/links.csv; give each part its own name in notes")
+        notes, url = named[0]
+        ctx.db.execute("UPDATE performance SET livestream_part = ?, livestream_url = ? WHERE id = ?",
+                       (notes.strip(), at_time(url, time), perf_id))
 
 
 def load_performances(ctx: Ctx) -> dict[int, tuple[str, str]]:
@@ -338,12 +378,12 @@ def load_performances(ctx: Ctx) -> dict[int, tuple[str, str]]:
                 " WHERE p.event_id = ? AND p.show_order = ?", (event_id, show_order)).fetchone()):
             raise SystemExit(f"{where}: show_order {show_order} is already {other[0]}'s slot at this event "
                              f"({other[1]}); two teams can't perform in the same slot")
-        timestamp, livestream_url = performance_timestamp(ctx, event_id, row.get("timestamp") or "", where)
+        timestamp, part, livestream_url = performance_timestamp(ctx, event_id, row.get("timestamp") or "", where)
         perf_id = ctx.db.execute(
             "INSERT INTO performance (id, event_id, team_id, placement, show_order, title, video_url,"
-            " timestamp, livestream_url, notes, data_ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " timestamp, livestream_part, livestream_url, notes, data_ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (int(row["id"]), event_id, team_id, placement, show_order, row.get("title") or None,
-             one_url(row["video_url"], "video_url", where, OTHER_VIDEOS), timestamp, livestream_url,
+             one_url(row["video_url"], "video_url", where, OTHER_VIDEOS), timestamp, part, livestream_url,
              row["notes"] or None, where),
         ).lastrowid
         cite(ctx, "performance", perf_id, row, where)

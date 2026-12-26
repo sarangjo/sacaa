@@ -1022,14 +1022,20 @@ def issues_report(db: sqlite3.Connection) -> list[str]:
     return out
 
 
-# When an event needs each link: once it has that part of its results recorded (event e).
-# A line-up lists every team that competed, so it stands in for the list of teams.
-EVENT_LINK_NEEDED = {
-    "teams": "SELECT 1 FROM performance p WHERE p.event_id = e.id AND NOT EXISTS (SELECT 1 FROM citation ci"
-             " WHERE ci.entity = 'event' AND ci.entity_id = e.id AND ci.covers = 'lineup')",
+# Whether each part of an event's results (event e) is recorded: any team, show order, placing, award.
+EVENT_PART_RECORDED = {
+    "teams": "SELECT 1 FROM performance p WHERE p.event_id = e.id",
     "lineup": "SELECT 1 FROM performance p WHERE p.event_id = e.id AND p.show_order IS NOT NULL",
     "placings": "SELECT 1 FROM performance p WHERE p.event_id = e.id AND p.placement IS NOT NULL",
     "awards": "SELECT 1 FROM award a JOIN performance p ON p.id = a.performance_id WHERE p.event_id = e.id",
+}
+
+# When an event needs each link: once that part is recorded. A line-up lists every team that
+# competed, so it stands in for the list of teams.
+EVENT_LINK_NEEDED = {
+    **EVENT_PART_RECORDED,
+    "teams": EVENT_PART_RECORDED["teams"] + " AND NOT EXISTS (SELECT 1 FROM citation ci"
+    " WHERE ci.entity = 'event' AND ci.entity_id = e.id AND ci.covers = 'lineup')",
 }
 
 

@@ -237,7 +237,8 @@ CREATE TABLE performance (
     title            TEXT,                   -- the set's name or theme, if it had one: "Kahaani"
     video_url        TEXT,                   -- its main video
     timestamp        TEXT,                   -- where the set starts in the event's livestream: "1:02:15"
-    livestream_url   TEXT,                   -- the event's livestream at that time (a YouTube link starts there)
+    livestream_part  TEXT,                   -- for a livestream in parts, the part it's in: "Part 2" (its link's notes)
+    livestream_url   TEXT,                   -- the event's livestream (or that part) at that time (a YouTube link starts there)
     set_id           INTEGER REFERENCES team_set(id),  -- what it performed: the team's set that season, if recorded
     notes            TEXT,
     data_ref         TEXT,
@@ -732,7 +733,7 @@ ORDER BY championship_1st DESC, championship_2nd DESC, championship_3rd DESC,
          championship_awards + competition_awards DESC;
 
 -- Every video of every performance: its main video_url first, then the event's livestream
--- at the set's timestamp (kind 'livestream', notes 'at 1:02:15'), then the links for that
+-- at the set's timestamp (kind 'livestream', notes 'at 1:02:15', or 'Part 2 at 1:02:15'), then the links for that
 -- team at that event (alternates, parts, ...), in data file order.
 CREATE VIEW performance_videos AS
 SELECT * FROM (
@@ -746,10 +747,10 @@ SELECT * FROM (
     JOIN team t        ON t.id = p.team_id
     WHERE p.video_url IS NOT NULL
     UNION ALL
-    -- The set in the event's livestream, at its timestamp.
+    -- The set in the event's livestream (or one part of it), at its timestamp.
     SELECT e.name, c.name, e.season, t.name,
            coalesce(p.placement_label, 'competed'),
-           'livestream', p.livestream_url, 'at ' || p.timestamp, p.data_ref,
+           'livestream', p.livestream_url, coalesce(p.livestream_part || ' at ', 'at ') || p.timestamp, p.data_ref,
            0, p.id, e.id, t.id
     FROM performance p
     JOIN event e       ON e.id = p.event_id

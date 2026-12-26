@@ -85,6 +85,17 @@ def test_a_line_up_stands_in_for_the_list_of_teams(data):
     assert "youtu.be/livelive000" in team
 
 
+def test_a_list_of_teams_beside_a_line_up_is_not_a_to_do(data):
+    """With a line-up, an event doesn't need a list of teams, but one given anyway still backs teams
+    that are recorded: no "no teams are recorded yet" note."""
+    ids.rewrite(data / "results" / "events.csv", {2: {"teams_source": TEAMS, "lineup_source": ORDER}})
+    ids.append(data / "results" / "performances.csv",
+               {"competition": "Jeena", "season": "2018-19", "show_order": "1", "team": "BU Suno"})
+    db = build(data)
+    assert db.execute("SELECT message FROM import_issue WHERE kind = 'event_link_without_results'"
+                      " AND data_ref = 'data/results/events.csv id 2'").fetchall() == []
+
+
 def test_a_link_for_results_not_recorded_yet_is_a_to_do(data):
     # Yaadein 2014-15 (events.csv id 69) has no teams yet.
     ids.rewrite(data / "results" / "events.csv", {69: {"placings_source": PLACES}})

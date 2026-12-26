@@ -1227,6 +1227,38 @@ def test_a_sets_timestamp_in_the_livestream(data):
         build(data)
 
 
+def test_a_sets_timestamp_in_a_part_of_the_livestream(data):
+    """A livestream in parts (part rows, team blank): a set's timestamp names the part it's in."""
+    perfs, events = data / "results" / "performances.csv", data / "results" / "events.csv"
+    events.write_text(events.read_text().replace("https://www.youtube.com/watch?v=k7jCFx5c8BM,", ",", 1))   # Jeena 2017-18
+    add_rows(data / "results" / "links.csv", "Jeena,2017-18,,part,https://youtu.be/part1part1x,Part 1,",
+             "Jeena,2017-18,,part,https://youtu.be/part2part2x,Part 2,")
+    ids.rewrite(perfs, {1: {"timestamp": "part 2 1:02:15"}, 2: {"timestamp": "Part 1 12:05"}})
+    db = build(data)
+    assert db.execute("SELECT timestamp, livestream_part, livestream_url FROM performance WHERE id = 1").fetchone() == (
+        "1:02:15", "Part 2", "https://youtu.be/part2part2x?t=3735")      # the part as its link names it
+    assert db.execute("SELECT kind, url, notes FROM performance_videos WHERE performance_id = 2").fetchall() == [
+        ("livestream", "https://youtu.be/part1part1x?t=725", "Part 1 at 12:05")]
+    # A part it doesn't have, and a plain time with nothing to be a time in.
+    ids.rewrite(perfs, {1: {"timestamp": "Part 3 1:02:15"}})
+    with pytest.raises(SystemExit, match=r"performances.csv id 1: timestamp Part 3 1:02:15 is in a part of Jeena "
+                                         r"2017-18's livestream called 'Part 3', and it has no part called that "
+                                         r"\(its parts: Part 1, Part 2\)"):
+        build(data)
+    ids.rewrite(perfs, {1: {"timestamp": "1:02:15"}})
+    with pytest.raises(SystemExit, match="performances.csv id 1: timestamp 1:02:15 is a time in Jeena 2017-18's "
+                                         "livestream, and it has none; .* name the part: Part 2 1:02:15"):
+        build(data)
+    # An event whose livestream is one video takes just the time.
+    ids.rewrite(perfs, {1: {"timestamp": ""}, 2: {"timestamp": ""}})
+    ids.rewrite(perfs, {next(r.id for r in ids.raw_records(perfs)[2]
+                             if (r.values["competition"], r.values["season"]) == ("Jeena", "2018-19")):
+                        {"timestamp": "Part 1 5:00"}})
+    with pytest.raises(SystemExit, match="timestamp Part 1 5:00 names a part of Jeena 2018-19's livestream, but "
+                                         "it's one video .*; write just the time, 5:00"):
+        build(data)
+
+
 def test_an_events_first_livestream_goes_in_events_csv(data):
     events = data / "results" / "events.csv"
     events.write_text(events.read_text().replace("https://www.youtube.com/watch?v=k7jCFx5c8BM,", ",", 1))
