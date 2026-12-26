@@ -26,3 +26,16 @@ Add an optional `in_place_of` column to `results/events.csv`, naming the competi
 Use this column rather than matching host names automatically, since host names are free text and get written differently.
 
 Until then: put "Billed as Seattle Laasya; hosted in place of Sitaara" in the Laasya 2026-27 row's `notes`, and give Sitaara's row in `competitions.csv` the host `Seattle Sitaara`.
+
+## Generic piece titles in `sets_from_awards` (to resolve)
+
+Some arrangements are named with a description rather than a published song: "Thillana Medley", "Bhairavi Thillana". The data already allows this: a row in `results/set_items.csv` can have a `title` and blank `songs`, needing nothing in `songs.csv`. Titles aren't shared, so two teams' "Thillana Medley" stay separate, and the build links an award to a piece by the piece's title as well as by its songs.
+
+`python -m sacaa.sets_from_awards` doesn't allow for it yet:
+
+- It turns every award's song into a `songs.csv` song. A dry run would add "Thillana Medley" for Illini Awaaz 2023-24 (award 455). A second team's "Thillana Medley" would then be filed as an arrangement of that same song.
+- It compares only a piece's songs with the award, never its title. So even after "Thillana Medley" is entered by hand as a title-only piece, the script still offers to add it.
+
+Fix: match existing pieces by their title too, so entering such a piece by hand settles it.
+
+Also check song 100 in `songs.csv`, "Dharmavathi Thillana" (UGA Kalakaar 2024-25, set item 84). If it's a known composition, give it a composer. If it's the team's own piece, move it to set item 84's `title`, clear that item's `songs` and delete the song.

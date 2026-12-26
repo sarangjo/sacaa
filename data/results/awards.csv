@@ -23,7 +23,7 @@ id,competition,season,category,people,team,whole_team,song,notes,source,secondar
 22,Jeena,2022-23,Outstanding Soloist in a South Asian Song,Ria Anand,Rutgers RAAG,,Adiye,,,asa-xlsx Jeena!I7
 23,Jeena,2022-23,Outstanding Soloist in a South Asian Song,Sahana Harikrishnan,Rutgers RAAG,,Naina Thag Lenge,,,asa-xlsx Jeena!I7
 24,Jeena,2022-23,Outstanding Soloist in a Non-South Asian Song,Ahi Ajayan,Rice Basmati Beats,,Angel of Small Death and the Codeine Scene,,,asa-xlsx Jeena!K7
-25,Jeena,2022-23,Outstanding Arrangement,,Illini Awaaz,,,,,asa-xlsx Jeena!M7
+25,Jeena,2022-23,Outstanding Arrangement,,Illini Awaaz,,Ae Dil Hai Mushkil,,,asa-xlsx Jeena!M7
 26,Jeena,2022-23,Outstanding Vocal Percussionist,Sayuj Jain,Illini Awaaz,,,,,asa-xlsx Jeena!O7
 27,Jeena,2022-23,Outstanding Visual Performance,,TAMU Swaram,,,,,asa-xlsx Jeena!Q7
 28,Anahat,2011-12,Outstanding Male Solo,Shiva Ramamurthi,UCLA Naya Zamaana,,,,,asa-xlsx Anahat!E8
@@ -109,7 +109,7 @@ id,competition,season,category,people,team,whole_team,song,notes,source,secondar
 108,Sangeet Saagar,2021-22,Outstanding Vocal Percussionist,Rohin Meduri,UW Awaaz,,,,,asa-xlsx Sangeet Saagar!N9
 109,Sangeet Saagar,2022-23,Outstanding Soloist in a South Asian Song,Sahana Harikrishnan,Rutgers RAAG,,Naina Thag Lenge,,,asa-xlsx Sangeet Saagar!G10
 110,Sangeet Saagar,2022-23,Outstanding Soloist in a Non-South Asian Song,Shreya Sunkari,UT Hum,,Show Me How You Burlesque,,,asa-xlsx Sangeet Saagar!I10
-111,Sangeet Saagar,2022-23,Outstanding Arrangement,,UT Hum,,Girls like to Swing x Show me how you burlesque,,,asa-xlsx Sangeet Saagar!K10
+111,Sangeet Saagar,2022-23,Outstanding Arrangement,,UT Hum,,Girls Like to Swing x Show Me How You Burlesque,,,asa-xlsx Sangeet Saagar!K10
 112,Sangeet Saagar,2022-23,Outstanding Visual Performance,,UT Hum,,,,,asa-xlsx Sangeet Saagar!M10
 113,Sangeet Saagar,2022-23,Outstanding Vocal Percussionist,Pranav Bhojraj,Rutgers RAAG,,,,,asa-xlsx Sangeet Saagar!N10
 114,Sahana,2017-18,Outstanding Male Solo,Daivik Dinesh,UC Davis Jhankaar,,,,,asa-xlsx Sahana!E2
@@ -426,11 +426,11 @@ id,competition,season,category,people,team,whole_team,song,notes,source,secondar
 425,Spartan Sitara,2024-25,Outstanding Arrangement,,Humraah at IU,,Attention x Thuli Thuli,,,
 426,Spartan Sitara,2024-25,Outstanding Vocal Percussionist,Diya Bhatt,UNC Samaa,,,,,
 427,Spartan Sitara,2024-25,Outstanding Visual Performance,,Humraah at IU,,,,,
-428,Gathe Raho,2021-22,Outstanding Soloist in a South Asian Song,Selwin Stanly; Mano Bellamkonda,UTD Dhunki,,,,https://www.instagram.com/p/Cb-4afFvVZM/,
-429,Gathe Raho,2021-22,Outstanding Soloist in a Non-South Asian Song,Anusha Mudigonda,CWRU Dhamakapella,,,,https://www.instagram.com/p/Cb-4afFvVZM/,
-430,Gathe Raho,2021-22,Outstanding Arrangement,,UTD Dhunki,,,,https://www.instagram.com/p/Cb-4afFvVZM/,
-431,Gathe Raho,2021-22,Outstanding Vocal Percussionist,Tarun Madhavarapu,UTD Dhunki,,,,https://www.instagram.com/p/Cb-4afFvVZM/,
-432,Gathe Raho,2021-22,Outstanding Visual Performance,,CWRU Dhamakapella,,,,https://www.instagram.com/p/Cb-4afFvVZM/,
+428,Gathe Raho,2021-22,Outstanding Soloist in a South Asian Song,Selwin Stanly; Mano Bellamkonda,UTD Dhunki,,,,,
+429,Gathe Raho,2021-22,Outstanding Soloist in a Non-South Asian Song,Anusha Mudigonda,CWRU Dhamakapella,,,,,
+430,Gathe Raho,2021-22,Outstanding Arrangement,,UTD Dhunki,,,,,
+431,Gathe Raho,2021-22,Outstanding Vocal Percussionist,Tarun Madhavarapu,UTD Dhunki,,,,,
+432,Gathe Raho,2021-22,Outstanding Visual Performance,,CWRU Dhamakapella,,,,,
 433,Origins,2021-22,Best Mix,,UT Nritya Sangam,,,,https://www.instagram.com/p/Ccb9W8hsw0N/,
 434,Origins,2021-22,Outstanding Story/Theme,,UMD Moksha,,,,https://www.instagram.com/p/Ccb9W8hsw0N/,
 435,Gathe Raho,2023-24,Outstanding Soloist in a South Asian Song,Neethi Belur,UW Awaaz,,Bho Shambo,,https://www.instagram.com/p/C4RL3N3yCL6/,

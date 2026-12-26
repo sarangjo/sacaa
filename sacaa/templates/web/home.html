@@ -4,8 +4,8 @@
 {% block content %}
 <h1>South Asian Competitive Arts Archive</h1>
 {{ m.showing() }}
-<p class="muted" style="max-width: 46em">Results, awards and history of South Asian collegiate arts competitions: who
-competed where, who placed, who won what, with videos and sources wherever they're known. A work in progress.</p>
+<p class="muted" style="max-width: 46em">Results, awards and history of South Asian collegiate arts competitive
+  circuits. A work in progress.</p>
 <div class="stats">
   <a class="stat" href="{{ path('/teams') }}"><b>{{ counts.teams }}</b>teams</a>
   <a class="stat" href="{{ path('/competitions') }}"><b>{{ counts.competitions }}</b>competitions</a>
@@ -17,16 +17,26 @@ competed where, who placed, who won what, with videos and sources wherever they'
   <div>
     <h2>Latest results</h2>
     <table class="list">
-      <thead><tr><th>Event</th><th>Winner</th></tr></thead>
+      <thead>
+        <tr>
+          <th>Event</th>
+          <th>Winner</th>
+        </tr>
+      </thead>
       <tbody>
-      {% for e in latest %}
-      <tr{% if e.type == "championship" %} class="champ"{% endif %}>
-        <td><div class="who">{{ m.logo(e.competition, e.logo, 32) }}<div>
-          <a href="{{ event_url(e.comp_id, e.season) }}">{{ e.competition }} {{ e.season }}</a>
-          {% if e.date %}<div class="muted small">{{ e.date|nice_date }}</div>{% endif %}</div></div></td>
-        <td>{% if e.winner %}{{ m.medal(1) }} <a href="{{ team_url(e.winner_id) }}">{{ e.winner }}</a>{% else %}<span class="muted">–</span>{% endif %}</td>
-      </tr>
-      {% endfor %}
+        {% for e in latest %}
+        <tr{% if e.type=="championship" %} class="champ" {% endif %}>
+          <td>
+            <div class="who">{{ m.logo(e.competition, e.logo, 32) }}<div>
+                <a href="{{ event_url(e.comp_id, e.season) }}">{{ e.competition }} {{ e.season }}</a>
+                {% if e.date %}<div class="muted small">{{ e.date|nice_date }}</div>{% endif %}
+              </div>
+            </div>
+          </td>
+          <td>{% if e.winner %}{{ m.medal(1) }} <a href="{{ team_url(e.winner_id) }}">{{ e.winner }}</a>{% else %}<span
+              class="muted">–</span>{% endif %}</td>
+          </tr>
+          {% endfor %}
       </tbody>
     </table>
     <p class="small"><a href="{{ path('/seasons') }}">Every season's results →</a></p>
@@ -36,7 +46,7 @@ competed where, who placed, who won what, with videos and sources wherever they'
     <p><a href="{{ path('/teams') }}">Every team</a>, with its history at every competition.</p>
     <p><a href="{{ path('/competitions') }}">Every competition</a>, with each year's results.</p>
     <p><a href="{{ path('/seasons') }}">Every season</a>, with each event's top three.</p>
-    <p><a href="{{ path('/map') }}">The map</a> of teams and competitions.</p>
+    <p><a href="{{ path('/map') }}">A map</a> of teams and competitions.</p>
     <p><a href="{{ data_url }}">The data explorer</a>, to query every table yourself.</p>
   </div>
 </div>

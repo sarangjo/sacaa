@@ -91,22 +91,29 @@ class Ctx:
     manager_names: dict[int, str] = field(default_factory=dict)
     manager_terms: dict[tuple[int, int], list] = field(default_factory=dict)  # (manager, circuit)
     designation_ids: dict[tuple[int, str], int] = field(default_factory=dict)
-    competition_by_name: dict[str, tuple[int, tuple[int, ...]]] = field(default_factory=dict)  # -> (id, circuits)
-    competition_keys: dict[str, str] = field(default_factory=dict)   # name/alias key -> competition name
+    competition_by_name: dict[str, tuple[int, tuple[int, ...]]
+                              ] = field(default_factory=dict)  # -> (id, circuits)
+    competition_keys: dict[str, str] = field(
+        default_factory=dict)   # name/alias key -> competition name
     competition_aliases: dict[int, list[str]] = field(default_factory=dict)
     source_by_key: dict[str, int] = field(default_factory=dict)     # casefolded key -> source id
     school_by_key: dict[str, int] = field(default_factory=dict)     # short name key -> school id
     source_by_url: dict[str, int] = field(default_factory=dict)
     circuit_by_ekta: dict[str, int] = field(default_factory=dict)
-    fact_columns: dict[str, list[str]] = field(default_factory=dict)   # entity -> columns a citation can name
-    ekta_override: dict[tuple[str, int], str] = field(default_factory=dict)  # ('team'|'competition', id) -> org id / 'none'
-    assigned: dict[tuple[int, int], tuple[int, str]] = field(default_factory=dict)  # (event, manager) -> (designation, ref)
+    fact_columns: dict[str, list[str]] = field(
+        default_factory=dict)   # entity -> columns a citation can name
+    # ('team'|'competition', id) -> org id / 'none'
+    ekta_override: dict[tuple[str, int], str] = field(default_factory=dict)
+    assigned: dict[tuple[int, int], tuple[int, str]] = field(
+        default_factory=dict)  # (event, manager) -> (designation, ref)
     # Filled in by sacaa.ekta when an Ekta snapshot is present.
     team_by_org: dict[str, int] = field(default_factory=dict)
     comp_by_org: dict[str, int] = field(default_factory=dict)
     event_by_oiid: dict[str, int] = field(default_factory=dict)
-    ekta_affiliation: dict[int, str] = field(default_factory=dict)   # team -> Ekta's affiliation text
-    team_ref: dict[int, str] = field(default_factory=dict)           # team -> its data/teams.csv line
+    ekta_affiliation: dict[int, str] = field(
+        default_factory=dict)   # team -> Ekta's affiliation text
+    # team -> its data/teams.csv line
+    team_ref: dict[int, str] = field(default_factory=dict)
 
     def competition(self, name: str, where: str) -> tuple[str, int, tuple[int, ...]]:
         """Look up a competition by its name or an alias -> (name, id, circuits)."""
@@ -132,7 +139,8 @@ class Ctx:
 
     def remember_alias(self, raw: str, team_id: int):
         self.db.execute(
-            "INSERT OR IGNORE INTO team_alias (alias, team_id) VALUES (?, ?)", (squash(raw), team_id)
+            "INSERT OR IGNORE INTO team_alias (alias, team_id) VALUES (?, ?)", (squash(
+                raw), team_id)
         )
 
     def team(self, raw: str, circuit_id: int, ref: str) -> int:
@@ -203,7 +211,8 @@ def seed(ctx: Ctx):
             raise SystemExit(f"{where}: short_name is blank")
         if key(row["short_name"]) in ctx.school_by_key:
             raise SystemExit(f"{where}: school {row['short_name']!r} is listed twice")
-        lat, lon = coordinate(row.get("latitude", ""), 90, where), coordinate(row.get("longitude", ""), 180, where)
+        lat, lon = coordinate(row.get("latitude", ""), 90, where), coordinate(
+            row.get("longitude", ""), 180, where)
         if (lat is None) != (lon is None):
             raise SystemExit(f"{where}: give both latitude and longitude, or neither")
         school_id = ctx.school_by_key[key(row["short_name"])] = db.execute(
@@ -211,14 +220,17 @@ def seed(ctx: Ctx):
             " VALUES (?, ?, ?, ?, ?, ?, ?)",
             (row["short_name"], row["name"] or None, row.get("city") or None, row.get("state") or None,
              lat, lon, row["notes"] or None)).lastrowid
-        school_aliases += [(where, a.strip(), school_id) for a in row.get("aliases", "").split(";") if a.strip()]
+        school_aliases += [(where, a.strip(), school_id)
+                           for a in row.get("aliases", "").split(";") if a.strip()]
     # aliases: other names for a school, ';'-separated. They work anywhere a short name does,
     # and Ekta affiliations are matched against them too. Added once every short name is known.
     for where, alias, school_id in school_aliases:
         if ctx.school_by_key.get(key(alias), school_id) != school_id:
-            raise SystemExit(f"{where}: alias {alias!r} is already a short name or alias of another school")
+            raise SystemExit(
+                f"{where}: alias {alias!r} is already a short name or alias of another school")
         ctx.school_by_key[key(alias)] = school_id
-        db.execute("INSERT OR IGNORE INTO school_alias (alias, school_id) VALUES (?, ?)", (alias, school_id))
+        db.execute("INSERT OR IGNORE INTO school_alias (alias, school_id) VALUES (?, ?)",
+                   (alias, school_id))
 
     load_venues(ctx)
 
@@ -252,7 +264,8 @@ def seed(ctx: Ctx):
 
     for n, row in enumerate(read_csv("award_categories.csv"), start=2):
         if row["kind"] not in ("individual", "team"):
-            raise SystemExit(f"data/award_categories.csv line {n}: kind must be 'individual' or 'team'")
+            raise SystemExit(
+                f"data/award_categories.csv line {n}: kind must be 'individual' or 'team'")
         has_song = (row.get("has_song") or "").strip().lower()
         if has_song not in ("", "yes"):
             raise SystemExit(
@@ -271,7 +284,8 @@ def load_venues(ctx: Ctx):
         where = f"data/venues.csv line {n}"
         if not row["name"]:
             raise SystemExit(f"{where}: name is blank")
-        lat, lon = coordinate(row.get("latitude", ""), 90, where), coordinate(row.get("longitude", ""), 180, where)
+        lat, lon = coordinate(row.get("latitude", ""), 90, where), coordinate(
+            row.get("longitude", ""), 180, where)
         if (lat is None) != (lon is None):
             raise SystemExit(f"{where}: give both latitude and longitude, or neither")
         names = [row["name"], *(a.strip() for a in row.get("aliases", "").split(";") if a.strip())]
@@ -284,7 +298,8 @@ def load_venues(ctx: Ctx):
         for name in names:
             ctx.venue_by_key[key(name)] = (venue_id, row["name"], where)
             if name != row["name"]:
-                ctx.db.execute("INSERT INTO venue_alias (alias, venue_id) VALUES (?, ?)", (name, venue_id))
+                ctx.db.execute(
+                    "INSERT INTO venue_alias (alias, venue_id) VALUES (?, ?)", (name, venue_id))
 
 
 def link_venues(ctx: Ctx):
@@ -330,7 +345,8 @@ def seed_sources(ctx: Ctx):
         where = f"data/sources.csv line {n}"
         k = row["key"]
         if not k or " " in k or ";" in k:
-            raise SystemExit(f"{where}: key must be a short name with no spaces or ';' (e.g. asa-xlsx)")
+            raise SystemExit(
+                f"{where}: key must be a short name with no spaces or ';' (e.g. asa-xlsx)")
         if k.startswith(("http://", "https://")):
             raise SystemExit(f"{where}: key can't be a URL; put the URL in the url column")
         if k.casefold() in ctx.source_by_key:
@@ -399,7 +415,8 @@ def cite(ctx: Ctx, entity: str, entity_id: int, row: dict, where: str):
                         raise SystemExit(f"{where}: {column} names {f!r}, which {why}; the columns a source "
                                          f"can back here are {', '.join(facts)}")
                 if not part:
-                    raise SystemExit(f"{where}: {column} has [{m.group(1).strip()}] with no source before it")
+                    raise SystemExit(
+                        f"{where}: {column} has [{m.group(1).strip()}] with no source before it")
             ref, _, locator = part.partition(" ")
             citation_id = ctx.db.execute(
                 "INSERT INTO citation (entity, entity_id, role, source_id, locator, data_ref)"
@@ -419,7 +436,8 @@ def source_for(ctx: Ctx, ref: str, column: str, where: str) -> int:
             ctx.source_by_url[ref] = source_id
         return source_id
     if (source_id := ctx.source_by_key.get(ref.casefold())) is None:
-        raise SystemExit(f"{where}: {column} {ref!r} is neither a key in data/sources.csv nor a URL")
+        raise SystemExit(
+            f"{where}: {column} {ref!r} is neither a key in data/sources.csv nor a URL")
     return source_id
 
 
@@ -517,7 +535,8 @@ def csv_season(value: str, where: str) -> tuple[str | None, int | None]:
     elif (m := YEAR_RE.match(value)) and not m.group(2):
         start = int(m.group(1)) - 1
         return f"{start}-{(start + 1) % 100:02d}", start
-    raise SystemExit(f"{where}: season {value!r} should look like 2016-17 (or a bare year like 2017)")
+    raise SystemExit(
+        f"{where}: season {value!r} should look like 2016-17 (or a bare year like 2017)")
 
 
 def today() -> dt.date:
@@ -576,7 +595,8 @@ def seed_circuit_managers(ctx: Ctx):
                     db.execute(f"UPDATE circuit_manager SET {f} = ? WHERE id = ?", (v, mgr_id))
         if fields["name"]:
             ctx.manager_by_key.setdefault(key(fields["name"]), mgr_id)
-        ctx.manager_names[mgr_id] = fields["abbreviation"] or fields["name"] or ctx.manager_names.get(mgr_id)
+        ctx.manager_names[mgr_id] = fields["abbreviation"] or fields["name"] or ctx.manager_names.get(
+            mgr_id)
 
         start_season, start_year, end_season, end_year = season_range(row, where)
         circuit_id = ctx.circuit_by_name[row["circuit"]]
@@ -584,13 +604,15 @@ def seed_circuit_managers(ctx: Ctx):
         db.execute(
             "INSERT INTO circuit_manager_term (circuit_id, circuit_manager_id, start_season,"
             " start_year, end_season, end_year, notes) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (circuit_id, mgr_id, start_season, start_year, end_season, end_year, row["notes"] or None),
+            (circuit_id, mgr_id, start_season, start_year,
+             end_season, end_year, row["notes"] or None),
         )
 
 
 def lookup_manager(ctx: Ctx, name: str, where: str) -> int:
     if (mgr_id := ctx.manager_by_key.get(key(name))) is None:
-        raise SystemExit(f"{where}: unknown circuit manager {name!r} (see data/circuit_managers.csv)")
+        raise SystemExit(
+            f"{where}: unknown circuit manager {name!r} (see data/circuit_managers.csv)")
     return mgr_id
 
 
@@ -675,7 +697,8 @@ def assign_designations(ctx: Ctx):
 
 COMPETITION_TYPES = ("competition", "championship")
 # A competition's profile: optional columns in data/competitions.csv, which Ekta fills in where they're blank.
-COMPETITION_DETAILS = ("website", "logo", "email", "facebook", "instagram", "twitter", "snapchat", "tiktok")
+COMPETITION_DETAILS = ("website", "logo", "email", "facebook",
+                       "instagram", "twitter", "snapchat", "tiktok")
 
 
 def add_competition(ctx: Ctx, name: str, circuits: str, notes: str | None, where: str,
@@ -687,7 +710,8 @@ def add_competition(ctx: Ctx, name: str, circuits: str, notes: str | None, where
     details: any of COMPETITION_DETAILS (website, logo, contact details)."""
     type = type.strip().lower() or "competition"
     if type not in COMPETITION_TYPES:
-        raise SystemExit(f"{where}: type must be 'competition' or 'championship' (blank = competition)")
+        raise SystemExit(
+            f"{where}: type must be 'competition' or 'championship' (blank = competition)")
     names = [c.strip() for c in circuits.split(";") if c.strip()]
     if not names:
         raise SystemExit(f"{where}: circuit is blank")
@@ -697,7 +721,8 @@ def add_competition(ctx: Ctx, name: str, circuits: str, notes: str | None, where
     all_names = [name, *(a.strip() for a in aliases.split(";") if a.strip())]
     for n in all_names:
         if key(n) in ctx.competition_keys:
-            raise SystemExit(f"{where}: {n!r} is already a name or alias of {ctx.competition_keys[key(n)]!r}")
+            raise SystemExit(
+                f"{where}: {n!r} is already a name or alias of {ctx.competition_keys[key(n)]!r}")
     details = {c: (details or {}).get(c, "").strip() or None for c in COMPETITION_DETAILS}
     comp_id = ctx.db.execute(
         f"INSERT INTO competition (name, type, school_id, host, notes, {', '.join(details)})"
@@ -713,7 +738,6 @@ def add_competition(ctx: Ctx, name: str, circuits: str, notes: str | None, where
     if ekta_org_id:
         ctx.ekta_override[("competition", comp_id)] = ekta_org_id
     return comp_id
-
 
 
 # ---------------------------------------------------------------- post-checks and report
@@ -764,7 +788,8 @@ PLACEHOLDERS = {"na", "n/a", "n.a.", "none", "null", "nil", "-", "--", "—", "t
                 "unknown", "x"}
 # Columns where one of those words is meant: ekta_org_id = none marks a team or competition not in Ekta,
 # and set = none a performance with none of its team's recorded sets.
-PLACEHOLDER_OK = {("teams.csv", "ekta_org_id"), ("competitions.csv", "ekta_org_id"), ("performances.csv", "set")}
+PLACEHOLDER_OK = {("teams.csv", "ekta_org_id"), ("competitions.csv",
+                                                 "ekta_org_id"), ("performances.csv", "set")}
 # Ekta's cleaned files, and the column that names what a row is (a fix's target).
 EKTA_CLEAN = {"teams.csv": "organization_id", "competitions.csv": "organization_id",
               "events.csv": "oiid"}
@@ -814,6 +839,7 @@ def award_teams(ctx: Ctx):
             " JOIN performance p ON p.id = a.performance_id JOIN event e ON e.id = p.event_id"
             " JOIN team t ON t.id = p.team_id ORDER BY pe.name, e.season, e.date, e.name, a.id"):
         awards[person].append((event, team, ref))
+
     def listed(rows, events=True):
         return "; ".join(f"{team} ({event + ', ' if events else ''}{ref or 'Ekta'})" for event, team, ref in rows)
 
@@ -866,7 +892,7 @@ def issue_sections(db: sqlite3.Connection, kinds) -> list[str]:
 
 
 def info_report(db: sqlite3.Connection) -> list[str]:
-    q = lambda sql: db.execute(sql).fetchall()
+    def q(sql): return db.execute(sql).fetchall()
     counts = {t: q(f"SELECT count(*) FROM {t}")[0][0] for t in
               ("competition", "event", "team", "performance", "award", "person", "song", "set_item")}
     out = [
@@ -887,7 +913,8 @@ def info_report(db: sqlite3.Connection) -> list[str]:
                                  ("award", "Awards", "award"), ("set_item", "Set items", "set_item"),
                                  ("event_designation", "Designations", "event_designation")):
         total = q(f"SELECT count(*) FROM {table}")[0][0]
-        cited = q(f"SELECT count(DISTINCT entity_id) FROM citation WHERE entity = '{entity}' AND role = 'primary'")[0][0]
+        cited = q(
+            f"SELECT count(DISTINCT entity_id) FROM citation WHERE entity = '{entity}' AND role = 'primary'")[0][0]
         out.append(f"| {label} | {total} | {cited} |")
     out += ["", "## Sources by fact", "",
             ("How many of these facts a primary source backs: the event's link for that part of its "
@@ -896,7 +923,8 @@ def info_report(db: sqlite3.Connection) -> list[str]:
             "", "| Fact | Recorded | With a primary source |", "|---|---|---|"]
     for label, table, recorded, columns in FACTS:
         total = q(f"SELECT count(*) FROM {table} r WHERE {recorded}")[0][0]
-        backed = q(f"SELECT count(*) FROM {table} r WHERE ({recorded}) AND {backed_by_primary(table, columns)}")[0][0]
+        backed = q(
+            f"SELECT count(*) FROM {table} r WHERE ({recorded}) AND {backed_by_primary(table, columns)}")[0][0]
         out.append(f"| {label} | {total} | {backed} |")
     return out
 
@@ -918,7 +946,7 @@ def backed_by_primary(entity: str, columns: list[str], alias: str = "r") -> str:
 
 
 def issues_report(db: sqlite3.Connection) -> list[str]:
-    q = lambda sql, params=(): db.execute(sql, params).fetchall()
+    def q(sql, params=()): return db.execute(sql, params).fetchall()
     shown = ", ".join(f"'{k}'" for k in INFO_KINDS)    # these are in info.md instead
     kinds = q(f"SELECT severity, kind, count(*) FROM import_issue WHERE kind NOT IN ({shown})"
               f" GROUP BY 1, 2 ORDER BY {SEVERITY_ORDER}, 3 DESC")
@@ -984,8 +1012,8 @@ def issues_report(db: sqlite3.Connection) -> list[str]:
              "the championship there. Add the venue (or this spelling of it, as an alias) to data/venues.csv "
              "with its latitude and longitude."), ""]
     out += [f"- {name} — " + (f"venue {venue!r} isn't in data/venues.csv" if venue and vid is None else
-                             f"venue {venue!r} has no latitude and longitude in data/venues.csv" if venue else
-                             "no venue given") for name, venue, vid in q(
+                              f"venue {venue!r} has no latitude and longitude in data/venues.csv" if venue else
+                              "no venue given") for name, venue, vid in q(
         "SELECT e.name, e.venue, e.venue_id FROM event e JOIN competition c ON c.id = e.competition_id"
         " LEFT JOIN venue v ON v.id = e.venue_id WHERE c.type = 'championship' AND e.status = 'held'"
         " AND coalesce(e.format, '') != 'virtual' AND v.latitude IS NULL ORDER BY e.name")] or ["- (none)"]
@@ -1097,7 +1125,8 @@ def populate(db: sqlite3.Connection):
 
     # events.csv first, then Ekta's events (filling in what events.csv leaves blank),
     # then the performances, awards and links, which can refer to events from either.
-    results.load_results(ctx, after_events=(lambda: ekta.link_events(ctx, snapshot)) if snapshot else None)
+    results.load_results(ctx, after_events=(
+        lambda: ekta.link_events(ctx, snapshot)) if snapshot else None)
     link_venues(ctx)
     add_result_team_seasons(ctx)
     assign_designations(ctx)
@@ -1109,7 +1138,8 @@ def populate(db: sqlite3.Connection):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--db", type=Path, default=DEFAULT_DB)
-    ap.add_argument("--reports", type=Path, default=DEFAULT_REPORTS, help="folder for info.md and issues.md")
+    ap.add_argument("--reports", type=Path, default=DEFAULT_REPORTS,
+                    help="folder for info.md and issues.md")
     args = ap.parse_args()
     build(args.db, args.reports)
     db = sqlite3.connect(args.db)

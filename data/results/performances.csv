@@ -11,15 +11,15 @@ id,competition,season,placement,show_order,team,title,set,video_url,timestamp,no
 10,Jeena,2020-21,1,,UMD Anokha,,,https://www.youtube.com/watch?v=-7YaHUMVRnA,,,,asa-xlsx Jeena!B5
 11,Jeena,2020-21,2,,UH Dhun,,,https://www.youtube.com/watch?v=WsLd3K5QHRQ,,,,asa-xlsx Jeena!C5
 12,Jeena,2020-21,3,,UTD Dhunki,,,,11:54,,,asa-xlsx Jeena!D5
-13,Jeena,2021-22,1,,UMD Anokha,,,https://www.youtube.com/watch?v=-7YaHUMVRnA,,,,asa-xlsx Jeena!B6
-14,Jeena,2021-22,2,,UTD Dhunki,,,,,,,asa-xlsx Jeena!C6
-15,Jeena,2021-22,3,,UC Davis Jhankaar,,,,,,,asa-xlsx Jeena!D6
-16,Jeena,2021-22,,,Rice Basmati Beats,,,,,,,asa-xlsx Jeena!K6
-17,Jeena,2021-22,,,UCLA Naya Zamaana,,,,,,,asa-xlsx Jeena!O6
-18,Jeena,2022-23,1,,Rutgers RAAG,,,,,,,asa-xlsx Jeena!B7
-19,Jeena,2022-23,2,,TAMU Swaram,,,,,,,asa-xlsx Jeena!C7
-20,Jeena,2022-23,3,,Illini Awaaz,,,,,,,asa-xlsx Jeena!D7
-21,Jeena,2022-23,,,Rice Basmati Beats,,,,,,,asa-xlsx Jeena!K7
+13,Jeena,2021-22,1,5,UMD Anokha,,,,1:30:40,,,asa-xlsx Jeena!B6
+14,Jeena,2021-22,2,3,UTD Dhunki,,,,45:15,,,asa-xlsx Jeena!C6
+15,Jeena,2021-22,3,2,UC Davis Jhankaar,,,,30:54,,,asa-xlsx Jeena!D6
+16,Jeena,2021-22,,4,Rice Basmati Beats,,,,59:28,,,asa-xlsx Jeena!K6
+17,Jeena,2021-22,,6,UCLA Naya Zamaana,,,,1:44:02,,,asa-xlsx Jeena!O6
+18,Jeena,2022-23,1,7,Rutgers RAAG,,,https://youtu.be/OS3OpiEcF48,,,,asa-xlsx Jeena!B7
+19,Jeena,2022-23,2,2,TAMU Swaram,,,https://youtu.be/_cD60qrbWgQ,,,,asa-xlsx Jeena!C7
+20,Jeena,2022-23,3,3,Illini Awaaz,,,https://youtu.be/1QSkREXj1H0,,,,asa-xlsx Jeena!D7
+21,Jeena,2022-23,,5,Rice Basmati Beats,,,https://youtu.be/_b8c3HvsduY,,,,asa-xlsx Jeena!K7
 22,Anahat,2005-06,2,,UCB Dil Se,,,,,,,asa-xlsx Anahat!C2
 23,Anahat,2006-07,2,,UCB Dil Se,,,,,,,asa-xlsx Anahat!C3
 24,Anahat,2007-08,2,,UCB Dil Se,,,,,,,asa-xlsx Anahat!C4
@@ -84,9 +84,9 @@ id,competition,season,placement,show_order,team,title,set,video_url,timestamp,no
 83,USC Mehfil,2018-19,3,,UC Junoon,,,,31:07,,,asa-xlsx USC Mehfil!D2
 84,USC Mehfil,2018-19,,,OSU Dhadkan,,,,,,,asa-xlsx USC Mehfil!M2
 85,USC Mehfil,2018-19,,,UCSC Taza Tal,,,,,,,asa-xlsx USC Mehfil!P2
-86,USC Mehfil,2022-23,1,,SLU Astha,,,,,,,asa-xlsx USC Mehfil!B3
-87,USC Mehfil,2022-23,2,,UCLA Naya Zamaana,,,,,,,asa-xlsx USC Mehfil!C3
-88,USC Mehfil,2022-23,3,,UW Awaaz,,,,,,,asa-xlsx USC Mehfil!D3
+86,USC Mehfil,2022-23,1,10,SLU Astha,,,,1:43:45,,,asa-xlsx USC Mehfil!B3
+87,USC Mehfil,2022-23,2,3,UCLA Naya Zamaana,,,,25:10,,,asa-xlsx USC Mehfil!C3
+88,USC Mehfil,2022-23,3,6,UW Awaaz,,,,58:05,,,asa-xlsx USC Mehfil!D3
 89,Mehfil@UCSB,2020-21,1,,UCLA Naya Zamaana,,,https://www.youtube.com/watch?v=AUqXDTiGmWM,,,,asa-xlsx Mehfil@UCSB!B2
 90,Mehfil@UCSB,2020-21,2,,UCSC Taza Tal,,,https://www.youtube.com/watch?v=OIWJnr_3qHg,,,,asa-xlsx Mehfil@UCSB!C2
 91,Mehfil@UCSB,2020-21,3,,UW Awaaz,,,https://www.youtube.com/watch?v=h6HpNz7L1k4,,,,asa-xlsx Mehfil@UCSB!D2
@@ -109,16 +109,16 @@ id,competition,season,placement,show_order,team,title,set,video_url,timestamp,no
 108,Sangeet Saagar,2019-20,2,,UMiami Tufaan,,,,,,,asa-xlsx Sangeet Saagar!C7
 109,Sangeet Saagar,2019-20,3,,Minnesota Fitoor,,,,,,,asa-xlsx Sangeet Saagar!D7
 110,Sangeet Saagar,2019-20,,,JHU Kranti,,,,,,,asa-xlsx Sangeet Saagar!N7
-111,Sangeet Saagar,2020-21,1,,Minnesota Fitoor,,,https://www.youtube.com/watch?v=a_3lhkF60XA,,,,asa-xlsx Sangeet Saagar!B8
-112,Sangeet Saagar,2020-21,2,,Ektaal A Cappella,,,https://youtu.be/hVSXuYBgtQo,,,,asa-xlsx Sangeet Saagar!C8
-113,Sangeet Saagar,2020-21,3,,Drexel Dhvani,,,https://www.youtube.com/watch?v=loEFBvLaEmE,,,,asa-xlsx Sangeet Saagar!D8
-114,Sangeet Saagar,2020-21,,,UGA Kalakaar,,,https://youtu.be/NyZ2388GnL8?t=1614,,,,asa-xlsx Sangeet Saagar!M8; asa-xlsx Sangeet Saagar!N8
-115,Sangeet Saagar,2021-22,1,,UT Hum,,,,,,,asa-xlsx Sangeet Saagar!B9
-116,Sangeet Saagar,2021-22,2,,UW Awaaz,,,,,,,asa-xlsx Sangeet Saagar!C9
-117,Sangeet Saagar,2021-22,3,,Purdue Taal,,,,,,,asa-xlsx Sangeet Saagar!D9
-118,Sangeet Saagar,2022-23,1,,UT Hum,,,,,,,asa-xlsx Sangeet Saagar!B10
-119,Sangeet Saagar,2022-23,2,,Rutgers RAAG,,,,,,,asa-xlsx Sangeet Saagar!C10
-120,Sangeet Saagar,2022-23,3,,JHU Kranti,,,,,,,asa-xlsx Sangeet Saagar!D10
+111,Sangeet Saagar,2020-21,1,5,Minnesota Fitoor,,,https://www.youtube.com/watch?v=a_3lhkF60XA,20:20,,,asa-xlsx Sangeet Saagar!B8
+112,Sangeet Saagar,2020-21,2,2,Ektaal A Cappella,,,https://youtu.be/hVSXuYBgtQo,9:09,,,asa-xlsx Sangeet Saagar!C8
+113,Sangeet Saagar,2020-21,3,6,Drexel Dhvani,,,https://www.youtube.com/watch?v=loEFBvLaEmE,23:39,,,asa-xlsx Sangeet Saagar!D8
+114,Sangeet Saagar,2020-21,,7,UGA Kalakaar,,,,26:42,,,asa-xlsx Sangeet Saagar!M8; asa-xlsx Sangeet Saagar!N8
+115,Sangeet Saagar,2021-22,1,3,UT Hum,,,,,,,asa-xlsx Sangeet Saagar!B9
+116,Sangeet Saagar,2021-22,2,2,UW Awaaz,,,,,,,asa-xlsx Sangeet Saagar!C9
+117,Sangeet Saagar,2021-22,3,1,Purdue Taal,,,,,,,asa-xlsx Sangeet Saagar!D9
+118,Sangeet Saagar,2022-23,1,6,UT Hum,,,,,,,asa-xlsx Sangeet Saagar!B10
+119,Sangeet Saagar,2022-23,2,7,Rutgers RAAG,,,,,,,asa-xlsx Sangeet Saagar!C10
+120,Sangeet Saagar,2022-23,3,3,JHU Kranti,,,,,,,asa-xlsx Sangeet Saagar!D10
 121,Sahana,2017-18,1,,UCSD Sitaare,,,https://www.youtube.com/watch?v=zUnIttfyVeM&list=PLELmpCvQS5gLp6OhT3otGtQKjfD9bP-ZE&index=3&t=0s,,,,asa-xlsx Sahana!B2
 122,Sahana,2017-18,2,,UCB Dil Se,,,https://www.youtube.com/watch?v=jgy_JDNlP6Y&list=PLELmpCvQS5gLp6OhT3otGtQKjfD9bP-ZE&index=2&t=0s,,,,asa-xlsx Sahana!C2
 123,Sahana,2017-18,3,,BU Suno,,,https://www.youtube.com/watch?v=tw3pawFOiic&list=PLELmpCvQS5gLp6OhT3otGtQKjfD9bP-ZE&index=4&t=0s,,,,asa-xlsx Sahana!D2
@@ -170,10 +170,10 @@ id,competition,season,placement,show_order,team,title,set,video_url,timestamp,no
 169,Gathe Raho,2019-20,3,,SLU Astha,,,,,,,asa-xlsx Gathe Raho!D13
 170,Gathe Raho,2019-20,,,Penn State Fanaa,,,,,,,asa-xlsx Gathe Raho!K13
 171,Gathe Raho,2019-20,,,CWRU Dhamakapella,,,,,,,asa-xlsx Gathe Raho!M13
-172,Gathe Raho,2020-21,1,,Rutgers RAAG,,,https://youtu.be/jur-4M4a4Q0?t=2709,,,,asa-xlsx Gathe Raho!B14
-173,Gathe Raho,2020-21,2,,UT Hum,,,https://youtu.be/jur-4M4a4Q0?t=1361,,,,asa-xlsx Gathe Raho!C14
+172,Gathe Raho,2020-21,1,,Rutgers RAAG,,,,45:09,,,asa-xlsx Gathe Raho!B14
+173,Gathe Raho,2020-21,2,,UT Hum,,,,22:41,,,asa-xlsx Gathe Raho!C14
 174,Gathe Raho,2020-21,3,,USC Asli Baat,,,https://www.youtube.com/watch?v=KsBrplLuccs,,,,asa-xlsx Gathe Raho!D14
-175,Gathe Raho,2020-21,,,Illini Awaaz,,,https://youtu.be/jur-4M4a4Q0?t=1708,,,,asa-xlsx Gathe Raho!P14
+175,Gathe Raho,2020-21,,,Illini Awaaz,,,,28:28,,,asa-xlsx Gathe Raho!P14
 176,Gathe Raho,2022-23,1,,CWRU Dhamakapella,,,,,,,asa-xlsx Gathe Raho!B15
 177,Gathe Raho,2022-23,2,,UTD Dhunki,,,,,,,asa-xlsx Gathe Raho!C15
 178,Gathe Raho,2022-23,3,,Purdue Taal,,,,,,,asa-xlsx Gathe Raho!D15
@@ -191,14 +191,14 @@ id,competition,season,placement,show_order,team,title,set,video_url,timestamp,no
 190,Steel City Sapna,2019-20,1,,UMiami Tufaan,,,,,,,asa-xlsx Steel City Sapna!B5
 191,Steel City Sapna,2019-20,2,,JHU Kranti,,,,,,,asa-xlsx Steel City Sapna!C5
 192,Steel City Sapna,2019-20,3,,UW Awaaz,,,,,,,asa-xlsx Steel City Sapna!D5
-193,Steel City Sapna,2020-21,1,,UH Dhun,,,,,,,asa-xlsx Steel City Sapna!B6
-194,Steel City Sapna,2020-21,2,,UCSC Taza Tal,,,,,,,asa-xlsx Steel City Sapna!C6
-195,Steel City Sapna,2020-21,3,,UGA Kalakaar,,,,,,,asa-xlsx Steel City Sapna!D6
-196,Steel City Sapna,2020-21,,,UMiami Tufaan,,,,,,,asa-xlsx Steel City Sapna!G6; asa-xlsx Steel City Sapna!N6
-197,Steel City Sapna,2021-22,1,,CWRU Dhamakapella,,,,,,,asa-xlsx Steel City Sapna!B7
-198,Steel City Sapna,2021-22,2,,VU Spectrum,,,,,,,asa-xlsx Steel City Sapna!C7
-199,Steel City Sapna,2021-22,3,,Rutgers RAAG,,,,,,,asa-xlsx Steel City Sapna!D7
-200,Steel City Sapna,2021-22,,,RPI Raaga,,,,,,,asa-xlsx Steel City Sapna!E7
+193,Steel City Sapna,2020-21,1,10,UH Dhun,,,,,,,asa-xlsx Steel City Sapna!B6
+194,Steel City Sapna,2020-21,2,7,UCSC Taza Tal,,,,,,,asa-xlsx Steel City Sapna!C6
+195,Steel City Sapna,2020-21,3,3,UGA Kalakaar,,,,,,,asa-xlsx Steel City Sapna!D6
+196,Steel City Sapna,2020-21,,9,UMiami Tufaan,,,,,,,asa-xlsx Steel City Sapna!G6; asa-xlsx Steel City Sapna!N6
+197,Steel City Sapna,2021-22,1,5,CWRU Dhamakapella,,,https://youtu.be/BEH5uALMVK0,,,,asa-xlsx Steel City Sapna!B7
+198,Steel City Sapna,2021-22,2,8,VU Spectrum,,,https://youtu.be/6kU5Ae98UbA,,,,asa-xlsx Steel City Sapna!C7
+199,Steel City Sapna,2021-22,3,2,Rutgers RAAG,,,https://youtu.be/UPMod-qaJ5Y,,,,asa-xlsx Steel City Sapna!D7
+200,Steel City Sapna,2021-22,,3,RPI Raaga,,,https://youtu.be/4Z-Wb98Xru0,,,,asa-xlsx Steel City Sapna!E7
 201,Steel City Sapna,2022-23,1,7,CWRU Dhamakapella,,,https://youtu.be/S3_USsTmvrY,,,,asa-xlsx Steel City Sapna!B8
 202,Steel City Sapna,2022-23,2,4,UMD Anokha,,,https://youtu.be/o5dBZy1Nolc,,,,asa-xlsx Steel City Sapna!C8
 203,Steel City Sapna,2022-23,3,5,TAMU Swaram,,,https://youtu.be/MbWBSs8kgXY,,,,asa-xlsx Steel City Sapna!D8
@@ -229,10 +229,10 @@ id,competition,season,placement,show_order,team,title,set,video_url,timestamp,no
 228,Awaazein,2019-20,2,,Rutgers RAAG,,,https://www.youtube.com/watch?v=BK0tjSAdYRM,,,,asa-xlsx Awaazein!C7
 229,Awaazein,2019-20,3,,UMich Maize Mirchi,,,https://www.youtube.com/watch?v=5FiH-1m-_-s,,,,asa-xlsx Awaazein!D7
 230,Awaazein,2019-20,,,Illini Awaaz,,,https://www.youtube.com/watch?v=9HT2gcQtgto,,,,asa-xlsx Awaazein!I7; asa-xlsx Awaazein!P7
-231,Awaazein,2021-22,1,,UT Hum,,,,,,,asa-xlsx Awaazein!B8
-232,Awaazein,2021-22,2,,Rutgers RAAG,,,,,,,asa-xlsx Awaazein!C8
-233,Awaazein,2021-22,3,,UMD Anokha,,,,,,,asa-xlsx Awaazein!D8
-234,Awaazein,2021-22,,,TAMU Swaram,,,,,,,asa-xlsx Awaazein!I8; asa-xlsx Awaazein!P8
+231,Awaazein,2021-22,1,7,UT Hum,,,https://youtu.be/SqCwMYymacw,,,,asa-xlsx Awaazein!B8
+232,Awaazein,2021-22,2,1,Rutgers RAAG,,,https://youtu.be/tI9HEI_TdZY,,,,asa-xlsx Awaazein!C8
+233,Awaazein,2021-22,3,3,UMD Anokha,,,https://youtu.be/w7zNpBHbgEE,,,,asa-xlsx Awaazein!D8
+234,Awaazein,2021-22,,4,TAMU Swaram,,,https://youtu.be/85hM7tpM7sQ,,,,asa-xlsx Awaazein!I8; asa-xlsx Awaazein!P8
 235,Awaazein,2022-23,1,7,UMD Anokha,,,https://youtu.be/GIHxipIIkFE,,,,asa-xlsx Awaazein!B9
 236,Awaazein,2022-23,2,5,UMich Maize Mirchi,,,https://youtu.be/yp6d_t8nW3A,,,,asa-xlsx Awaazein!C9
 237,Awaazein,2022-23,3,4,UW Awaaz,,,https://youtu.be/oUY2hNYZplI,,,,asa-xlsx Awaazein!D9
@@ -262,13 +262,13 @@ id,competition,season,placement,show_order,team,title,set,video_url,timestamp,no
 261,All-American Awaaz,2018-19,2,7,UT Hum,,,https://www.youtube.com/watch?v=ot2SFn3UL2w,,,,asa-xlsx A3!D4
 262,All-American Awaaz,2018-19,3,6,TAMU Swaram,,,https://www.youtube.com/watch?v=JFw5TohmVfE,,,,asa-xlsx A3!E4
 263,All-American Awaaz,2018-19,,2,CWRU Dhamakapella,,,https://youtu.be/IV7ENj8b6_Y,,,,asa-xlsx A3!J4
-264,All-American Awaaz,2020-21,1,,UH Dhun,,,https://youtu.be/yBO8cJVPXCk,,,,asa-xlsx A3!C6
-265,All-American Awaaz,2020-21,2,,Rutgers RAAG,,,https://youtu.be/smawRnXR_h4,,,,asa-xlsx A3!D6
-266,All-American Awaaz,2020-21,3,,UT Hum,,,https://youtu.be/Q_Cezz62g5Y,,,,asa-xlsx A3!E6
-267,All-American Awaaz,2021-22,,,UTD Dhunki,,,https://youtu.be/XKDK1j42_4A,,,,asa-xlsx A3!C7
-268,All-American Awaaz,2021-22,1,,CWRU Dhamakapella,,,https://youtu.be/NB5XSTM3GdM,,,,asa-xlsx A3!D7
-269,All-American Awaaz,2021-22,2,,VU Spectrum,,,https://youtu.be/7x47nrH6LrM,,,,asa-xlsx A3!E7
-270,All-American Awaaz,2021-22,3,,UT Hum,,,https://youtu.be/s-Uu-E-V73o,,,,asa-xlsx A3!J7; asa-xlsx A3!L7; asa-xlsx A3!N7
+264,All-American Awaaz,2020-21,1,4,UH Dhun,,,https://youtu.be/yBO8cJVPXCk,,,,asa-xlsx A3!C6
+265,All-American Awaaz,2020-21,2,6,Rutgers RAAG,,,https://youtu.be/smawRnXR_h4,,,,asa-xlsx A3!D6
+266,All-American Awaaz,2020-21,3,1,UT Hum,,,https://youtu.be/Q_Cezz62g5Y,,,,asa-xlsx A3!E6
+267,All-American Awaaz,2021-22,,8,UTD Dhunki,,,https://youtu.be/XKDK1j42_4A,,,,asa-xlsx A3!C7
+268,All-American Awaaz,2021-22,1,3,CWRU Dhamakapella,,,https://youtu.be/NB5XSTM3GdM,,,,asa-xlsx A3!D7
+269,All-American Awaaz,2021-22,2,4,VU Spectrum,,,https://youtu.be/7x47nrH6LrM,,,,asa-xlsx A3!E7
+270,All-American Awaaz,2021-22,3,5,UT Hum,,,https://youtu.be/s-Uu-E-V73o,,,,asa-xlsx A3!J7; asa-xlsx A3!L7; asa-xlsx A3!N7
 271,All-American Awaaz,2022-23,1,6,CWRU Dhamakapella,,,https://youtu.be/QWnZ1c9vS-Y,,,,asa-xlsx A3!C8
 272,All-American Awaaz,2022-23,2,1,UCLA Naya Zamaana,,,https://youtu.be/1HXulZz1J7U,,,,asa-xlsx A3!D8
 273,All-American Awaaz,2022-23,3,2,UT Hum,,,https://youtu.be/Bdy2bQ7dLAU,,,,asa-xlsx A3!E8
@@ -302,14 +302,14 @@ id,competition,season,placement,show_order,team,title,set,video_url,timestamp,no
 301,All-American Awaaz,2018-19,,5,UTD Dhunki,,,https://youtu.be/lM4U1deC5tg,,,,
 302,All-American Awaaz,2018-19,,1,UMD Anokha,,,https://youtu.be/1HOdAj4ScQk,,,,
 303,All-American Awaaz,2018-19,,3,SLU Astha,,,https://youtu.be/E9YQVUGbnAU,,,,
-304,All-American Awaaz,2020-21,,,UW Awaaz,,,https://youtu.be/xg4paoMLP2k,,,,
-305,All-American Awaaz,2020-21,,,UCSC Taza Tal,,,,,,,
-306,All-American Awaaz,2020-21,,,UCB Dil Se,,,https://youtu.be/u--2IyP3udg,,,,
-307,All-American Awaaz,2020-21,,,UCLA Naya Zamaana,,,https://youtu.be/Du0-_Ka4Ax8,,,,
-308,All-American Awaaz,2021-22,,,UW Awaaz,,,https://youtu.be/uL-POn_8_mA,,,,
-309,All-American Awaaz,2021-22,,,UMD Anokha,,,https://youtu.be/sCA1FCWBRr8,,,,
-310,All-American Awaaz,2021-22,,,Rutgers RAAG,,,https://youtu.be/z3unnr6U8fI,,,,
-311,All-American Awaaz,2021-22,,,Basmati Beats,,,https://youtu.be/eOjELOazfNM,,,,
+304,All-American Awaaz,2020-21,,3,UW Awaaz,,,https://youtu.be/xg4paoMLP2k,,,,
+305,All-American Awaaz,2020-21,,2,UCSC Taza Tal,,,,,,,
+306,All-American Awaaz,2020-21,,5,UCB Dil Se,,,https://youtu.be/u--2IyP3udg,,,,
+307,All-American Awaaz,2020-21,,7,UCLA Naya Zamaana,,,https://youtu.be/Du0-_Ka4Ax8,,,,
+308,All-American Awaaz,2021-22,,6,UW Awaaz,,,https://youtu.be/uL-POn_8_mA,,,,
+309,All-American Awaaz,2021-22,,2,UMD Anokha,,,https://youtu.be/sCA1FCWBRr8,,,,
+310,All-American Awaaz,2021-22,,1,Rutgers RAAG,,,https://youtu.be/z3unnr6U8fI,,,,
+311,All-American Awaaz,2021-22,,7,Basmati Beats,,,https://youtu.be/eOjELOazfNM,,,,
 312,All-American Awaaz,2022-23,,3,Swaram A Cappella,,,https://youtu.be/DWBj1DsUdeQ,,,,
 313,All-American Awaaz,2022-23,,8,Dhunki A Cappella,,,https://youtu.be/sEBrSIkfJNE,,,,
 314,All-American Awaaz,2022-23,,5,SLU Astha,,,https://youtu.be/wXLx24gsnR0,,,,
@@ -322,14 +322,14 @@ id,competition,season,placement,show_order,team,title,set,video_url,timestamp,no
 321,All-American Awaaz,2025-26,,2,Dhunki A Cappella,,,https://youtu.be/4P-dcnA580k,,,,
 322,All-American Awaaz,2025-26,,7,MN Fitoor,,,https://youtu.be/_46nBNM6zqU,,,,
 323,All-American Awaaz,2025-26,,8,UC Davis Jhankaar,,,https://youtu.be/US50wd7LEng,,,,
-328,Awaazein,2023-24,1,5,UMD Anokha,,,,,,,
-329,Awaazein,2023-24,2,7,UT Hum,,,,,,,
-330,Awaazein,2023-24,3,1,Rutgers RAAG,,,,,,,
-331,Awaazein,2023-24,,4,GT Taal Tadka,,,,,,,
-332,Awaazein,2023-24,,2,Humraah at IU,,,,,,,
-333,Awaazein,2023-24,,3,UC Junoon,,,,,,,
-334,Awaazein,2023-24,,6,OSU Dhadkan,,,,,,,
-335,Awaazein,2023-24,,8,Cornell Tarana,,,,,,,
+328,Awaazein,2023-24,1,5,UMD Anokha,,,,Part 2 0:51,,,
+329,Awaazein,2023-24,2,7,UT Hum,,,,Part 2 25:47,,,
+330,Awaazein,2023-24,3,1,Rutgers RAAG,,,,Part 1 13:20,,,
+331,Awaazein,2023-24,,4,GT Taal Tadka,,,,Part 1 53:06,,,
+332,Awaazein,2023-24,,2,Humraah at IU,,,,Part 1 26:27,,,
+333,Awaazein,2023-24,,3,UC Junoon,,,,Part 1 39:53,,,
+334,Awaazein,2023-24,,6,OSU Dhadkan,,,,Part 2 13:50,,,
+335,Awaazein,2023-24,,8,Cornell Tarana,,,,Part 2 39:07,,,
 336,Awaazein,2024-25,1,7,UMD Anokha,,,https://youtu.be/wKUERSmVaPI,,,,
 337,Awaazein,2024-25,2,2,TAMU Swaram,,,https://youtu.be/koVHRWA_qRE,,,,
 338,Awaazein,2024-25,3,10,Hum A Cappella,,,https://youtu.be/mGObxWIHjhs,,,,
@@ -339,7 +339,7 @@ id,competition,season,placement,show_order,team,title,set,video_url,timestamp,no
 342,Awaazein,2024-25,,8,OSU Dhadkan,,,https://youtu.be/S6c4-ZXVidU,,,,
 343,Awaazein,2024-25,,3,UW Awaaz,,,https://youtu.be/E9i6RsZct88,,,,
 344,Awaazein,2024-25,,4,UCLA Naya Zamaana,,,https://youtu.be/vytnyRjrqmw,,,,
-345,Awaazein,2024-25,,5,SLU Astha,,,,,,,
+345,Awaazein,2024-25,,5,SLU Astha,,,,Part 1 1:24:10,,,
 346,Awaazein,2025-26,1,7,UMD Anokha,,,https://youtu.be/WMFXUKarwFA,,,,
 347,Awaazein,2025-26,2,6,MN Fitoor,,,https://youtu.be/dX2ylyZdQSw,,,,
 348,Awaazein,2025-26,3,2,Stanford Raagapella,,,https://youtu.be/F4wUKpK65gM,,,,
@@ -383,14 +383,14 @@ id,competition,season,placement,show_order,team,title,set,video_url,timestamp,no
 386,Davis Dhwani,2025-26,,5,UCLA Naya Zamaana,,,https://youtu.be/Fc1aH5_dl0w,,,,
 387,Davis Dhwani,2025-26,,4,UW Awaaz,,,https://youtu.be/WoRxa-_jScU,,,,
 388,Davis Dhwani,2025-26,,2,UT Hum,,,https://youtu.be/lIxZcFFC7_Y,,,,
-389,Gathe Raho,2025-26,,7,Swara,,,,,,,
-390,Gathe Raho,2025-26,,4,Duke Deewana,,,,,,,
-391,Gathe Raho,2025-26,,6,Astha A Cappella,,,,,,,
-392,Gathe Raho,2025-26,1,5,UC Davis Jhankaar,,,,,,,
-393,Gathe Raho,2025-26,2,8,MN Fitoor,,,,,,,
-394,Gathe Raho,2025-26,,1,Purdue Taal,,,,,,,
-395,Gathe Raho,2025-26,,3,UC Junoon,,,,,,,
-396,Gathe Raho,2025-26,3,2,Illini Awaaz,,,,,,,
+389,Gathe Raho,2025-26,,7,Swara,,,,1:56:49,,,
+390,Gathe Raho,2025-26,,4,Duke Deewana,,,,54:34,,,
+391,Gathe Raho,2025-26,,6,Astha A Cappella,,,,1:44:14,,,
+392,Gathe Raho,2025-26,1,5,UC Davis Jhankaar,,,,1:07:31,,,
+393,Gathe Raho,2025-26,2,8,MN Fitoor,,,,2:08:55,,,
+394,Gathe Raho,2025-26,,1,Purdue Taal,,,,14:30,,,
+395,Gathe Raho,2025-26,,3,UC Junoon,,,,42:11,,,
+396,Gathe Raho,2025-26,3,2,Illini Awaaz,,,,30:03,,,
 397,Jeena,2025-26,1,1,Swaram A Cappella,,,https://youtu.be/wpsi25zdsR4,,,,
 398,Jeena,2025-26,,2,Illini Awaaz,,,https://youtu.be/1OOi0Viobzw,,,,
 399,Jeena,2025-26,,3,Wisconsin Waale,,,https://youtu.be/5dc_LnWQ0kw,,,,
@@ -429,14 +429,14 @@ id,competition,season,placement,show_order,team,title,set,video_url,timestamp,no
 432,Steel City Sapna,2025-26,,2,Drexel Dhvani,,,https://youtu.be/YrZey9KLwgw,,,,
 433,Steel City Sapna,2025-26,,6,RPI Raaga,,,https://youtu.be/nl-GamgVEFU,,,,
 434,Steel City Sapna,2025-26,,7,Cornell Tarana,,,https://youtu.be/Q8bdr5TmOp8,,,,
-435,USC Mehfil,2024-25,1,5,Maize Mirchi,,,,,,,
-436,USC Mehfil,2024-25,2,7,Wisconsin Waale,,,,,,,
-437,USC Mehfil,2024-25,3,1,Stanford Raagapella,,,,,,,
-438,USC Mehfil,2024-25,,2,Iowa Agni,,,,,,,
-439,USC Mehfil,2024-25,,3,Taza Tal,,,,,,,
-440,USC Mehfil,2024-25,,4,Ravaani,,,,,,,
-441,USC Mehfil,2024-25,,6,Raaga at UCR,,,,,,,
-442,USC Mehfil,2024-25,,8,Sitaare,,,,,,,
+435,USC Mehfil,2024-25,1,5,Maize Mirchi,,,,53:28,,,
+436,USC Mehfil,2024-25,2,7,Wisconsin Waale,,,,1:17:25,,,
+437,USC Mehfil,2024-25,3,1,Stanford Raagapella,,,,2:00,,,
+438,USC Mehfil,2024-25,,2,Iowa Agni,,,,14:31,,,
+439,USC Mehfil,2024-25,,3,Taza Tal,,,,28:11,,,
+440,USC Mehfil,2024-25,,4,Ravaani,,,,40:36,,,
+441,USC Mehfil,2024-25,,6,Raaga at UCR,,,,1:05:47,,,
+442,USC Mehfil,2024-25,,8,Sitaare,,,,1:30:28,,,
 443,Rang De Raaga,2024-25,1,7,Rutgers RAAG,,,https://youtu.be/I-1B3-ysWhk,,,,
 444,Rang De Raaga,2024-25,2,6,Dhunki A Cappella,,,https://youtu.be/MJvXIP5JeYk,,,,
 445,Rang De Raaga,2024-25,3,4,Emory Suri,,,https://youtu.be/cnHPwyP8EOI,,,,
@@ -489,20 +489,20 @@ id,competition,season,placement,show_order,team,title,set,video_url,timestamp,no
 492,Spartan Sitara,2024-25,,3,OSU Dhadkan,,,https://youtu.be/lAYkMKqB4ws,,,,
 493,Spartan Sitara,2024-25,,5,UC Junoon,,,https://youtu.be/xSLXCg5FAic,,,,
 494,Spartan Sitara,2024-25,,7,CMU Saans,,,https://youtu.be/7dTboaP-u9g,,,,
-495,Gathe Raho,2021-22,1,,UTD Dhunki,,,,,,https://www.instagram.com/p/Cb-4afFvVZM/,
-496,Gathe Raho,2021-22,2,,CWRU Dhamakapella,,,,,,https://www.instagram.com/p/Cb-4afFvVZM/,
-497,Gathe Raho,2021-22,3,,Stanford Raagapella,,,,,,https://www.instagram.com/p/Cb-4afFvVZM/,
-498,Gathe Raho,2021-22,,,Sur Taal Laya A Cappella,,,,,,https://www.instagram.com/p/CbixUtXFfyA/,
-499,Gathe Raho,2021-22,,,Basmati Beats,,,,,,https://www.instagram.com/p/CbixUtXFfyA/,
-500,Gathe Raho,2021-22,,,Taza Tal,,,,,,https://www.instagram.com/p/CbixUtXFfyA/,
-501,Gathe Raho,2023-24,1,7,UW Awaaz,,,https://youtu.be/qFmUYCQSMHA,,,,
-502,Gathe Raho,2023-24,2,6,TAMU Swaram,,,,,,,
-503,Gathe Raho,2023-24,3,4,UMiami Tufaan,,,,,,,
-504,Gathe Raho,2023-24,,8,UTD Dhunki,,,,,,,
-505,Gathe Raho,2023-24,,1,Purdue Taal,,,,,,,
-506,Gathe Raho,2023-24,,3,Jhankaar,,,,,,,
-507,Gathe Raho,2023-24,,5,Penn State Fanaa,,,,,,,
-508,Gathe Raho,2023-24,,2,Dil Se,,,,,,,
+495,Gathe Raho,2021-22,1,6,UTD Dhunki,,,,54:27,,,
+496,Gathe Raho,2021-22,2,5,CWRU Dhamakapella,,,,46:13,,,
+497,Gathe Raho,2021-22,3,2,Stanford Raagapella,,,,17:44,,,
+498,Gathe Raho,2021-22,,3,Sur Taal Laya A Cappella,,,,27:20,,,
+499,Gathe Raho,2021-22,,4,Basmati Beats,,,,36:52,,,
+500,Gathe Raho,2021-22,,1,Taza Tal,,,,8:31,,,
+501,Gathe Raho,2023-24,1,7,UW Awaaz,,,https://youtu.be/qFmUYCQSMHA,1:37:08,,,
+502,Gathe Raho,2023-24,2,6,TAMU Swaram,,,,1:29:09,,,
+503,Gathe Raho,2023-24,3,4,UMiami Tufaan,,,,42:39,,,
+504,Gathe Raho,2023-24,,8,UTD Dhunki,,,,1:49:52,,,
+505,Gathe Raho,2023-24,,1,Purdue Taal,,,,6:49,,,
+506,Gathe Raho,2023-24,,3,Jhankaar,,,,30:56,,,
+507,Gathe Raho,2023-24,,5,Penn State Fanaa,,,,53:38,,,
+508,Gathe Raho,2023-24,,2,Dil Se,,,,19:28,,,
 509,USC Mehfil,2023-24,1,8,Anokha,,,https://youtu.be/CuMXMHyuBAA,,,,
 510,USC Mehfil,2023-24,2,2,UW Awaaz,,,https://youtu.be/P4jwciI_tQw,,,,
 511,USC Mehfil,2023-24,3,1,UCLA Naya Zamaana,,,https://youtu.be/nib1pqpxZfc,,,,
@@ -513,14 +513,14 @@ id,competition,season,placement,show_order,team,title,set,video_url,timestamp,no
 516,USC Mehfil,2023-24,,7,Basmati Beats,,,https://youtu.be/j3jIcdDsH3o,,,,
 517,USC Mehfil,2023-24,,9,Astha A Cappella,,,https://youtu.be/BvPz1vzlPPg,,,,
 518,USC Mehfil,2023-24,,10,Emory Suri,,,https://youtu.be/slml5M4qJC0,,,,
-519,Davis Dhwani,2023-24,1,3,CWRU Dhamakapella,,,,,,,
-520,Davis Dhwani,2023-24,2,5,Hum A Cappella,,,,,,,
-521,Davis Dhwani,2023-24,3,7,Asli Baat,,,https://youtu.be/FLyXtpUCRB4,,,,
-522,Davis Dhwani,2023-24,,1,Rutgers RAAG,,,,,,,
-523,Davis Dhwani,2023-24,,2,UCLA Naya Zamaana,,,,,,,
-524,Davis Dhwani,2023-24,,4,JHU Kranti,,,,,,,
-525,Davis Dhwani,2023-24,,6,Taza Tal,,,,,,,
-526,Davis Dhwani,2023-24,,8,Ravaani,,,,,,,
+519,Davis Dhwani,2023-24,1,3,CWRU Dhamakapella,,,,32:55,,,
+520,Davis Dhwani,2023-24,2,5,Hum A Cappella,,,,59:49,,,
+521,Davis Dhwani,2023-24,3,7,Asli Baat,,,https://youtu.be/FLyXtpUCRB4,1:39:01,,,
+522,Davis Dhwani,2023-24,,1,Rutgers RAAG,,,,6:41,,,
+523,Davis Dhwani,2023-24,,2,UCLA Naya Zamaana,,,,20:23,,,
+524,Davis Dhwani,2023-24,,4,JHU Kranti,,,,45:30,,,
+525,Davis Dhwani,2023-24,,6,Taza Tal,,,,1:11:53,,,
+526,Davis Dhwani,2023-24,,8,Ravaani,,,,1:51:41,,,
 527,Jeena,2023-24,1,6,Illini Awaaz,,,https://youtu.be/Krx9UQhVYEE,,,,
 528,Jeena,2023-24,2,4,TAMU Swaram,,,https://youtu.be/-SnFwrh4ANk,,,,
 529,Jeena,2023-24,3,3,UTD Dhunki,,,https://youtu.be/-S000FNYfVU,,,,
@@ -623,3 +623,39 @@ id,competition,season,placement,show_order,team,title,set,video_url,timestamp,no
 626,Steel City Sapna,2022-23,,8,Basmati Beats,,,https://youtu.be/MZqyl3NPhMw,,,,
 627,Awaazein,2022-23,,2,UMass Rang,,,https://youtu.be/gcKGdoG-iOQ,,,,
 628,Awaazein,2022-23,,8,UCSD Sitaare,,,https://youtu.be/Uy7YPIuE5wE,,,,
+629,Gathe Raho,2022-23,,,Illini Awaaz,,,,,,https://www.instagram.com/p/CnzZfJsOxNO/,
+630,Gathe Raho,2022-23,,,Spartan Sur,,,,,,https://www.instagram.com/p/Cn5xtSpsKL1/,
+631,USC Mehfil,2022-23,,1,Ravaani,,,,3:42,,,
+632,USC Mehfil,2022-23,,2,Sitaare,,,,14:27,,,
+633,USC Mehfil,2022-23,,4,UMiami Tufaan,,,,35:53,,,
+634,USC Mehfil,2022-23,,5,MN Fitoor,,,,46:20,,,
+635,USC Mehfil,2022-23,,7,Stanford Raagapella,,,,1:10:12,,,
+636,USC Mehfil,2022-23,,8,Raaga at UCR,,,,1:21:48,,,
+637,USC Mehfil,2022-23,,9,UCI Haath,,,,1:32:38,,,
+638,Sangeet Saagar,2022-23,,1,Sur Taal Laya A Cappella,,,,,,,
+639,Sangeet Saagar,2022-23,,2,Ektaal,,,,,,,
+640,Sangeet Saagar,2022-23,,4,Spartan Sur,,,,,,,
+641,Sangeet Saagar,2022-23,,5,Pitt Avaaz,,,,,,,
+642,Jeena,2022-23,,1,CMU Saans,,,https://youtu.be/BGzN8HHCXAI,,,,
+643,Jeena,2022-23,,4,Purdue Taal,,,https://youtu.be/HRWpL4RDivo,,,,
+644,Jeena,2022-23,,6,Duke Deewana,,,https://youtu.be/ZJQnvm4Vr7M,,,,
+645,Awaazein,2021-22,,2,Dil Se,,,https://youtu.be/_TOa4jrNznQ,,,,
+646,Awaazein,2021-22,,5,UC Davis Jhankaar,,,https://youtu.be/WBhI_gHvAL8,,,,
+647,Awaazein,2021-22,,6,CMU Saans,,,https://youtu.be/JmrOtGq1GY0,,,,
+648,Jeena,2021-22,,1,SLU Astha,,,,16:55,,,
+649,Jeena,2021-22,,7,CMU Saans,,,,1:57:56,,,
+650,Steel City Sapna,2021-22,,1,Sur Taal Laya A Cappella,,,https://youtu.be/HlJ7ev9W0vk,,,,
+651,Steel City Sapna,2021-22,,4,JHU Kranti,,,https://youtu.be/z3RQ4hzjSqk,,,,
+652,Steel City Sapna,2021-22,,6,Spartan Sur,,,https://youtu.be/L2fByPwTNKI,,,,
+653,Steel City Sapna,2021-22,,7,Taza Tal,,,https://youtu.be/qbxRzDj6sMc,,,,
+654,Sangeet Saagar,2021-22,,4,Illini Awaaz,,,,,,,
+655,Sangeet Saagar,2021-22,,5,JHU Kranti,,,,,,,
+656,Steel City Sapna,2020-21,,1,Stanford Raagapella,,,,,,,
+657,Steel City Sapna,2020-21,,2,Sur Taal Laya A Cappella,,,,,,,
+658,Steel City Sapna,2020-21,,4,NYU Masti,,,,,,,
+659,Steel City Sapna,2020-21,,5,RPI Raaga,,,,,,,
+660,Steel City Sapna,2020-21,,6,UC Junoon,,,,,,,
+661,Steel City Sapna,2020-21,,8,Drexel Dhvani,,,,,,,
+662,Sangeet Saagar,2020-21,,1,UCSB Ravaani,,,,6:09,,,
+663,Sangeet Saagar,2020-21,,3,UCI Andaaz,,,,12:45,,,
+664,Sangeet Saagar,2020-21,,4,Sur Taal Laya A Cappella,,,,16:08,,,

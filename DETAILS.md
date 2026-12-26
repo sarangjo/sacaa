@@ -8,11 +8,11 @@ How the archive's data is organized and built. Keep this up to date as the proje
 
 Ekta's data needs cleaning before it can be used: some organizations are duplicated, and some instances are attached to the wrong organization. So it comes in three steps, each its own set of CSVs under `data/ekta/`:
 
-| Step | Where | What it is | Edit it? |
-|---|---|---|---|
-| Export | `raw/` | Ekta's organization instances, exactly as fetched | No: re-export |
-| Fixes | `fixes.csv` | Your corrections to the export | **Yes** |
-| Clean | `clean/` | The export with the fixes applied: one row per team, per competition, per competition season | No: generated |
+| Step   | Where       | What it is                                                                                   | Edit it?      |
+| ------ | ----------- | -------------------------------------------------------------------------------------------- | ------------- |
+| Export | `raw/`      | Ekta's organization instances, exactly as fetched                                            | No: re-export |
+| Fixes  | `fixes.csv` | Your corrections to the export                                                               | **Yes**       |
+| Clean  | `clean/`    | The export with the fixes applied: one row per team, per competition, per competition season | No: generated |
 
 1. **Export a snapshot.** This is read-only. Only public fields are requested: names, seasons, circuits, affiliations, locations and `elevated`; each organization's own contact details (`info.contact`: email, Facebook, Instagram, Twitter, Snapchat, TikTok); team details (gender, colors, logo, website, founded year, music links); competition details (logo, date, venue, format, host, livestream). Long free text (bios and blurbs) is left out for now. Users, memberships, payment and registration details, and join codes are never fetched.
 
@@ -29,6 +29,7 @@ Ekta's data needs cleaning before it can be used: some organizations are duplica
    A team is included if its circuit matches. A competition is included if any of its circuits matches, and keeps all of them (Mehfil@UCSB stays "A Cappella; Fusion"). Ekta's labels aren't fetched: designations come only from `event_designations.csv`.
 
    This writes `data/ekta/raw/` and then runs the cleaning step, printing what needs attention.
+
 2. **Fix what's wrong** in `data/ekta/fixes.csv`, then re-run the cleaning step to check (no Ekta access needed):
 
    ```bash
@@ -37,12 +38,12 @@ Ekta's data needs cleaning before it can be used: some organizations are duplica
 
    Each row is one fix, with the columns `action`, `target`, `field`, `value`, `notes`. Targets are Ekta IDs, either an organization ID or an organization instance ID (both appear in the clean files and in the messages).
 
-   | Action | Target | Value | Use it when |
-   |---|---|---|---|
-   | `merge` | organization | organization to keep | Two organizations are the same team or competition. All the target's instances move to the one you keep. |
-   | `move` | instance | organization | An instance is attached to the wrong organization. A value that isn't an existing ID splits the instance off into a new organization. |
-   | `drop` | instance or organization | | Test data or junk. |
-   | `set` | instance or organization | new value, with the column name in `field` | A field is wrong, e.g. `set,<id>,date,2023-02-18,`. On an organization, it changes every instance. |
+   | Action  | Target                   | Value                                      | Use it when                                                                                                                           |
+   | ------- | ------------------------ | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+   | `merge` | organization             | organization to keep                       | Two organizations are the same team or competition. All the target's instances move to the one you keep.                              |
+   | `move`  | instance                 | organization                               | An instance is attached to the wrong organization. A value that isn't an existing ID splits the instance off into a new organization. |
+   | `drop`  | instance or organization |                                            | Test data or junk.                                                                                                                    |
+   | `set`   | instance or organization | new value, with the column name in `field` | A field is wrong, e.g. `set,<id>,date,2023-02-18,`. On an organization, it changes every instance.                                    |
 
    Fixes are applied in that order (merges, then moves, drops, sets). A fix whose target is no longer in the export (because it was fixed in Ekta itself) is reported as `ekta_fix_unused` and otherwise ignored.
 
@@ -51,6 +52,7 @@ Ekta's data needs cleaning before it can be used: some organizations are duplica
    - `ekta_similar_names`: near-identical names.
    - `ekta_duplicate_season`: one organization with two instances in the same season. It keeps the newest; `drop` or `move` the other.
    - `ekta_bad_date` and `ekta_date_outside_season`: dates that can't be read or don't fit their season, often a sign of an instance in the wrong season or organization.
+
 3. **Rebuild.** The build re-runs the cleaning step every time, so `clean/` never goes stale. Then it:
    - matches SACAA teams and competitions to Ekta organizations by any name they've used, and creates the Ekta organizations that have no match. A team with no exact match is also linked to an Ekta team at the same school whose name ends with its own, or the reverse, ignoring a trailing "A Cappella": UCB Dil Se and "Dil Se", or Raagapella and "Stanford Raagapella". Each of these is listed as `ekta_matched_by_school` so you can check it. The school comes from Ekta's affiliation: a school's short name, full name or alias in `schools.csv`, or the one school whose full name starts with it ("University of Maryland" → University of Maryland, College Park). Matches are saved in the database (`team.ekta_org_id`, the `ekta_links` view), not in your CSVs; fill in `ekta_org_id` yourself only to fix one;
    - **teams:** compresses each Ekta team's seasons into one `team`, with the details of its latest season (gender, colors, logo, website, founded year, Spotify/YouTube/Apple Music/SoundCloud/Amazon Music links, and contact details: email, Facebook, Instagram, Twitter, Snapchat, TikTok) and its first and last Ekta seasons. Ekta's other names become aliases. Where `teams.csv` already gives a school or founded year, that wins; otherwise the school is filled in when the affiliation matches a school's short name, full name or alias in `schools.csv`. A team's location is its school's (city, state and map position), so Ekta's affiliation, city and state aren't kept. An Ekta team whose affiliation matches no school is reported as `ekta_team_no_school`, with how to fix it: add the school or an alias to `schools.csv`, or set the team's school in `teams.csv`;
@@ -80,6 +82,7 @@ Every row also has an `id`, the first column: a whole number, unique within its 
   ```
 
   The build stops on a blank id, an id that isn't a whole number (`02` isn't), or two rows with the same id. For a copied row, blank the copy's id and run `fill`. The editor numbers the rows it adds itself.
+
 - **Checking for gaps:** the build doesn't care about gaps, but to list them (exits with status 1 if there are any):
 
   ```bash
@@ -105,6 +108,7 @@ Every row also has an `id`, the first column: a whole number, unique within its 
   - `awards_source`: the awards.
 
   Each is written like a citation (see [Sources](#sources)): a key from `sources.csv` or a URL, optionally followed by a space and a locator, e.g. `https://youtu.be/live 2:41:10` for the results announced in the livestream. It's a primary source, and it backs that part for every performance or award at the event: `placings_source` is a source for every performance's `placement` there, `lineup_source` for every `show_order` (and, since a running order lists every team, for every performance's team too), `teams_source` for every performance's team, and `awards_source` for every award row. A source for just one performance (a team's own post about its placing) goes in that performance's `source` in `performances.csv`, and the event's other sources (for its date, venue and so on) in its own `source` and `secondary_source`. The build stops for more than one source in a column (a `;`), for `[columns]` (the column already says what it backs), for any of them on a cancelled event, and for `placings_source` on an event marked `no_placings` or `awards_source` on one marked `no_awards`. One given before that part of the results is recorded (a `placings_source` with no placings yet) is reported as `event_link_without_results`, a reminder to add them from it. `reports/issues.md` lists the events with results but a missing source: `teams_source` once any team is in (unless the event has a `lineup_source`, which lists them all), `lineup_source` once any show order is, `placings_source` once any placing is, `awards_source` once any award is.
+
 - **`links.csv`**: extra videos and pages, for the whole event or for one `team`. `kind` is one of: `video`, `alternate`, `part` (with the part number in `notes`), `livestream`, `event page`. A page that backs up a fact isn't a link: cite it in the `source` or `secondary_source` column of the row it backs (in `events.csv` for the whole event). A `source` row here stops the build. A team's link belongs to its performance at that event (the team needs a `performances.csv` row), so a performance can have any number of videos: its main `video_url` in `performances.csv`, its set in the event's livestream (its `timestamp`), then one `links.csv` row for each other video (an alternate angle, each part of a multi-part upload). The `performance_videos` view lists them together, the links in order of their ids (normally the order they were added). An event's main video is its `livestream` in `events.csv`. The build holds these to one shape:
   - `kind` must be one of `alternate`, `part`, `video`, `livestream`, `event page`, and `url` holds one link.
   - A video is listed once per performance (or event): a link that repeats the main video, or another link, stops the build. The same YouTube video written two ways (`youtu.be/x`, `youtube.com/watch?v=x&t=30`) counts as one.
@@ -138,12 +142,14 @@ A **primary source** is where a fact was originally published: the competition's
   - `anahat-2019-video 1:02:15`
   - `https://www.instagram.com/p/abc123`
   - `asa-xlsx A3!L7`
+
 - **What a citation backs:** a citation with nothing more backs the whole row. One that backs only some of the row's facts ends with those columns, in square brackets, separated by commas:
   - `results-post [placement]`: the results post gives the placement; the show order and the rest come from elsewhere.
   - `https://youtu.be/abc 1:02:15 [show_order, video_url]`: the livestream gives the slot and the video.
   - `program-pdf p. 2 [date, venue, address]` in `events.csv`: the program gives the date and venue.
 
   The names are the file's own column names (any but `id`, `notes`, `source` and `secondary_source`), written exactly: `[venue]` doesn't also cover `address`. A name that isn't one of them, or empty brackets, stops the build, with the list of names that file allows. Something the build works out from a column, like a performance's place in the livestream from its `timestamp`, is backed by citing that column. A source can back a column that's blank in the row (a results post that shows a team didn't place); it has no footnote on the site, since there's no fact to put it by.
+
 - **Every converted row** cites `asa-xlsx` plus its original cell as its `secondary_source`. The `source` column starts empty; fill it in as you trace facts back to their primary sources.
 - **Coverage:** the "Primary sources" table in `reports/info.md` shows how many records cite one, and "Sources by fact" how many of the teams that competed, show orders, placements, awards, event dates and event venues a primary source backs (the event's results source for that part, a citation naming the column, or one for the whole row). `reports/issues.md` lists the events missing a results source.
 - **An unknown key** stops the build.
@@ -196,7 +202,7 @@ The editor is a small web app of its own, on this computer only, for adding and 
 uv run python -m sacaa.editor          # http://127.0.0.1:8010
 ```
 
-It restarts by itself when its code or templates change (`--no-reload` turns that off). `--port` picks another port, and `--site` says where Datasette is (http://127.0.0.1:8001 by default), for the **Site ↗** links. Datasette's menu (top right) has an **Editor** link to it; set `SACAA_EDITOR_URL` if it runs somewhere else.
+It restarts by itself when its code or templates change (`--no-reload` turns that off). `--port` picks another port, and `--site` says where Datasette is (http://127.0.0.1:8001 by default), for the **Site ↗** links.
 
 **How it works.** The CSVs stay the source of truth. Every change is written to the CSVs in `data/` and the database is rebuilt, so the site shows it on its next page load. If the build rejects a change, every file it touched is put back as it was and the reason is shown next to the form, with what you typed still in it. New warnings the change caused are shown at the top of the next page. Rows are found by their id where a file has ids (see `ids` below), and only the lines that change are rewritten: every other line keeps its exact text. A row that changed after its page was loaded (another edit, or the file edited by hand) is never overwritten: reload and make the change again. A file open in LibreOffice (it has a `.~lock.<name>#` file beside it) is never written, since saving it there afterwards would undo the editor's change: close it there and try again. There's no undo for an edit or a delete (only for a row just added); `git diff data/` shows what changed.
 
@@ -227,6 +233,7 @@ It restarts by itself when its code or templates change (`--no-reload` turns tha
   - **Back** adds nothing and returns to the event with what you typed.
 
   Undo after creating a team removes the team from `teams.csv` along with the performance, unless the team has other performances by then.
+
 - **A team or award's row** (`.../performances/<id>`, `.../awards/<id>`, from **Edit**) shows the row as written and a form for it:
   - **Save** rewrites only that line and rebuilds.
   - A team's form also lists its links, which can be changed the same way: clear a link's URL to remove it, or fill in the empty row (or **Add another link**) to add one. Only the links you changed are rewritten.
@@ -244,7 +251,7 @@ It restarts by itself when its code or templates change (`--no-reload` turns tha
 
 The editor writes to `data/` and has no login, so it's for this computer only: it listens on 127.0.0.1, and it turns away a form posted from another site (by the browser's `Origin` and `Sec-Fetch-Site` headers), since any web page could otherwise post to a server on this computer. It's never part of the public site. Its pages are `sacaa/editor.py` with templates in `sacaa/templates/editor/`; every change it makes, with its checks, is in `sacaa/edits.py`, apart from any page, so a script can make the same changes.
 
-`plugins/` also holds `sacaa_links.py`, which only changes how cells look. On its own, Datasette links a cell only when the whole value is one URL, so a note or a source that mentions a link or two showed as plain text. The plugin keeps the text as written and makes each URL in it a link. It writes nothing, so it's safe on a public server; the public site gets it and `sacaa_web.py` (the archive's pages, below), nothing else. `sacaa_editor.py` only adds the **Editor** link to the local Datasette's menu.
+`plugins/` also holds `sacaa_links.py`, which only changes how cells look. On its own, Datasette links a cell only when the whole value is one URL, so a note or a source that mentions a link or two showed as plain text. The plugin keeps the text as written and makes each URL in it a link. It writes nothing, so it's safe on a public server; the public site gets it and `sacaa_web.py` (the archive's pages, below), nothing else.
 
 ## The archive's pages
 
@@ -262,6 +269,7 @@ Besides Datasette's tables, the site has its own pages for readers, at the top o
 - **`/map`:** teams at their schools and competitions at their host school (a competition held somewhere new each year at its latest event's school), each kind in its own color, in groups that split up as you zoom in. The legend above the map says what each color means, and its boxes show or hide each kind. Click one for a popup with its logo and a link to its page.
 
 **Circuits.** The data only makes sense within a circuit, so the site shows one at a time: A Cappella by default. The menu at the right of the header picks one or more (tick them and press **Show**; **only** next to one shows just it; **All circuits** shows everything). Circuits with no teams or competitions yet are listed last but can't be picked. The choice is kept in a cookie (`sacaa_circuits`) for a year.
+
 - **The list pages show only what's in the circuits:** the home page (its counts and latest results), `/teams`, `/competitions`, `/seasons` (the seasons listed, and each season's events), `/songs` (songs in sets of their teams, with the counts of those) and `/map`, each saying "Showing A Cappella only" with a link to show all of them.
 - **A competition is in its circuits** (`competitions.csv`'s `circuit`, so a competition in two shows in either). **A team is in its own circuit, and in the circuit of any competition it competed at**: Fusion has no teams of its own, so its teams are the Classical and A Cappella teams at its competitions.
 - **A team, competition, event or song page always shows in full**, so a link to one works whatever its reader is looking at. When it's outside their circuits, a note at the top says so ("This is a Classical team, outside the circuits you're looking at (A Cappella)") with links to look at that circuit instead or add it. An event's page lists every team at it, whatever their circuit.
@@ -283,7 +291,7 @@ The site can be shared read-only on Heroku, behind one shared login. `sacaa/publ
 What the folder holds (`dist/heroku/`, ignored by git):
 
 - **`sacaa.db`:** a copy of the built database, exactly as you see it locally: every table and column, including the contact details from Ekta.
-- **`plugins/`:** only `sacaa_links.py` and `sacaa_web.py`, with what the latter loads (`sacaa/web.py` and `sacaa/templates/web/`, copied into the folder). The editor is a separate app (`sacaa/editor.py`) that is never copied, and `sacaa_editor.py` (its link in Datasette's menu) stays behind too, so the site can't change anything and has no **Editor** link; Datasette opens the database read-only (`-i`) and only runs `SELECT` queries.
+- **`plugins/`:** only `sacaa_links.py` and `sacaa_web.py`, with what the latter loads (`sacaa/web.py` and `sacaa/templates/web/`, copied into the folder). The editor is a separate app (`sacaa/editor.py`) that is never copied, so the site can't change anything; Datasette opens the database read-only (`-i`) and only runs `SELECT` queries.
 - **`metadata.json`:** `metadata.yml`, plus the login settings.
 - **`requirements.txt`, `.python-version`, `Procfile`:** what Heroku needs to run it as a Python app, with the same Datasette and map plugin versions as here.
 
