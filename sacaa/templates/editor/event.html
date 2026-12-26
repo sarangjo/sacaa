@@ -98,17 +98,19 @@
 
 <h2 id="teams">Teams <span class="meta">({{ placings|length }})</span>
   {%- if placings and not ordering and placings|selectattr("row_id")|list %}
-  <a class="small" href="{{ here }}?edit=order#teams">Edit all places and slots</a>{% endif %}</h2>
+  <a class="small" href="{{ here }}?edit=order#teams">Edit all {{ order_what }}</a>{% endif %}</h2>
 {% if placings %}
 {% if ordering %}
 <form action="{{ here }}/order" method="post" class="order">
   {% if error and error[0] == "order" %}<p class="error">{{ error[1] }}</p>{% endif %}
-  <p class="meta small">Type every team's place and slot, then save them all at once (one rebuild). Leave a place blank
+  <p class="meta small">Type every team's place and slot{% if e.livestream or e.parts %} and where its set starts in the
+  livestream{% endif %}, then save them all at once (one rebuild). Leave a place blank
   for a team that competed but didn't place, and a slot blank if it isn't known; the slot is the team's place in the
-  running order (1 = first on stage).{% if e.no_placings %} This event gave no placings, so every place stays blank.{% endif %}</p>
+  running order (1 = first on stage).{% if e.livestream %} The time is like 1:02:15 (or 2:15 under an hour).{% elif e.parts %} The livestream is in
+  parts, so name the part, as its link's notes do, then the time in it: Part 2 1:02:15.{% endif %}{% if e.no_placings %} This event gave no placings, so every place stays blank.{% endif %}</p>
 {% endif %}
 <table class="list teams">
-  <thead><tr><th>Result</th><th>Slot</th><th>Team</th><th>Videos</th><th>Notes</th><th>Source</th><th>Secondary source</th><th></th></tr></thead>
+  <thead><tr><th>Result</th><th>Slot</th><th>Team</th>{% if ordering and (e.livestream or e.parts) %}<th>Livestream time</th>{% endif %}<th>Videos</th><th>Notes</th><th>Source</th><th>Secondary source</th><th></th></tr></thead>
   <tbody>
   {% for r in placings %}
   <tr>
@@ -123,6 +125,8 @@
     <td>{{ r.show_order or "" }}</td>
     {% endif %}
     <td>{% if r.team_url %}<a href="{{ r.team_url }}">{{ r.team }}</a>{% else %}{{ r.team or "" }}{% endif %}{% if r.title %} <span class="meta">({{ r.title }})</span>{% endif %}</td>
+    {% if ordering and (e.livestream or e.parts) %}<td>{% if r.row_id %}<input type="text" class="cell time" name="timestamp-{{ r.row_id }}"
+      value="{{ r.order.timestamp }}" aria-label="Livestream time of {{ r.team }}" placeholder="{{ '1:02:15' if e.livestream else 'Part 1 1:02:15' }}">{% endif %}</td>{% endif %}
     <td>{{ videos(r.videos) }}</td>
     <td>{{ r.notes or "" }}</td>
     <td class="src">{{ sources(r.source) }}</td>
@@ -134,7 +138,7 @@
   </tbody>
 </table>
 {% if ordering %}
-  <button type="submit" class="primary">Save places and slots</button> <a href="{{ here }}#teams">Cancel</a>
+  <button type="submit" class="primary">Save {{ order_what }}</button> <a href="{{ here }}#teams">Cancel</a>
 </form>
 {% endif %}
 {% else %}
@@ -167,7 +171,8 @@
   didn't place{% if e.no_placings %} (this event gave no placings, so every team's place is blank){% endif %}; two teams with the same place is a tie. The slot is the team's place in the running order (1 = first
   on stage); leave it blank if it isn't known. Title or theme is the set's name, if it had one (e.g. Kahaani). Set is blank when the team performed its main set of the season (its set list is
   entered once per season, from Set list above), or a set's label, or <code>none</code>. Livestream time is where the set
-  starts in the event's livestream (e.g. 1:02:15){% if not e.livestream %}; this event has no livestream yet, so add
+  starts in the event's livestream (e.g. 1:02:15){% if e.parts and not e.livestream %}; this event's livestream is in
+  parts, so name the part first (e.g. Part 2 1:02:15){% elif not e.livestream %}; this event has no livestream yet, so add
   it in the details above first{% endif %}.</p>
 </form>
 

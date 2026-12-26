@@ -72,6 +72,7 @@
   table.list td.actions { white-space: nowrap; }
   table.list td.none { color: var(--bad); }
   table.list input.cell { width: 3.5em; }
+  table.list input.cell.time { width: 8em; }
   h2 a.small { font-weight: normal; margin-left: 0.6em; }
   .filter { width: 22em; margin: 0.3em 0 0.6em; }
   .filter-by { margin: 0.3em 0 0.6em 0.5em; }
@@ -101,20 +102,22 @@
 {% block content %}{% endblock %}
 </main>
 <script>
-// Filters for the table whose id is their data-filter. A box shows only the rows with what's
-// typed in them; a select with data-by="<attr>" only the rows whose data-<attr> (a list of
-// values separated by spaces) has the chosen value. A data-count="<table id>" says how many show.
+// Filters for the table whose id is their data-filter. A search box shows only the rows with
+// what's typed in them; a select or a checkbox with data-by="<attr>" only the rows whose
+// data-<attr> (a list of values separated by spaces) has the chosen value (a checkbox's value,
+// while it's ticked). A data-count="<table id>" says how many show.
 new Set([...document.querySelectorAll("[data-filter]")].map(f => f.dataset.filter)).forEach(id => {
   const rows = [...document.getElementById(id).tBodies[0].rows];
-  const boxes = [...document.querySelectorAll(`input[data-filter="${id}"]`)];
-  const selects = [...document.querySelectorAll(`select[data-filter="${id}"]`)];
+  const boxes = [...document.querySelectorAll(`input[type=search][data-filter="${id}"]`)];
+  const selects = [...document.querySelectorAll(`select[data-filter="${id}"], input[type=checkbox][data-filter="${id}"]`)];
+  const chosen = s => s.type === "checkbox" ? (s.checked ? s.value : "") : s.value;
   const count = document.querySelector(`[data-count="${id}"]`);
   const apply = () => {
     const words = boxes.flatMap(b => b.value.toLowerCase().split(/\s+/).filter(Boolean));
     rows.forEach(r => {
       const t = r.textContent.toLowerCase();
       r.hidden = !words.every(w => t.includes(w)) ||
-                 !selects.every(s => !s.value || (r.dataset[s.dataset.by] || "").split(" ").includes(s.value));
+                 !selects.every(s => !chosen(s) || (r.dataset[s.dataset.by] || "").split(" ").includes(chosen(s)));
     });
     const shown = rows.filter(r => !r.hidden).length;
     if (count) count.textContent = shown === rows.length ? `(${rows.length})` : `(${shown} of ${rows.length})`;

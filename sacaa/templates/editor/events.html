@@ -4,26 +4,47 @@
 {% block content %}
 <h1>Events <span class="meta" data-count="events">({{ events|length }})</span></h1>
 <input type="search" class="filter" data-filter="events" placeholder="Filter: a name, a season…" autofocus>
-<select class="filter-by" data-filter="events" data-by="circuits" aria-label="Circuit">
+<select class="filter-by" id="circuit" data-filter="events" data-by="circuits" aria-label="Circuit">
   <option value="">All circuits</option>
   {% for c in circuits %}<option value="{{ c.id }}">{{ c.name }} ({{ c.events }})</option>{% endfor %}
 </select>
-<table class="list" id="events">
-  <thead><tr><th>Event</th><th>Date</th><th class="num" title="How many of the event's teams have a show order (their slot in the running order), of how many teams">Show orders</th><th class="num">Awards</th><th class="num">Results sources</th><th>Livestream</th><th>Playlist</th><th>Defined in</th></tr></thead>
+<label class="filter-by"><input type="checkbox" id="to-fill-in" data-filter="events" data-by="toFillIn" value="yes" checked>
+  Only what's left to fill in</label>
+<p class="meta small" id="to-fill-in-help">Past A Cappella events where a team has no show order, there are no awards
+  (unless the event gave none), there's no livestream, playlist or livestream in parts, or there's a livestream
+  but a team has neither a video nor a timestamp in it. Untick to see every event.</p>
+<table class="list show-missing" id="events">
+  <thead><tr><th>Event</th><th>Date</th><th class="missing">Missing</th><th class="num">Awards</th><th class="num">Results sources</th><th>Defined in</th></tr></thead>
   <tbody>
   {% for e in events %}
-  <tr data-circuits="{{ e.circuits or '' }}">
+  <tr data-circuits="{{ e.circuits or '' }}" data-to-fill-in="{{ 'yes' if e.to_fill_in else '' }}">
     <td><a href="{{ p.event_url(e.competition_id, e.season) }}">{{ e.name }}</a>
       {% if e.status != "held" %} <span class="chip bad">{{ e.status }}</span>{% endif %}</td>
     <td>{{ e.date|nice_date }}</td>
-    <td class="num{% if e.teams and not e.show_orders %} none{% endif %}">{% if e.teams %}{{ e.show_orders }} of {{ e.teams }}{% endif %}</td>
+    <td class="missing">{{ e.missing|join(", ") if e.to_fill_in }}</td>
     <td class="num">{{ e.awards or "" }}</td>
     <td class="num">{{ e.results_sources or "" }}{% if e.results_sources %} of 4{% endif %}</td>
-    <td>{% if e.livestream %}<a href="{{ e.livestream }}" target="_blank" rel="noopener">open ↗</a>{% endif %}</td>
-    <td>{% if e.playlist %}<a href="{{ e.playlist }}" target="_blank" rel="noopener">open ↗</a>{% endif %}</td>
     <td class="meta small">{{ e.data_ref if e.data_ref.startswith("data/") else "Ekta only" }}</td>
   </tr>
   {% endfor %}
   </tbody>
 </table>
+{% endblock %}
+{% block script %}
+<style>#events:not(.show-missing) .missing { display: none; }</style>
+<script>
+// The to-fill-in list is A Cappella only, so the circuit menu waits until it's unticked; the
+// Missing column is only for that list.
+(() => {
+  const box = document.getElementById("to-fill-in"), circuit = document.getElementById("circuit");
+  const help = document.getElementById("to-fill-in-help"), table = document.getElementById("events");
+  const sync = () => {
+    circuit.disabled = box.checked; help.hidden = !box.checked;
+    table.classList.toggle("show-missing", box.checked);
+    if (box.checked && circuit.value) { circuit.value = ""; circuit.dispatchEvent(new Event("change")); }
+  };
+  box.addEventListener("change", sync);
+  sync();
+})();
+</script>
 {% endblock %}

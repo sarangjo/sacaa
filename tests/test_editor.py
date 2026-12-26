@@ -1,5 +1,6 @@
 """The editor: its changes to the CSVs (sacaa/edits.py) and its pages (sacaa/editor.py)."""
 
+import datetime as dt
 import re
 import sqlite3
 from pathlib import Path
@@ -7,7 +8,7 @@ from pathlib import Path
 import pytest
 
 import sacaa.build as b
-from sacaa import edits, ids
+from sacaa import editor, edits, ids
 
 ROOT = Path(__file__).parent.parent
 
@@ -64,11 +65,13 @@ def test_editing_every_place_and_slot_at_once(data, client):
     url = "/competitions/jeena/2017-18"
     assert "?edit=order" in client.get(url).text and 'name="show_order-' not in client.get(url).text
     page = client.get(url + "?edit=order").text
-    boxes = dict(re.findall(r'name="((?:placement|show_order|version)-\d+)" value="([^"]*)"', page))
+    boxes = dict(re.findall(r'name="((?:placement|show_order|timestamp|version)-\d+)"\s+value="([^"]*)"', page))
     rows = {r.id: r for r in ids.raw_records(csv_path)[2]
             if (r.values["competition"], r.values["season"]) == ("Jeena", "2017-18")}
     assert {int(k.split("-")[1]) for k in boxes} == set(rows)
     assert all(boxes[f"placement-{n}"] == r.values["placement"] for n, r in rows.items())
+    assert all(boxes[f"timestamp-{n}"] == "" for n in rows)        # Jeena 2017-18 has a livestream
+    assert "Edit all places, slots and times" in client.get(url).text
 
     # Nothing typed: nothing written.
     r = client.post(url + "/order", data=boxes)
@@ -78,13 +81,16 @@ def test_editing_every_place_and_slot_at_once(data, client):
     by_place = {r.values["placement"]: n for n, r in rows.items()}
     posted = dict(boxes) | {f"show_order-{n}": str(k) for k, n in enumerate(sorted(rows), 1)}
     posted[f"placement-{by_place['1']}"], posted[f"placement-{by_place['2']}"] = "2", "1"
+    posted[f"timestamp-{by_place['3']}"] = "1:02:15"
     r = client.post(url + "/order", data=posted, follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"].endswith("#teams")
-    assert f"Saved the places and slots of {len(rows)} teams" in client.get(url).text
+    assert f"Saved the places, slots and times of {len(rows)} teams" in client.get(url).text
     with sqlite3.connect(db_path) as db:
         got = {n: db.execute("SELECT show_order FROM performance WHERE id = ?", (n,)).fetchone()[0] for n in rows}
         assert got == {n: k for k, n in enumerate(sorted(rows), 1)}
         assert db.execute("SELECT placement FROM performance WHERE id = ?", (by_place["1"],)).fetchone() == (2,)
+        assert db.execute("SELECT timestamp, livestream_url FROM performance WHERE id = ?", (by_place["3"],)).fetchone() \
+            == ("1:02:15", "https://www.youtube.com/watch?v=k7jCFx5c8BM&t=3735")
     changed = [a for a, b_ in zip(before.splitlines(), csv_path.read_text().splitlines()) if a != b_]
     assert len(changed) == len(rows)
 
@@ -96,11 +102,47 @@ def test_editing_every_place_and_slot_at_once(data, client):
     assert f'name="show_order-{by_place["1"]}" value="9"' in r.text and csv_path.read_text() == after
 
     # A rejected build puts the file back and names the team, not a row id.
-    fresh = dict(re.findall(r'name="((?:placement|show_order|version)-\d+)" value="([^"]*)"',
+    fresh = dict(re.findall(r'name="((?:placement|show_order|timestamp|version)-\d+)"\s+value="([^"]*)"',
                             client.get(url + "?edit=order").text))
     team = rows[by_place["1"]].values["team"]
     r = client.post(url + "/order", data=fresh | {f"show_order-{by_place['1']}": "first"})
     assert r.status_code == 400 and team in r.text and csv_path.read_text() == after
+    r = client.post(url + "/order", data=fresh | {f"timestamp-{by_place['1']}": "soon"})
+    assert r.status_code == 400 and team in r.text and "timestamp" in r.text and csv_path.read_text() == after
+    assert f'name="timestamp-{by_place["1"]}"\n      value="soon"' in r.text
+
+    # A page with no time boxes (an event with no livestream) leaves the times as they are.
+    fresh = {k: v for k, v in re.findall(r'name="((?:placement|show_order|version)-\d+)"\s+value="([^"]*)"',
+                                          client.get(url + "?edit=order").text)}
+    r = client.post(url + "/order", data=fresh | {f"show_order-{by_place['3']}": "7"}, follow_redirects=False)
+    assert r.status_code == 303
+    with sqlite3.connect(db_path) as db:
+        assert db.execute("SELECT show_order, timestamp FROM performance WHERE id = ?", (by_place["3"],)).fetchone() \
+            == (7, "1:02:15")
+
+
+def test_times_in_a_livestream_in_parts(data, client):
+    """With the livestream in parts, the bulk edit's time boxes take the part and the time."""
+    events = data / "results" / "events.csv"
+    events.write_text(events.read_text().replace("https://www.youtube.com/watch?v=k7jCFx5c8BM,", ",", 1))   # Jeena 2017-18
+    links = data / "results" / "links.csv"
+    first_link = next_id(links)
+    with links.open("a") as f:
+        for n in (1, 2):
+            f.write(f"{first_link + n - 1},Jeena,2017-18,,part,https://youtu.be/part{n}part{n}x,Part {n},\n")
+    b.build(data.parent / "t.db", data.parent)
+    url = "/competitions/jeena/2017-18"
+    assert "Edit all places, slots and times" in client.get(url).text
+    page = client.get(url + "?edit=order").text
+    assert 'placeholder="Part 1 1:02:15"' in page and "name the part, as its link's notes do" in page
+    boxes = dict(re.findall(r'name="((?:placement|show_order|timestamp|version)-\d+)"\s+value="([^"]*)"', page))
+    first = min(int(k.split("-")[1]) for k in boxes)
+    r = client.post(url + "/order", data=boxes | {f"timestamp-{first}": "Part 2 3:00"}, follow_redirects=False)
+    assert r.status_code == 303
+    with sqlite3.connect(data.parent / "t.db") as db:
+        assert db.execute("SELECT livestream_part, livestream_url FROM performance WHERE id = ?", (first,)).fetchone() \
+            == ("Part 2", "https://youtu.be/part2part2x?t=180")
+    assert "livestream Part 2 at 3:00" in client.get(url).text
 
 
 def test_team_suggestions_are_the_events_circuit(data, client):
@@ -848,28 +890,77 @@ def test_finding_things(data, client):
     assert "Nothing has “zzz” in its name" in client.get("/search?q=zzz").text
     events = client.get("/events").text
     assert 'href="/competitions/jeena/2017-18"' in events and 'data-filter="events"' in events
-    # How many of each event's teams have a show order.
+    # What each event still lacks, for the to-fill-in list (Jeena 2017-18 has a livestream).
     row = lambda html, name: [re.sub(r"<[^>]+>", "", c).strip() for c in re.findall(
         r"<td[^>]*>(.*?)</td>", re.search(rf'<tr[^>]*>\s*<td><a href="[^"]*">{name}</a>.*?</tr>', html, re.DOTALL).group(0),
         re.DOTALL)]
-    assert row(events, "Jeena 2017-18")[2] == "0 of 3"
-    assert '<td class="num none">0 of 3</td>' in events          # in red
-    assert "<th class=\"num\">Teams</th>" not in events            # the "of 3" says how many teams
+    assert row(events, "Jeena 2017-18")[2] == "show orders (3 of 3 teams), timestamps (3 of 3 teams)"
+    for gone in ("Show orders", "Livestream", "Playlist", "Teams"):
+        assert f">{gone}</th>" not in events
     # The circuit filter: each row says its competition's circuits.
-    assert re.search(r'<tr data-circuits="1">\s*<td><a href="/competitions/jeena/2017-18">', events)
-    assert re.search(r'<select class="filter-by" data-filter="events" data-by="circuits"[^>]*>\s*'
+    assert re.search(r'<tr data-circuits="1"[^>]*>\s*<td><a href="/competitions/jeena/2017-18">', events)
+    assert re.search(r'<select class="filter-by" id="circuit" data-filter="events" data-by="circuits"[^>]*>\s*'
                      r'<option value="">All circuits</option>\s*<option value="1">A Cappella \(\d+\)</option>', events)
-    # Its livestream and playlist, as links (Jeena 2017-18 has a livestream and no playlist).
-    assert row(events, "Jeena 2017-18")[5:7] == ["open ↗", ""]
-    assert '<td><a href="https://www.youtube.com/watch?v=k7jCFx5c8BM" target="_blank" rel="noopener">open ↗</a></td>' in events
     edits.edit_order("Jeena", "2017-18", {r.id: {"version": edits.version(r), "placement": r.values["placement"],
                                                  "show_order": "1" if r.values["placement"] == "1" else ""}
                                           for r in ids.raw_records(data / "results" / "performances.csv")[2]
                                           if (r.values["competition"], r.values["season"]) == ("Jeena", "2017-18")},
                      data.parent / "t.db", data.parent)
     after = client.get("/events").text
-    assert row(after, "Jeena 2017-18")[2] == "1 of 3" and '<td class="num">1 of 3</td>' in after
+    assert row(after, "Jeena 2017-18")[2] == "show orders (2 of 3 teams), timestamps (3 of 3 teams)"
     assert 'href="/teams/umd-anokha"' in client.get("/teams").text
+
+
+def test_events_left_to_fill_in(data, client, monkeypatch):
+    """/events starts on the past A Cappella events still missing a show order, awards, a video,
+    or (with a livestream) a team's video or timestamp."""
+    monkeypatch.setattr(b, "today", lambda: dt.date(2026, 12, 4))
+    events_csv = data / "results" / "events.csv"
+    with events_csv.open("a") as f:
+        f.write(f"{next_id(events_csv)},Jeena,2026-27,2027-02-06,,,,,,held,,,,,,,,,,,\n")    # still to come
+    b.build(data.parent / "t.db", data.parent)
+
+    def flag(name):
+        html = client.get("/events").text
+        return re.search(rf'<tr data-circuits="[^"]*" data-to-fill-in="([^"]*)">\s*<td><a href="[^"]*">{name}</a>',
+                         html).group(1)
+
+    page = client.get("/events").text
+    assert 'id="to-fill-in" data-filter="events" data-by="toFillIn" value="yes" checked' in page
+    assert flag("Jeena 2017-18") == "yes"           # 0 of 3 show orders
+    assert flag("Jeena 2026-27") == ""              # not held yet
+    # The Missing column shows only with the box ticked, and only for the events on the list.
+    assert '<table class="list show-missing" id="events">' in page and "#events:not(.show-missing) .missing" in page
+    assert re.search(r'<a href="[^"]*">Jeena 2026-27</a>.*?<td class="missing"></td>', page, re.DOTALL)
+    # Every team's slot in: Jeena 2017-18 has awards and a livestream, but no team's set is found in it.
+    perfs_csv = data / "results" / "performances.csv"
+    perfs = [r for r in ids.raw_records(perfs_csv)[2]
+             if (r.values["competition"], r.values["season"]) == ("Jeena", "2017-18")]
+    edits.edit_order("Jeena", "2017-18", {r.id: {"version": edits.version(r), "placement": r.values["placement"],
+                                                 "show_order": str(n)} for n, r in enumerate(perfs, 1)},
+                     data.parent / "t.db", data.parent)
+    assert flag("Jeena 2017-18") == "yes"
+    # A timestamp for one team, a video for another, and the third's video in parts: nothing is left.
+    ids.rewrite(perfs_csv, {perfs[0].id: {"timestamp": "12:30"},
+                            perfs[1].id: {"video_url": "https://www.youtube.com/watch?v=aaaaaaaaaaa"}})
+    links_csv = data / "results" / "links.csv"
+    with links_csv.open("a") as f:
+        f.write(f"{next_id(links_csv)},Jeena,2017-18,{perfs[2].values['team']},part,"
+                "https://www.youtube.com/watch?v=bbbbbbbbbbb,Part 1,\n")
+    b.build(data.parent / "t.db", data.parent)
+    assert flag("Jeena 2017-18") == ""
+    assert editor.missing({"teams": 3, "show_orders": 3, "awards": 0, "no_awards": 1,
+                           "livestream": None, "playlist": "https://youtube.com/playlist?list=x", "parts": 0,
+                           "unvideoed": 3}) == []          # no livestream to find the sets in
+    assert editor.missing({"teams": 0, "show_orders": 0, "awards": 0, "no_awards": 0,
+                           "livestream": None, "playlist": None, "parts": 0, "unvideoed": 0}) == ["awards", "livestream or playlist"]
+    assert editor.missing({"teams": 0, "show_orders": 0, "awards": 0, "no_awards": 1,
+                           "livestream": None, "playlist": None, "parts": 2, "unvideoed": 0}) == []   # a livestream in parts
+    assert editor.missing({"teams": 2, "show_orders": 2, "awards": 1, "no_awards": 0, "livestream": None,
+                           "playlist": None, "parts": 2, "unvideoed": 1}) == ["timestamps (1 of 2 teams)"]
+    assert editor.missing({"teams": 2, "show_orders": 2, "awards": 1, "no_awards": 0,
+                           "livestream": "https://www.youtube.com/watch?v=x", "playlist": None, "parts": 0,
+                           "unvideoed": 1}) == ["timestamps (1 of 2 teams)"]
 
 
 def test_forms_from_other_sites_are_turned_away(data, client):

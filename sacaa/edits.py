@@ -460,13 +460,14 @@ def edit_row(form: str, row_id: int, version_seen: str, values: dict[str, str], 
             raise EditError(_plain(str(e), refs)) from None
 
 
-ORDER_FIELDS = ("placement", "show_order")
+ORDER_FIELDS = ("placement", "show_order", "timestamp")   # the bulk edit's columns
 
 
 def edit_order(competition: str, season: str, rows: dict[int, dict[str, str]],
                db_path: Path, reports: Path) -> Edited | None:
-    """Set the place and slot of many of this event's performances at once, in one rebuild:
-    rows is {id: {"version": ..., "placement": ..., "show_order": ...}}. Every row must be
+    """Set the place, slot and livestream time of many of this event's performances at once, in
+    one rebuild: rows is {id: {"version": ..., "placement": ..., "show_order": ..., "timestamp": ...}};
+    a column left out of a row is left as it is. Every row must be
     as it was when the page was loaded; nothing changes if any isn't, or if the build
     rejects the result. Returns None if nothing changed."""
     rel = FORMS["performances"][0]
@@ -475,7 +476,7 @@ def edit_order(competition: str, season: str, rows: dict[int, dict[str, str]],
         for row_id, x in rows.items():
             rec = _check("performances", row_id, x.get("version", ""), competition, season)
             names[f"data/{rel} id {row_id}"] = rec.values.get("team", "").strip() or "this row"
-            new = {c: x.get(c, "").strip() for c in ORDER_FIELDS}
+            new = {c: x[c].strip() for c in ORDER_FIELDS if c in x}
             if any(rec.values.get(c, "").strip() != v for c, v in new.items()):
                 changes[row_id] = new
         if not changes:

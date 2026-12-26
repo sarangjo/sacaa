@@ -239,18 +239,44 @@ async def search(request: Request):
     return render(page, "search.html", {"q": q, "found": found})
 
 
+def missing(e: dict) -> list[str]:
+    """What an event on /events still lacks, as its Missing column says it: a show order for
+    some team, awards (unless it gave none), any video of the whole show (a livestream, a
+    playlist, or a livestream in parts), or, with a livestream (or one in parts), a video or
+    a timestamp in it for some team."""
+    def of_teams(n: int) -> str:
+        return f"{n} of {e['teams']} team{'' if e['teams'] == 1 else 's'}"
+    return [what for what, lacking in (
+        (f"show orders ({of_teams(e['teams'] - e['show_orders'])})", e["teams"] and e["show_orders"] < e["teams"]),
+        ("awards", not e["awards"] and not e["no_awards"]),
+        ("livestream or playlist", not e["livestream"] and not e["playlist"] and not e["parts"]),
+        (f"timestamps ({of_teams(e['unvideoed'])})", (e["livestream"] or e["parts"]) and e["unvideoed"])) if lacking]
+
+
 async def events_list(request: Request):
     page = Page(request)
     events = page.rows(
         "SELECT e.name, e.competition_id, e.season, e.date, e.status, e.data_ref, e.livestream, e.playlist,"
+        f" e.no_awards, e.status = 'held' AND {b.HAPPENED} AS past,"
+        " EXISTS (SELECT 1 FROM competition_circuit cc JOIN circuit ci ON ci.id = cc.circuit_id"
+        "   WHERE cc.competition_id = e.competition_id AND ci.slug = 'a-cappella') AS a_cappella,"
         " (SELECT count(*) FROM performance p WHERE p.event_id = e.id) AS teams,"
         " (SELECT count(p.show_order) FROM performance p WHERE p.event_id = e.id) AS show_orders,"
         " (SELECT count(*) FROM award a JOIN performance p ON p.id = a.performance_id WHERE p.event_id = e.id) AS awards,"
         " (SELECT count(*) FROM citation ci WHERE ci.entity = 'event' AND ci.entity_id = e.id"
         "   AND ci.covers IS NOT NULL) AS results_sources,"
+        " (SELECT count(*) FROM link l WHERE l.event_id = e.id AND l.team_id IS NULL AND l.kind = 'part') AS parts,"
+        # Teams with no video of their own: no video_url, no timestamp in the livestream, no team link
+        # (a video, or the parts of one; an alternate needs a main video, and an event page isn't one).
+        " (SELECT count(*) FROM performance p WHERE p.event_id = e.id AND p.video_url IS NULL"
+        "   AND p.timestamp IS NULL AND NOT EXISTS (SELECT 1 FROM link l WHERE l.performance_id = p.id"
+        "   AND l.kind <> 'event page')) AS unvideoed,"
         " (SELECT group_concat(cc.circuit_id, ' ') FROM competition_circuit cc"
         "   WHERE cc.competition_id = e.competition_id) AS circuits"
-        " FROM event e ORDER BY e.season DESC, e.date DESC, e.name")
+        " FROM event e ORDER BY e.season DESC, e.date DESC, e.name", b.happened_params())
+    for e in events:
+        e["missing"] = missing(e)
+        e["to_fill_in"] = e["past"] and e["a_cappella"] and bool(e["missing"])
     # The circuits with events, for the circuit filter; an event is in its competition's circuits.
     circuits = page.rows(
         "SELECT ci.id, ci.name, count(*) AS events FROM circuit ci"
@@ -280,6 +306,7 @@ def _event(page: Page, request: Request) -> dict | None:
     return page.one(
         "SELECT e.id, e.name, c.name AS competition, c.id AS comp_id, e.season, e.date, e.venue, e.address,"
         " e.format, e.status, e.livestream, e.playlist, e.no_placings, e.no_awards,"
+        " (SELECT count(*) FROM link l WHERE l.event_id = e.id AND l.team_id IS NULL AND l.kind = 'part') AS parts,"
         " coalesce(e.data_ref, '') AS data_ref FROM event e JOIN competition c ON c.id = e.competition_id"
         " WHERE e.competition_id = ? AND e.season = ?", [comp_id, request.path_params["season"]])
 
@@ -434,7 +461,7 @@ async def event_page(request: Request, error: tuple[str, str] | None = None, pos
         "categories": _categories(page),
         "schools": page.column("SELECT short_name FROM school UNION SELECT alias FROM school_alias ORDER BY 1"),
         "formats": FORMATS, "statuses": STATUSES,
-        "values": values, "error": error, "focus": focus, "undo": undo, "ordering": ordering,
+        "values": values, "error": error, "focus": focus, "undo": undo, "ordering": ordering, "order_what": _order_what(e),
         "files": {f: f"data/{path}" for f, (path, _) in edits.FORMS.items()} | {"events": f"data/{edits.EVENTS}"},
     }, 400 if error else 200)
 
@@ -460,8 +487,15 @@ async def event_details(request: Request):
     return redirect(page.event_url(e["comp_id"], e["season"]))
 
 
+def _order_what(e: dict) -> str:
+    """What the bulk edit of an event's teams covers: a time only with a livestream (or one in
+    parts) to be in."""
+    return "places, slots and times" if e["livestream"] or e["parts"] else "places and slots"
+
+
 async def event_order(request: Request):
-    """POST: every team's place and slot from the Teams table, saved in one go."""
+    """POST: every team's place, slot and (with a livestream) time from the Teams table, saved in
+    one go. A column the page didn't show isn't posted, so it's left as it is."""
     page = Page(request)
     e = _event(page, request)
     if e is None:
@@ -470,15 +504,16 @@ async def event_order(request: Request):
     rows = {}
     for k, v in posted.items():
         if k.startswith("version-") and (row_id := ids.parse(k[len("version-"):])):
-            rows[row_id] = {"version": v} | {c: posted.get(f"{c}-{row_id}", "") for c in edits.ORDER_FIELDS}
+            rows[row_id] = {"version": v} | {c: posted[f"{c}-{row_id}"] for c in edits.ORDER_FIELDS
+                                             if f"{c}-{row_id}" in posted}
     try:
         result = await page.change(edits.edit_order, e["competition"], e["season"], rows)
     except EditError as err:
         return await event_page(request, error=("order", str(err)), posted=posted)
     if result is None:
-        flash(request, "Nothing changed in the places and slots.")
+        flash(request, f"Nothing changed in the {_order_what(e)}.")
     else:
-        flash(request, f"Saved the places and slots of {plural(len(result.also), 'team')}"
+        flash(request, f"Saved the {_order_what(e)} of {plural(len(result.also), 'team')}"
                        f" (data/{edits.FORMS['performances'][0]}).")
         report(request, result.new_issues)
     return redirect(page.event_url(e["comp_id"], e["season"]) + "#teams")
