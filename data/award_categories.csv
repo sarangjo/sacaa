@@ -1,12 +1,12 @@
-name,kind,description
-Outstanding Soloist in a South Asian Song,individual,Solo in a South Asian song
-Outstanding Soloist in a Non-South Asian Song,individual,Solo in a non-South Asian song
-Outstanding Arrangement,team,"Arrangement of a set or song; may credit the arranger"
-Outstanding Vocal Percussionist,individual,
-Outstanding Visual Performance,team,"Choreography and visuals; may credit the choreographer"
-Outstanding Story/Theme,team,
-People's Choice,team,
-Outstanding Solo,individual,
-Outstanding Male Solo,individual,
-Outstanding Female Solo,individual,
-Best Mix,team,
+name,kind,description,has_song
+Outstanding Soloist in a South Asian Song,individual,Solo in a South Asian song,yes
+Outstanding Soloist in a Non-South Asian Song,individual,Solo in a non-South Asian song,yes
+Outstanding Arrangement,team,"Arrangement of a set or song; may credit the arranger",yes
+Outstanding Vocal Percussionist,individual,,
+Outstanding Visual Performance,team,"Choreography and visuals; may credit the choreographer",
+Outstanding Story/Theme,team,,
+People's Choice,team,,
+Outstanding Solo,individual,,yes
+Outstanding Male Solo,individual,,yes
+Outstanding Female Solo,individual,,yes
+Best Mix,team,,

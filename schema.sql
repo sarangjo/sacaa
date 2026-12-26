@@ -339,7 +339,8 @@ CREATE TABLE award_category (
     id    INTEGER PRIMARY KEY,
     name  TEXT NOT NULL UNIQUE,             -- normalized: "Outstanding Arrangement"
     kind  TEXT NOT NULL CHECK (kind IN ('individual', 'team')),
-    description  TEXT
+    description  TEXT,
+    has_song  INTEGER NOT NULL DEFAULT 0 CHECK (has_song IN (0, 1))  -- 1 = given for a song (a solo, an arrangement): issues.md lists its awards with none
 );
 
 -- An award belongs to the winning team's performance at the event; the event,

@@ -253,9 +253,13 @@ def seed(ctx: Ctx):
     for n, row in enumerate(read_csv("award_categories.csv"), start=2):
         if row["kind"] not in ("individual", "team"):
             raise SystemExit(f"data/award_categories.csv line {n}: kind must be 'individual' or 'team'")
+        has_song = (row.get("has_song") or "").strip().lower()
+        if has_song not in ("", "yes"):
+            raise SystemExit(
+                f"data/award_categories.csv line {n}: has_song should be 'yes' or blank")
         ctx.category_ids[row["name"]] = db.execute(
-            "INSERT INTO award_category (name, kind, description) VALUES (?, ?, ?)",
-            (row["name"], row["kind"], row["description"] or None)).lastrowid
+            "INSERT INTO award_category (name, kind, description, has_song) VALUES (?, ?, ?, ?)",
+            (row["name"], row["kind"], row["description"] or None, has_song == "yes")).lastrowid
         ctx.category_kind[row["name"]] = row["kind"]
 
 
@@ -950,6 +954,18 @@ def issues_report(db: sqlite3.Connection) -> list[str]:
         " AND EXISTS (SELECT 1 FROM performance p WHERE p.event_id = e.id)"
         " AND NOT EXISTS (SELECT 1 FROM award a JOIN performance p ON p.id = a.performance_id"
         " WHERE p.event_id = e.id) ORDER BY name")] or ["- (none)"]
+    out += ["", "## Awards with no song", "",
+            ("Awards given for a song (the categories marked has_song in data/award_categories.csv: the "
+             "solos and arrangements) with no `song` in their row of data/results/awards.csv. "
+             "Newest events first."), ""]
+    no_song = collections.defaultdict(list)
+    for event, category, team, ref in q(
+            "SELECT e.name, ac.name, t.name, a.data_ref FROM award a"
+            " JOIN award_category ac ON ac.id = a.category_id JOIN performance p ON p.id = a.performance_id"
+            " JOIN event e ON e.id = p.event_id JOIN team t ON t.id = p.team_id"
+            " WHERE ac.has_song AND a.song_title IS NULL ORDER BY e.season DESC, e.name, a.id"):
+        no_song[event].append(f"{category} ({team}), `{ref}`")
+    out += [f"- {event} — {'; '.join(awards)}" for event, awards in no_song.items()] or ["- (none)"]
     # Only shown when there's something to fix: most competitions have a school.
     no_school = q(
         "SELECT eh.competition, group_concat(eh.season, ', ') FROM"

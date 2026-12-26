@@ -543,6 +543,32 @@ def test_report_lists_events_with_no_results_once_they_have_happened(data, monke
                                                "Jeena 2025-26", "Jeena 2026-27", *already]
 
 
+def test_report_lists_awards_given_for_a_song_with_no_song(data):
+    def listed():
+        build(data)
+        section = (data.parent / "issues.md").read_text().split("## Awards with no song", 1)[1].split("\n## ", 1)[0]
+        return [line[2:] for line in section.splitlines() if line.startswith("- ")]
+
+    before = listed()
+    # Jeena 2017-18: the solos (ids 1, 2) have no song; the arrangement (3) has one and the
+    # vocal percussionist (4) isn't given for a song.
+    assert ("Jeena 2017-18 — Outstanding Male Solo (CWRU Dhamakapella), `data/results/awards.csv id 1`; "
+            "Outstanding Female Solo (UMiami Tufaan), `data/results/awards.csv id 2`") in before
+    assert "Jeena 2020-21 — Outstanding Arrangement (UMD Anokha), `data/results/awards.csv id 15`" in before
+    assert before.index(next(x for x in before if x.startswith("Jeena 2020-21"))) < before.index(
+        next(x for x in before if x.startswith("Jeena 2017-18")))      # newest first
+    assert not any("Vocal Percussionist" in x or "Visual Performance" in x for x in before)
+    ids.rewrite(data / "results" / "awards.csv", {1: {"song": "Man Mandira"}, 2: {"song": "Man Mandira"}})
+    assert not any(x.startswith("Jeena 2017-18") for x in listed())
+
+
+def test_has_song_is_yes_or_blank(data):
+    path = data / "award_categories.csv"
+    path.write_text(path.read_text().replace("Outstanding Male Solo,individual,,yes", "Outstanding Male Solo,individual,,1"))
+    with pytest.raises(SystemExit, match="line 2: has_song should be 'yes' or blank"):
+        build(data)
+
+
 def test_report_lists_full_line_ups_without_a_complete_show_order(data):
     def listed():
         build(data)
@@ -1084,7 +1110,8 @@ def test_reports(data):
     assert heads(info) == ["## Ekta matches to confirm", "## Primary sources", "## Sources by fact"]
     assert "## Ekta matches to confirm\n\nTeams linked" in info and "- (none)" in info     # none in the fixture
     assert heads(issues) == ["## Issues by kind", "## Events with no results", "## Events with no date",
-                             "## Events with performances but no awards", "## Events with no school",
+                             "## Events with performances but no awards", "## Awards with no song",
+                             "## Events with no school",
                              "## Championship editions without a mapped venue", "## Songs with no artist",
                              "## Full line-ups without a complete show order",
                              "## Events missing a results source"]
